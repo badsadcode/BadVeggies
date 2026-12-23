@@ -38,14 +38,17 @@ public static class Rasterizer
                 Draw(b, size, size, right, up, back, center - half, center + half, true, out _));
     }
 
-    /// <summary>Average lit brightness (linear) of the plant's pixels, from all around and slightly above.</summary>
-    internal static float Brightness(PlantMesh mesh)
+    /// <summary>Camera pitches that <see cref="Brightness"/> alternates between.</summary>
+    internal static readonly (float, float) EyeLevel = (0.05f, 0.2f), FromAbove = (0.5f, 0.9f);
+
+    /// <summary>Average lit brightness (linear) of the plant's pixels, from all around.</summary>
+    internal static float Brightness(PlantMesh mesh, (float Low, float High) pitch)
     {
         var sum = Vector3.Zero;
         float weight = 0;
         for (int view = 0; view < 8; view++)
         {
-            var image = Thumbnail(mesh, 24, 0.4f + view * MathF.Tau / 8, view % 2 == 0 ? 0.1f : 0.3f);
+            var image = Thumbnail(mesh, 24, 0.4f + view * MathF.Tau / 8, view % 2 == 0 ? pitch.Low : pitch.High);
             for (int o = 0; o < image.Pixels.Length; o += 4)
             {
                 float alpha = image.Pixels[o + 3];
@@ -57,9 +60,9 @@ public static class Rasterizer
     }
 
     /// <summary>Unlit colour that exactly fills the given rectangle, for billboards.</summary>
-    internal static Image Albedo(PlantMesh mesh, int width, int height, float yaw, Vector2 min, Vector2 max)
+    internal static Image Albedo(PlantMesh mesh, int width, int height, float yaw, float pitch, Vector2 min, Vector2 max)
     {
-        var (right, up, back) = Camera(yaw, 0);
+        var (right, up, back) = Camera(yaw, pitch);
         return Draw(mesh, width, height, right, up, back, min, max, false, out _);
     }
 

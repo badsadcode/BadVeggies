@@ -57,7 +57,7 @@ public sealed class Mesher
             var model = recipe.Clone();
             model.Style = PlantStyle.LowPoly;
             var flower = Build(model, skeleton, 2000);
-            return Billboard.Bake(flower, flower, 64, pixelated: true);
+            return Billboard.Bake(flower, flower, 64, pixelated: true, top: false);
         }
         var m = new Mesher(recipe, skeleton, budget);
         // Crown cards face outwards and stay single-sided: the ones on the far side get culled

@@ -189,14 +189,17 @@ public class PlantTests
     {
         var lods = Plant.Generate(Recipe(species, style)).Lods;
         if (lods.Count < 2) return;
-        float before = 0, after = 0;
-        for (int view = 0; view < 8; view++)
+        foreach (float pitch in new[] { 0.15f, 0.6f, 1 }) // from eye level to high above
         {
-            var (a, b) = Rasterizer.Pair(lods[^2].Mesh, lods[^1].Mesh, 96, view * MathF.Tau / 8, 0.15f);
-            before += Brightness(a);
-            after += Brightness(b);
+            float before = 0, after = 0;
+            for (int view = 0; view < 8; view++)
+            {
+                var (a, b) = Rasterizer.Pair(lods[^2].Mesh, lods[^1].Mesh, 96, view * MathF.Tau / 8, pitch);
+                before += Brightness(a);
+                after += Brightness(b);
+            }
+            Assert.True(after / before is > 0.8f and < 1.2f, $"{after / before} times as bright at pitch {pitch}");
         }
-        Assert.InRange(after / before, 0.8f, 1.2f);
 
         static float Brightness(Image image)
         {

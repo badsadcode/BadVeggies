@@ -17,7 +17,7 @@ seeded generator, in different art styles, exported as plain glTF (`.glb`).
    so every level of detail and every style shares one silhouette.
 2. `Mesher` finds the smallest geometric error the budget can afford and builds only that. Hidden wood and
    buried faces are skipped. If leaves don't fit, it uses fewer, larger ones.
-3. `Plant` repeats step 2 with smaller budgets for the lower levels and bakes a crossed billboard for the last.
+3. `Plant` repeats step 2 with smaller budgets for the lower levels and bakes a billboard for the last.
 
 Every level is one mesh, one material and one draw call. Cutout leaves are only used where they earn it:
 everything low-poly, voxel and toon is fully opaque with no texture, and so are stylized grass, ferns and flowers.
@@ -36,8 +36,8 @@ into a texture of their own: each conifer tier is a cone wrapped in one (`LeafTe
 five big cards showing a whole tuft (`LeafTexture.Tuft`). Tufts cost more overdraw than balloons did.
 `LodPop` measures how visible a switch is at its real size on screen; tests hold the trees and bushes to it.
 
-Billboards are matched to the average brightness of the level they replace, seen from near eye level. From high above
-they still look darker than real crowns, whose sunlit tops two flat pictures can't show.
+Billboards are two crossed pictures plus one lying flat at the plant's widest height, which shows the sunlit top from
+high cameras and is edge-on from the side: 10 triangles. Each picture is matched to the brightness of the level it replaces.
 
 ## Benchmark
 
