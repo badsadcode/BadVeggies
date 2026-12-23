@@ -81,8 +81,9 @@ public sealed class ParameterPanel : StackPanel
     private IEnumerable<Control> ColorRows(EditorSession session)
     {
         yield return ColorRow("Stem", r => r.StemColor, (r, c) => r.StemColor = c, r => r.StemForm == StemForm.Tube);
-        yield return ColorRow("Foliage, low", r => r.FoliageColor, (r, c) => r.FoliageColor = c, _ => true);
-        yield return ColorRow("Foliage, high", r => r.FoliageTopColor, (r, c) => r.FoliageTopColor = c, _ => true);
+        yield return ColorRow("Upper bark", r => r.StemTopColor == "" ? r.StemColor : r.StemTopColor, (r, c) => r.StemTopColor = c, r => r.StemForm == StemForm.Tube);
+        yield return ColorRow("Foliage, low", r => r.FoliageColor, (r, c) => r.FoliageColor = c, r => !PlantParameters.IsBare(r));
+        yield return ColorRow("Foliage, high", r => r.FoliageTopColor, (r, c) => r.FoliageTopColor = c, r => !PlantParameters.IsBare(r));
         yield return ColorRow("Petals", r => r.FlowerColor, (r, c) => r.FlowerColor = c, r => r.FlowerSize > 0 && r.Foliage is (FoliageKind.Leaves or FoliageKind.None));
 
         Control ColorRow(string label, Func<PlantRecipe, string> get, Action<PlantRecipe, string> set, Func<PlantRecipe, bool> applies)

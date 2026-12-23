@@ -10,10 +10,11 @@ namespace BadVeggies.Core;
 /// Foliage: gets what is left. When it can't afford every leaf, it uses fewer, larger ones,
 /// so the crown keeps its volume.
 /// </summary>
-public sealed class Mesher
+public sealed partial class Mesher
 {
     public const int MinimumBudget = 12;
 
+    private static readonly Vector3 FreshWood = new(0.62f, 0.42f, 0.22f);
     internal static readonly Vector3 FlowerHeart = new(0.75f, 0.42f, 0.03f);
     private static readonly Vector2 SolidUv = new(0.75f, 0.5f);
 
@@ -26,6 +27,7 @@ public sealed class Mesher
     private readonly bool _textured;
     private Image? _texture;
     private bool _doubleSided;
+    private readonly Vector3 _stemTop;
     private readonly Vector3 _stemColor, _foliageColor, _foliageTop, _flowerColor;
 
     private Mesher(PlantRecipe recipe, Skeleton skeleton, int budget)
@@ -41,8 +43,9 @@ public sealed class Mesher
             _ => false,
         };
         _budget = Math.Max(_outlined ? budget / 2 : budget, MinimumBudget);
-        _textured = !_style.Solid && recipe.Foliage is (FoliageKind.Clumps or FoliageKind.Tiers);
+        _textured = !_style.Solid && (recipe.Foliage is FoliageKind.Clumps or FoliageKind.Tiers or FoliageKind.Fronds || PlantParameters.IsBare(recipe));
         _stemColor = Geo.Color(recipe.StemColor);
+        _stemTop = recipe.StemTopColor == "" ? _stemColor : Geo.Color(recipe.StemTopColor);
         _foliageColor = Geo.Color(recipe.FoliageColor);
         _foliageTop = Geo.Color(recipe.FoliageTopColor);
         _flowerColor = Geo.Color(recipe.FlowerColor);
@@ -62,7 +65,7 @@ public sealed class Mesher
         var m = new Mesher(recipe, skeleton, budget);
         // Crown cards face outwards and stay single-sided: the ones on the far side get culled
         // before they cost any pixels, and none show an inverted, dark back at the outline.
-        m._doubleSided = recipe.StemForm == StemForm.Ribbon || recipe.Foliage == FoliageKind.Leaves || recipe.FlowerSize > 0;
+        m._doubleSided = recipe.StemForm == StemForm.Ribbon || recipe.Foliage is FoliageKind.Leaves or FoliageKind.Fronds || recipe.FlowerSize > 0;
         m.Run();
         if (m._outlined) m._mesh.AddOutline(recipe.Height * recipe.OutlineWidth);
         return m._mesh.Build(m._texture, m._doubleSided, m._style.Flat);
@@ -80,8 +83,10 @@ public sealed class Mesher
             FoliageKind.Clumps => _budget < 400 ? 0.2f : 0.35f, // far away, the crown is what you see
             FoliageKind.Tiers => 0.15f,
             FoliageKind.Leaves => 0.35f,
+            FoliageKind.Fronds => _r.BranchLevels > 0 ? 0.4f : 0.25f,
             _ => _r.FlowerSize > 0 ? 0.6f : 1f,
         };
+        if (_textured && PlantParameters.IsBare(_r)) _texture = LeafTexture.Get(LeafTexture.Motif.Round, _style.Pixelated); // for the bark
         var kept = AddWood(Math.Max(3, (int)(_budget * woodShare)));
         if (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None)) AddFlowers(kept);
         int wood = _mesh.TriangleCount, left = _budget - wood;
@@ -90,6 +95,7 @@ public sealed class Mesher
             case FoliageKind.Clumps: AddClumps(left); break;
             case FoliageKind.Tiers: AddTiers(left); break;
             case FoliageKind.Leaves: AddLeaves(kept, left); break;
+            case FoliageKind.Fronds: AddRosettes(left); break;
         }
         // Crowns hide most of the wood, so they go first.
         if (_r.Foliage is FoliageKind.Clumps or FoliageKind.Tiers) _mesh.MoveToEnd(wood);
@@ -101,7 +107,7 @@ public sealed class Mesher
     {
         public int Triangles => Sides == 0
             ? 2 * (Points.Count - 2) + 1                // ribbon ending in a point
-            : Sides * (2 * (Points.Count - 2) + 1);     // tube ending in a point
+            : Sides * (2 * (Points.Count - 2) + (Stem.OpenBase ? 2 : 1));     // tube ending in a point, or in a lid at both ends
     }
 
     private List<Stem> AddWood(int budget)
@@ -109,7 +115,7 @@ public sealed class Mesher
         int roots = _r.StemCount;
         // Low-poly plants are chunky by choice: fewer, wider blades with visible bends.
         if (_style.Chunky && _r.StemForm == StemForm.Ribbon && _r.Foliage == FoliageKind.None) roots = Math.Max(1, roots * 2 / 5);
-        float lo = _r.Height * (_style.Chunky ? 0.004f : 0.0006f), hi = _r.Height * 0.25f;
+        float lo = _r.Height * (_style.Chunky ? 0.004f : 0.0006f), hi = MathF.Max(_r.Height * 0.25f, _r.StemRadius * 4); // enough to drop every branch and root
         var plan = Plan(lo, roots);
         if (Cost(plan) > budget)
         {
@@ -140,7 +146,7 @@ public sealed class Mesher
         foreach (var stem in _skeleton.Stems)
         {
             if (!Placement.Keep(stem.Root, roots, _r.StemCount)) continue;
-            if (stem.Level > 0 && stem.Radii[0] < error * 0.5f) continue;
+            if (stem.Level != 0 && stem.Radii[0] < error * 0.5f) continue;
             int last = VisibleEnd(stem);
             if (last == 0) continue;
             var points = Simplify(stem, last, error);
@@ -201,7 +207,7 @@ public sealed class Mesher
         var (n, _) = Geo.Frame(stem.DirectionAt(0));
         float brightness = Vary(stem.Key);
         int columns = _textured ? sides + 1 : sides; // the texture needs a seam
-        int previous = -1;
+        int previous = -1, baseRing = -1;
         for (int k = 0; k < points.Count - 1; k++)
         {
             int i = points[k];
@@ -211,7 +217,7 @@ public sealed class Mesher
             n = Geo.SafeNormalize(n - t * Vector3.Dot(n, t), Geo.Frame(t).N);
             var b = Vector3.Cross(t, n);
             float along = i / (float)(stem.Points.Length - 1);
-            var color = _stemColor * brightness * (stem.Level == 0 ? 0.75f + 0.25f * MathF.Min(along * 4, 1) : 0.9f);
+            var color = Bark(stem, along) * brightness * (stem.Level == 0 ? 0.75f + 0.25f * MathF.Min(along * 4, 1) : 0.9f);
             int ring = -1;
             for (int s = 0; s < columns; s++)
             {
@@ -228,12 +234,40 @@ public sealed class Mesher
                     _mesh.Triangle(previous + s, previous + next, ring + next);
                     _mesh.Triangle(previous + s, ring + next, ring + s);
                 }
+            if (k == 0) baseRing = ring;
             previous = ring;
         }
+        if (stem.OpenBase) Lid(baseRing, stem.Points[0], -stem.DirectionAt(0));
+        if (stem.OpenEnd && stem.Radii[points[^2]] > 0) { Lid(previous, stem.Points[points[^1]], stem.DirectionAt(1)); return; }
         int end = points[^1];
         var tipDir = Vector3.Normalize(stem.Points[end] - stem.Points[points[^2]]);
-        int tip = _mesh.Add(stem.Points[end], tipDir, _stemColor * brightness, _textured ? new Vector2(0.75f, stem.Length * 0.5f) : Vector2.Zero);
+        int tip = _mesh.Add(stem.Points[end], tipDir, Bark(stem, 1) * brightness, _textured ? new Vector2(0.75f, stem.Length * 0.5f) : Vector2.Zero);
         for (int s = 0; s < sides; s++) _mesh.Triangle(previous + s, previous + (s + 1) % columns, tip);
+
+        // Bare wood with its own corners, so the edge stays sharp.
+        void Lid(int ring, Vector3 center, Vector3 facing)
+        {
+            bool bottom = Vector3.Dot(facing, stem.DirectionAt(0.5f)) < 0;
+            var wood = Vector3.Lerp(_stemColor, FreshWood, 0.6f) * brightness;
+            int first = -1;
+            for (int s = 0; s < sides; s++)
+            {
+                int v = _mesh.Add(_mesh.Position(ring + s), facing, wood * 0.8f, SolidUv);
+                if (s == 0) first = v;
+            }
+            int middle = _mesh.Add(center, facing, wood, SolidUv);
+            for (int s = 0; s < sides; s++)
+            {
+                int next = first + (s + 1) % sides;
+                if (bottom) _mesh.Triangle(next, first + s, middle); else _mesh.Triangle(first + s, next, middle);
+            }
+        }
+    }
+
+    private Vector3 Bark(Stem stem, float along)
+    {
+        float t = stem.Level == Stem.Stilt ? 0 : stem.Level > 0 ? 1 : Math.Clamp((along - 0.25f) / 0.35f, 0, 1);
+        return Vector3.Lerp(_stemColor, _stemTop, t);
     }
 
     private void AddRibbon(StemPlan plan, float widen)
@@ -407,6 +441,7 @@ public sealed class Mesher
         foreach (var clump in clumps)
         {
             int count = (int)MathF.Ceiling(MathF.Tau * 2 * clump.Radius * clump.Radius * _r.Density * 2.1f / (_r.LeafSize * _r.LeafSize));
+            if (_r.Weep > 0) count = (int)(count * (1 + clump.Flatten) / 2); // a stretched clump has more surface
             count = Math.Min(count, 2000);
             for (int i = 0; i < count; i++)
             {
@@ -437,6 +472,13 @@ public sealed class Mesher
             var u = n * MathF.Cos(spin) + b * MathF.Sin(spin);
             var v = Vector3.Cross(facing, u);
             float half = MathF.Min(_r.LeafSize * grow, clump.Radius * 1.5f) * 0.5f * rng.Range(0.85f, 1.2f);
+            if (_r.Weep > 0)
+            {
+                // Hanging twigs: every card points down and is longer than it is wide.
+                facing = Geo.SafeNormalize(facing with { Y = facing.Y * 0.25f }, Vector3.UnitX);
+                u = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, facing)) * 0.75f;
+                v = Vector3.Cross(facing, u) * 1.8f;
+            }
             AddCard(position, u * half, v * half,
                 // Normals point away from the clump, not the card. That is what makes flat cards read as a soft volume.
                 p => Geo.SafeNormalize(Geo.SafeNormalize(p - clump.Center, dir) + 0.6f * Geo.SafeNormalize(p - middle, dir), dir),

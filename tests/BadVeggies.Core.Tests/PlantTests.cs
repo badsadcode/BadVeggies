@@ -3,63 +3,10 @@ using System.Numerics;
 using System.Text.Json;
 using BadVeggies.Core;
 using Xunit;
+using static Helpers;
 
 public class PlantTests
 {
-    public static TheoryData<string, PlantStyle> Everything()
-    {
-        var data = new TheoryData<string, PlantStyle>();
-        foreach (var s in Species.All) foreach (var style in Enum.GetValues<PlantStyle>()) data.Add(s.Species, style);
-        return data;
-    }
-
-    private static PlantRecipe Recipe(string species, PlantStyle style)
-    {
-        var r = Species.Get(species);
-        r.Style = style;
-        return r;
-    }
-
-    private static PlantMesh Mesh(PlantRecipe r, int budget) => Mesher.Build(r, Skeleton.Grow(r), budget);
-
-    [Theory, MemberData(nameof(Everything))]
-    public void NeverExceedsBudget(string species, PlantStyle style)
-    {
-        foreach (int budget in new[] { 12, 20, 50, 100, 300, 1000, 5000, 50000 })
-        {
-            var mesh = Mesh(Recipe(species, style), budget);
-            Assert.InRange(mesh.TriangleCount, 1, budget);
-            AssertSane(mesh);
-        }
-    }
-
-    [Theory, MemberData(nameof(Everything))]
-    public void RandomRecipesStayInBudgetAndValid(string species, PlantStyle style)
-    {
-        for (ulong seed = 0; seed < 40; seed++)
-        {
-            var r = PlantParameters.Mutate(Recipe(species, style), 1, seed);
-            var mesh = Mesh(r, 400);
-            Assert.InRange(mesh.TriangleCount, 1, 400);
-            AssertSane(mesh);
-        }
-    }
-
-    /// <summary>Every slider at either end, one at a time: what a curious user does in the first minute.</summary>
-    [Theory, MemberData(nameof(Everything))]
-    public void ExtremeSlidersDoNotBreakIt(string species, PlantStyle style)
-    {
-        foreach (var p in PlantParameters.All)
-            foreach (float value in new[] { p.Min, p.Max })
-            {
-                var r = Recipe(species, style);
-                p.SetClamped(r, value);
-                var mesh = Mesh(r, 600);
-                Assert.True(mesh.TriangleCount is > 0 and <= 600, $"{p.Key}={value}: {mesh.TriangleCount}");
-                AssertSane(mesh);
-            }
-    }
-
     /// <summary>The other tests only see the preset's own form.</summary>
     [Fact]
     public void LayeredPinesStayInBudgetAndSurviveSaving()
@@ -75,24 +22,6 @@ public class PlantTests
                 Assert.InRange(mesh.TriangleCount, 1, budget);
                 AssertSane(mesh);
             }
-    }
-
-    [Theory, MemberData(nameof(Everything))]
-    public void SameRecipeSameBytes(string species, PlantStyle style)
-    {
-        var a = Plant.Generate(Recipe(species, style));
-        var b = Plant.Generate(PlantRecipe.FromJson(Recipe(species, style).ToJson()));
-        Assert.Equal(a.Lods.Select(l => GlbWriter.Encode(l.Mesh, "x")), b.Lods.Select(l => GlbWriter.Encode(l.Mesh, "x")));
-    }
-
-    [Theory, MemberData(nameof(Everything))]
-    public void EveryLodIsCheaperAndKeepsItsSize(string species, PlantStyle style)
-    {
-        var lods = Plant.Generate(Recipe(species, style)).Lods;
-        for (int i = 1; i < lods.Count; i++) Assert.True(lods[i].Mesh.TriangleCount < lods[i - 1].Mesh.TriangleCount);
-        float full = Size(lods[0].Mesh);
-        foreach (var lod in lods) Assert.InRange(Size(lod.Mesh) / full, 0.7f, 1.3f);
-        static float Size(PlantMesh m) { var (min, max) = m.Bounds(); return Vector3.Distance(min, max); }
     }
 
     [Fact]
@@ -159,6 +88,35 @@ public class PlantTests
         }
     }
 
+    [Theory]
+    [InlineData("Log")]
+    [InlineData("Birch Log")]
+    [InlineData("Fallen Trunk")]
+    public void LogsLieOnTheGroundAndShowBothCuts(string species)
+    {
+        var recipe = Recipe(species, PlantStyle.Stylized);
+        for (ulong seed = 1; seed <= 6; seed++)
+        {
+            recipe.Seed = seed;
+            var mesh = Mesh(recipe, recipe.TriangleBudget);
+            Assert.All(Plant.Generate(recipe).Lods, l => Assert.All(l.Mesh.Vertices, v => Assert.Equal(Vector2.Zero, v.Wind)));
+            var (min, max) = mesh.Bounds();
+            Assert.True(min.Y > -recipe.StemRadius && min.Y < recipe.StemRadius * 0.2f, $"seed {seed} starts at {min.Y}");
+            Assert.True(max.X - min.X > (max.Z - min.Z) * 1.2f && max.X * min.X < 0, $"seed {seed} spans {min} to {max}");
+            // Closed: every edge of the trunk is shared, so looking along it from either side hits a face.
+            Assert.Contains(mesh.Vertices, v => v.Normal.X > 0.8f && v.Position.X > max.X * 0.6f);
+            Assert.Contains(mesh.Vertices, v => v.Normal.X < -0.8f && v.Position.X < min.X * 0.6f);
+        }
+    }
+
+    [Fact]
+    public void SpeciesNamesAreUniqueAndEasyToFind()
+    {
+        Assert.Equal(Species.All.Count, Species.All.Select(s => s.Species.Replace(" ", "").ToLowerInvariant()).Distinct().Count());
+        Assert.Equal("Scots Pine", Species.Get("scotspine").Species);
+        Assert.All(Species.All, s => Assert.Equal(s.Species, s.Name));
+    }
+
     /// <summary>Distant pines once lost all needles at the first switch, keeping 14% of the detail.</summary>
     [Theory]
     [InlineData(PlantStyle.Stylized, ConiferForm.Branches)]
@@ -215,9 +173,90 @@ public class PlantTests
         }
     }
 
+    [Fact]
+    public void LocksSurviveMutation()
+    {
+        var source = Species.Get("Oak");
+        var child = PlantParameters.Mutate(source, 1, 5, new HashSet<string> { "height", "seed" });
+        Assert.Equal(source.Height, child.Height);
+        Assert.Equal(source.Seed, child.Seed);
+        Assert.NotEqual(source.BranchAngle, child.BranchAngle);
+    }
+}
+
+/// <summary>What must hold for every species. One class per style, because only classes run in parallel.</summary>
+public abstract class EverySpecies(PlantStyle style)
+{
+    public static TheoryData<string> Everyone() => new(Species.All.Select(s => s.Species));
+
+    /// <summary>Looser than the limits for the classics: feathery and weeping crowns need more layers.</summary>
+    [Theory, MemberData(nameof(Everyone))]
+    public void StaysCheapToShade(string species)
+    {
+        var recipe = Recipe(species, style);
+        float overdraw = Rasterizer.MeasureOverdraw(Mesh(recipe, recipe.TriangleBudget)).Tested;
+        Assert.True(overdraw < style switch { PlantStyle.Stylized => 3.6f, PlantStyle.Retro => 5.6f, _ => 2 }, $"{overdraw:0.00}x");
+    }
+
+    [Theory, MemberData(nameof(Everyone))]
+    public void NeverExceedsBudget(string species)
+    {
+        foreach (int budget in new[] { 12, 20, 50, 100, 300, 1000, 5000, 50000 })
+        {
+            var mesh = Mesh(Recipe(species, style), budget);
+            Assert.InRange(mesh.TriangleCount, 1, budget);
+            AssertSane(mesh);
+        }
+    }
+
+    [Theory, MemberData(nameof(Everyone))]
+    public void RandomRecipesStayInBudgetAndValid(string species)
+    {
+        for (ulong seed = 0; seed < 40; seed++)
+        {
+            var r = PlantParameters.Mutate(Recipe(species, style), 1, seed);
+            var mesh = Mesh(r, 400);
+            Assert.InRange(mesh.TriangleCount, 1, 400);
+            AssertSane(mesh);
+        }
+    }
+
+    /// <summary>Every slider at either end, one at a time: what a curious user does in the first minute.</summary>
+    [Theory, MemberData(nameof(Everyone))]
+    public void ExtremeSlidersDoNotBreakIt(string species)
+    {
+        foreach (var p in PlantParameters.All)
+            foreach (float value in new[] { p.Min, p.Max })
+            {
+                var r = Recipe(species, style);
+                p.SetClamped(r, value);
+                var mesh = Mesh(r, 600);
+                Assert.True(mesh.TriangleCount is > 0 and <= 600, $"{p.Key}={value}: {mesh.TriangleCount}");
+                AssertSane(mesh);
+            }
+    }
+
+    [Theory, MemberData(nameof(Everyone))]
+    public void SameRecipeSameBytes(string species)
+    {
+        var a = Plant.Generate(Recipe(species, style));
+        var b = Plant.Generate(PlantRecipe.FromJson(Recipe(species, style).ToJson()));
+        Assert.Equal(a.Lods.Select(l => GlbWriter.Encode(l.Mesh, "x")), b.Lods.Select(l => GlbWriter.Encode(l.Mesh, "x")));
+    }
+
+    [Theory, MemberData(nameof(Everyone))]
+    public void EveryLodIsCheaperAndKeepsItsSize(string species)
+    {
+        var lods = Plant.Generate(Recipe(species, style)).Lods;
+        for (int i = 1; i < lods.Count; i++) Assert.True(lods[i].Mesh.TriangleCount < lods[i - 1].Mesh.TriangleCount);
+        float full = Size(lods[0].Mesh);
+        foreach (var lod in lods) Assert.InRange(Size(lod.Mesh) / full, 0.7f, 1.3f);
+        static float Size(PlantMesh m) { var (min, max) = m.Bounds(); return Vector3.Distance(min, max); }
+    }
+
     /// <summary>One fixed tint once left some billboards 64% brighter than the plant they replaced, others 28% darker.</summary>
-    [Theory, MemberData(nameof(Everything))]
-    public void BillboardsAreAsBrightAsWhatTheyReplace(string species, PlantStyle style)
+    [Theory, MemberData(nameof(Everyone))]
+    public void BillboardsAreAsBrightAsWhatTheyReplace(string species)
     {
         var lods = Plant.Generate(Recipe(species, style)).Lods;
         if (lods.Count < 2) return;
@@ -246,8 +285,8 @@ public class PlantTests
         }
     }
 
-    [Theory, MemberData(nameof(Everything))]
-    public void GlbReadsBackTheSame(string species, PlantStyle style)
+    [Theory, MemberData(nameof(Everyone))]
+    public void GlbReadsBackTheSame(string species)
     {
         foreach (var lod in Plant.Generate(Recipe(species, style)).Lods)
         {
@@ -268,18 +307,8 @@ public class PlantTests
         }
     }
 
-    [Fact]
-    public void LocksSurviveMutation()
-    {
-        var source = Species.Get("Oak");
-        var child = PlantParameters.Mutate(source, 1, 5, new HashSet<string> { "height", "seed" });
-        Assert.Equal(source.Height, child.Height);
-        Assert.Equal(source.Seed, child.Seed);
-        Assert.NotEqual(source.BranchAngle, child.BranchAngle);
-    }
-
-    [Theory, MemberData(nameof(Everything))]
-    public void GlbIsWellFormed(string species, PlantStyle style)
+    [Theory, MemberData(nameof(Everyone))]
+    public void GlbIsWellFormed(string species)
     {
         foreach (var lod in Plant.Generate(Recipe(species, style)).Lods)
         {
@@ -295,8 +324,26 @@ public class PlantTests
             Assert.Single(doc.RootElement.GetProperty("materials").EnumerateArray()); // one draw call, always
         }
     }
+}
 
-    private static void AssertSane(PlantMesh mesh)
+public class EveryStylizedPlant() : EverySpecies(PlantStyle.Stylized);
+public class EveryLowPolyPlant() : EverySpecies(PlantStyle.LowPoly);
+public class EveryVoxelPlant() : EverySpecies(PlantStyle.Voxel);
+public class EveryRetroPlant() : EverySpecies(PlantStyle.Retro);
+public class EveryToonPlant() : EverySpecies(PlantStyle.Toon);
+
+public static class Helpers
+{
+    public static PlantRecipe Recipe(string species, PlantStyle style)
+    {
+        var r = Species.Get(species);
+        r.Style = style;
+        return r;
+    }
+
+    public static PlantMesh Mesh(PlantRecipe r, int budget) => Mesher.Build(r, Skeleton.Grow(r), budget);
+
+    public static void AssertSane(PlantMesh mesh)
     {
         foreach (int i in mesh.Indices) Assert.InRange(i, 0, mesh.Vertices.Length - 1);
         foreach (var v in mesh.Vertices)

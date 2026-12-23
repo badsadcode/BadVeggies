@@ -8,7 +8,7 @@ namespace BadVeggies.Core;
 /// </summary>
 internal sealed class Voxelizer
 {
-    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, Leaf = 4; // Leaf + band, darkest first
+    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, WoodTop = 4, Leaf = 5; // Leaf + band, darkest first
     private const int Bands = 5;
 
     private readonly PlantRecipe _r;
@@ -81,7 +81,7 @@ internal sealed class Voxelizer
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
         foreach (var s in skeleton.Stems)
-            foreach (var p in s.Points) Include(p, r.StemRadius + (r.Foliage == FoliageKind.Leaves ? r.LeafSize : 0) + r.FlowerSize / 2);
+            foreach (var p in s.Points) Include(p, r.StemRadius + (r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds ? r.LeafSize : 0) + r.FlowerSize / 2);
         foreach (var c in skeleton.Clumps) Include(c.Center, c.Radius * MathF.Max(1, c.Flatten));
         if (r.Foliage == FoliageKind.Tiers)
             foreach (var t in Placement.Tiers(r, skeleton, r.ClumpCount)) { Include(t.Base, t.Radius); Include(t.Apex, 0); }
@@ -104,7 +104,7 @@ internal sealed class Voxelizer
             if (!Placement.Keep(stem.Root, _kept, _r.StemCount)) continue;
             bool ribbon = _r.StemForm == StemForm.Ribbon;
             // Twigs far thinner than a block would look like beams.
-            if (stem.Level > 0 && stem.Radii[0] * 2 < _cell * 0.2f) continue;
+            if (stem.Level != 0 && stem.Radii[0] * 2 < _cell * 0.2f) continue;
             int steps = Math.Max(1, (int)(stem.Length / _cell * 2));
             for (int i = 0; i <= steps; i++)
             {
@@ -112,9 +112,24 @@ internal sealed class Voxelizer
                 float radius = ribbon ? 0 : stem.RadiusAt(t);
                 // Inside the crown, a branch thinner than half a block would poke out as a brown cube.
                 if (_r.Foliage == FoliageKind.Clumps && radius * 4 < _cell && stem.PointAt(t).Y > _foliageBottom + _cell) break;
-                Ball(stem.PointAt(t), new Vector3(radius), ribbon ? Leaf : Wood);
+                Ball(stem.PointAt(t), new Vector3(radius), ribbon ? Leaf : _r.StemTopColor != "" && (stem.Level > 0 || stem.Level == 0 && t > 0.42f) ? WoodTop : Wood);
             }
             if (stem.Level != _r.BranchLevels) continue;
+            if (_r.Foliage == FoliageKind.Fronds)
+            {
+                // Fewer, or they close up into a ball.
+                int count = Math.Clamp(_r.LeafCount / 2, 3, _skeleton.Stems.Count > 4 ? 6 : 11);
+                foreach (var (points, _, _) in Placement.Fronds(_r, stem, count))
+                {
+                    int fine = Math.Max((int)(_r.LeafSize / _cell * 2), 1);
+                    for (int i = 0; i <= fine; i++)
+                    {
+                        float at = i / (float)fine * (points.Length - 1);
+                        int k = Math.Min((int)at, points.Length - 2);
+                        Set(Vector3.Lerp(points[k], points[k + 1], at - k), Leaf);
+                    }
+                }
+            }
             if (_r.Foliage == FoliageKind.Leaves)
                 foreach (var leaf in Placement.Leaves(_r, stem, ribbon ? _r.LeafCount : Math.Min(_r.LeafCount, 2)))
                 {
@@ -173,7 +188,7 @@ internal sealed class Voxelizer
     {
         if (x < 0 || y < 0 || z < 0 || x >= _nx || y >= _ny || z >= _nz) return;
         ref byte cell = ref _cells[(y * _nz + z) * _nx + x];
-        if (material == Wood && cell >= Leaf) return; // leaves cover branches
+        if (material is Wood or WoodTop && cell >= Leaf) return; // leaves cover branches
         if (material == Leaf)
         {
             float t = ((y + 0.5f) * _cell - _foliageBottom) / MathF.Max(_foliageTop - _foliageBottom, 1e-4f);
@@ -273,6 +288,7 @@ internal sealed class Voxelizer
     private Vector3 ColorOf(byte material) => material switch
     {
         Wood => Geo.Color(_r.StemColor),
+        WoodTop => Geo.Color(_r.StemTopColor),
         Petal => Geo.Color(_r.FlowerColor),
         Heart => Mesher.FlowerHeart,
         _ => Vector3.Lerp(Geo.Color(_r.FoliageColor), Geo.Color(_r.FoliageTopColor), (material - Leaf) / (Bands - 1f)),

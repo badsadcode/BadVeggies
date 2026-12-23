@@ -12,8 +12,12 @@ public sealed record PlantParameter(
 public static class PlantParameters
 {
     private static bool Always(PlantRecipe _) => true;
+    /// <summary>Nothing but wood: dead trees, stumps, logs, cacti.</summary>
+    public static bool IsBare(PlantRecipe r) => r.StemForm == StemForm.Tube && r.Foliage == FoliageKind.None && r.FlowerSize == 0;
+    private static bool Stilts(PlantRecipe r) => r.StemForm == StemForm.Tube && r.StiltRoots > 0;
     private static bool Branches(PlantRecipe r) => r.BranchLevels > 0;
     private static bool Clumps(PlantRecipe r) => r.Foliage is FoliageKind.Clumps or FoliageKind.Tiers;
+    private static bool Leaves(PlantRecipe r) => r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds;
     private static bool Cards(PlantRecipe r) => Clumps(r) && r.Style == PlantStyle.Stylized
         || r.Foliage == FoliageKind.Tiers && r.Style == PlantStyle.Retro;
 
@@ -27,10 +31,10 @@ public static class PlantParameters
         new("voxels", "Blocks across", "Voxel", 8, 48, 1, r => r.VoxelDetail, (r, v) => r.VoxelDetail = (int)v, r => r.Style == PlantStyle.Voxel),
         new("outline", "Outline", "Toon", 0, 0.02f, 0.001f, r => r.OutlineWidth, (r, v) => r.OutlineWidth = v, r => r.Style == PlantStyle.Toon && Clumps(r)),
 
-        new("height", "Height", "Shape", 0.1f, 25, 0.05f, r => r.Height, (r, v) => r.Height = v, Always),
+        new("height", "Height", "Shape", 0.1f, 100, 0.05f, r => r.Height, (r, v) => r.Height = v, Always),
         new("heightVar", "Height variation", "Shape", 0, 0.8f, 0.01f, r => r.HeightVariation, (r, v) => r.HeightVariation = v, r => r.StemCount > 1),
         new("stems", "Stems", "Shape", 1, 80, 1, r => r.StemCount, (r, v) => r.StemCount = (int)v, Always),
-        new("radius", "Thickness", "Shape", 0.003f, 1, 0.001f, r => r.StemRadius, (r, v) => r.StemRadius = v, Always),
+        new("radius", "Thickness", "Shape", 0.003f, 4, 0.001f, r => r.StemRadius, (r, v) => r.StemRadius = v, Always),
         new("taper", "Taper", "Shape", 0, 1, 0.01f, r => r.Taper, (r, v) => r.Taper = v, r => r.StemForm == StemForm.Tube),
         new("flare", "Root flare", "Shape", 0, 1.5f, 0.01f, r => r.RootFlare, (r, v) => r.RootFlare = v, r => r.StemForm == StemForm.Tube),
         new("spread", "Base spread", "Shape", 0, 2, 0.01f, r => r.BaseSpread, (r, v) => r.BaseSpread = v, r => r.StemCount > 1),
@@ -45,16 +49,27 @@ public static class PlantParameters
         new("branchLength", "Crown width", "Branches", 0.05f, 1, 0.01f, r => r.BranchLength, (r, v) => r.BranchLength = v, r => Branches(r) || r.Foliage == FoliageKind.Tiers),
 
         new("clumps", "Clumps", "Foliage", 1, 40, 1, r => r.ClumpCount, (r, v) => r.ClumpCount = (int)v, Clumps),
-        new("clumpSize", "Clump size", "Foliage", 0.05f, 4, 0.01f, r => r.ClumpSize, (r, v) => r.ClumpSize = v, r => r.Foliage == FoliageKind.Clumps),
+        new("clumpSize", "Clump size", "Foliage", 0.05f, 8, 0.01f, r => r.ClumpSize, (r, v) => r.ClumpSize = v, r => r.Foliage == FoliageKind.Clumps),
         new("flatten", "Clump height", "Foliage", 0.3f, 1.3f, 0.01f, r => r.ClumpFlatten, (r, v) => r.ClumpFlatten = v, Clumps),
         new("density", "Leaf density", "Foliage", 0.05f, 1, 0.01f, r => r.Density, (r, v) => r.Density = v, Cards),
-        new("leafSize", "Leaf size", "Foliage", 0.01f, 2, 0.01f, r => r.LeafSize, (r, v) => r.LeafSize = v, r => Cards(r) || r.Foliage == FoliageKind.Leaves),
-        new("leafCount", "Leaves per stem", "Foliage", 1, 40, 1, r => r.LeafCount, (r, v) => r.LeafCount = (int)v, r => r.Foliage == FoliageKind.Leaves),
+        new("leafSize", "Leaf size", "Foliage", 0.01f, 6, 0.01f, r => r.LeafSize, (r, v) => r.LeafSize = v, r => Cards(r) || Leaves(r)),
+        new("leafCount", "Leaves per stem", "Foliage", 1, 80, 1, r => r.LeafCount, (r, v) => r.LeafCount = (int)v, Leaves),
 
         new("flowerSize", "Flower size", "Flowers", 0, 1, 0.01f, r => r.FlowerSize, (r, v) => r.FlowerSize = v, r => r.Foliage is FoliageKind.Leaves or FoliageKind.None),
         new("petals", "Petals", "Flowers", 3, 16, 1, r => r.PetalCount, (r, v) => r.PetalCount = (int)v, r => r.FlowerSize > 0 && r.Foliage is (FoliageKind.Leaves or FoliageKind.None)),
 
         new("colorVar", "Colour variation", "Colour", 0, 0.5f, 0.01f, r => r.ColorVariation, (r, v) => r.ColorVariation = v, Always),
+
+        // Newer rows go last: a variation's seed then still changes the older ones the same way.
+        new("bulge", "Bulge", "Shape", 0, 2, 0.01f, r => r.Bulge, (r, v) => r.Bulge = v, r => r.StemForm == StemForm.Tube),
+        new("snap", "Broken off", "Dead wood", 0, 0.95f, 0.01f, r => r.Snap, (r, v) => r.Snap = v, IsBare),
+        new("fallen", "Lying down", "Dead wood", 0, 1, 1, r => r.Fallen, (r, v) => r.Fallen = (int)v, IsBare),
+        new("stilts", "Stilt roots", "Roots", 0, 16, 1, r => r.StiltRoots, (r, v) => r.StiltRoots = (int)v, r => r.StemForm == StemForm.Tube),
+        new("stiltHeight", "Root height", "Roots", 0.02f, 0.6f, 0.01f, r => r.StiltHeight, (r, v) => r.StiltHeight = v, Stilts),
+        new("stiltSpread", "Root spread", "Roots", 0.02f, 0.6f, 0.01f, r => r.StiltSpread, (r, v) => r.StiltSpread = v, Stilts),
+        new("weep", "Weep", "Foliage", 0, 3, 0.01f, r => r.Weep, (r, v) => r.Weep = v, r => r.Foliage == FoliageKind.Clumps),
+        new("frondWidth", "Frond width", "Foliage", 0.02f, 0.8f, 0.01f, r => r.FrondWidth, (r, v) => r.FrondWidth = v, r => r.Foliage == FoliageKind.Fronds),
+        new("frondDroop", "Frond droop", "Foliage", 0, 2, 0.01f, r => r.FrondDroop, (r, v) => r.FrondDroop = v, r => r.Foliage == FoliageKind.Fronds),
     ];
 
     /// <summary>

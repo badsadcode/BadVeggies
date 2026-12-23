@@ -59,6 +59,24 @@ A snapshot compared with itself must say "same" everywhere; check that first if 
 
 [`demo/`](demo/README.md) is a Godot 4.8 island, 8 km across, planted entirely with exported `.glb` files.
 
+## Plants
+
+![Plants from around the world](docs/images/world-plants.jpg)
+
+| Region | Plants |
+|---|---|
+| Classics | Oak, Pine, Birch, Bush, Grass, Fern, Daisy |
+| Poland | Scots Pine, Norway Spruce, Weeping Willow, Pollard Willow, Silver Birch, Linden, Beech, Lombardy Poplar, Rowan, Heather, Poppy |
+| North America | Giant Sequoia, Coast Redwood, Douglas Fir, Sugar Maple, Quaking Aspen, Joshua Tree, Saguaro |
+| South America | Kapok, Jacaranda, Monkey Puzzle, Banana Plant, Queen Palm |
+| Africa | Baobab, Umbrella Acacia, Dragon Tree, Date Palm, Aloe, Savanna Grass |
+| Asia | Cherry Blossom, Japanese Maple, Bamboo, Banyan, Ginkgo, Japanese Cedar |
+| Australia | River Red Gum, Snow Gum, Bottle Tree, Golden Wattle, Grass Tree, Tree Fern |
+| Swamps and coasts | Bald Cypress, Red Mangrove, Coconut Palm, Pandanus, Papyrus, Reeds |
+| Dead wood | Dead Oak, Dead Pine, Dried Tree, Snag, Stump, Fallen Trunk, Log, Birch Log, Dead Palm, Dry Bush |
+
+Every one is a preset for the same growth system: open it, move any slider, and it is a new species.
+
 ## Styles
 
 ![Oak, pine, bush and grass in all five styles](docs/images/styles.png)
@@ -77,7 +95,7 @@ A snapshot compared with itself must say "same" everywhere; check that first if 
 |---|---|
 | Add a slider | a row in `PlantParameters.All`; the UI, randomizer and locks pick it up |
 | Switch conifers between branches and layers | `ConiferForm` in the recipe, "Conifer shape" in the app |
-| Add a species | a preset in `Species.All`; no code |
+| Add a species | a preset in a region in `Species.cs` or `Species.World.cs`; no code |
 | Add an art style | `PlantStyle` and a row in `StyleTraits`; voxels have their own `Voxelizer` |
 | Change export | `GlbWriter`, `PlantExporter` |
 | Change the 3D view | `BadVeggies.Rendering` (GL calls, shared with the benchmark), `PlantViewport` (camera, input) |

@@ -42,6 +42,8 @@ internal sealed class MeshBuilder
         return _vertices.Count - 1;
     }
 
+    public Vector3 Position(int vertex) => _vertices[vertex].Position;
+
     public void Triangle(int a, int b, int c) { _indices.Add(a); _indices.Add(b); _indices.Add(c); }
 
     /// <summary>Draws the first triangles last. Order costs nothing, but whatever is hidden by then is skipped by the GPU.</summary>

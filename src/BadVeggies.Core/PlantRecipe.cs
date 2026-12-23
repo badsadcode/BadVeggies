@@ -5,8 +5,10 @@ namespace BadVeggies.Core;
 
 public enum PlantStyle { Stylized, LowPoly, Voxel, Retro, Toon }
 public enum StemForm { Tube, Ribbon }
-public enum CrownShape { Round, Cone, Column, Umbrella }
-public enum FoliageKind { None, Clumps, Tiers, Leaves }
+/// <summary>Flat: all branches reach for the same height, like an acacia's table top.</summary>
+public enum CrownShape { Round, Cone, Column, Umbrella, Flat }
+/// <summary>Fronds: a rosette of long leaves on every branch tip, or on the stem if there are no branches. Palms, yuccas, aloes.</summary>
+public enum FoliageKind { None, Clumps, Tiers, Leaves, Fronds }
 /// <summary>Branches: separate drooping boughs. Layers: stacked cones covered in leaf cards, simpler and cheaper.</summary>
 public enum ConiferForm { Branches, Layers }
 public enum LeafArrangement { Paired, Spiral }
@@ -38,6 +40,19 @@ public sealed class PlantRecipe
     public float Lean { get; set; }
     public float Gnarl { get; set; } = 0.2f;
     public float Droop { get; set; }
+    /// <summary>How much thicker the trunk is in the middle; 1 doubles it.</summary>
+    public float Bulge { get; set; }
+
+    // Dead wood. Only for plants without foliage, see PlantParameters.IsBare.
+    /// <summary>Share of the trunk that is missing: 0.4 is a snag, 0.9 a stump.</summary>
+    public float Snap { get; set; }
+    /// <summary>1: lies on the ground, cut or torn off at the base.</summary>
+    public int Fallen { get; set; }
+
+    // Stilt roots, arching from the trunk to the ground. Height and spread are shares of the plant's height.
+    public int StiltRoots { get; set; }
+    public float StiltHeight { get; set; } = 0.2f;
+    public float StiltSpread { get; set; } = 0.2f;
 
     // Branches
     public int BranchLevels { get; set; }
@@ -54,11 +69,16 @@ public sealed class PlantRecipe
     public int ClumpCount { get; set; } = 12;
     public float ClumpSize { get; set; } = 1;
     public float ClumpFlatten { get; set; } = 0.8f;
+    /// <summary>Stretches clumps towards the ground, the outer ones most: a weeping crown.</summary>
+    public float Weep { get; set; }
     public float Density { get; set; } = 0.6f;
     public float LeafSize { get; set; } = 0.5f;
     public int LeafCount { get; set; } = 10;
     public LeafArrangement LeafArrangement { get; set; }
     public LeafShape LeafShape { get; set; }
+    /// <summary>Share of the frond's length.</summary>
+    public float FrondWidth { get; set; } = 0.3f;
+    public float FrondDroop { get; set; } = 0.8f;
 
     // Flowers
     public float FlowerSize { get; set; }
@@ -72,6 +92,8 @@ public sealed class PlantRecipe
 
     // Colour
     public string StemColor { get; set; } = "#6B4A32";
+    /// <summary>Bark of the upper trunk and the branches. Empty: the same as <see cref="StemColor"/>.</summary>
+    public string StemTopColor { get; set; } = "";
     public string FoliageColor { get; set; } = "#3F6B2A";
     public string FoliageTopColor { get; set; } = "#8DB548";
     public string FlowerColor { get; set; } = "#E8628C";

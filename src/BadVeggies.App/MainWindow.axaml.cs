@@ -31,6 +31,10 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         BuildTiles();
+        RegionBox.ItemsSource = Species.Regions.Select(r => r.Region).ToList();
+        RegionBox.SelectedIndex = 0;
+        ShowRegion();
+        RegionBox.SelectionChanged += (_, _) => { ShowRegion(); RefreshSpecies(); };
         Parameters.Bind(_session);
         _session.RecipeChanged += ShowRecipe;
         _session.PlantChanged += ShowPlant;
@@ -88,9 +92,11 @@ public sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------------- tiles
 
-    private void BuildTiles()
+    private void ShowRegion()
     {
-        foreach (var recipe in Species.All)
+        SpeciesGrid.Children.Clear();
+        _species.Clear();
+        foreach (var recipe in Species.Regions[Math.Max(RegionBox.SelectedIndex, 0)].Plants)
         {
             var (button, picture) = Tile(recipe.Species, true);
             button.Click += (_, _) =>
@@ -100,9 +106,14 @@ public sealed partial class MainWindow : Window
                 _session.Replace(next);
                 Shuffle();
             };
+            button.Classes.Set("selected", recipe.Species == _session.Recipe.Species);
             SpeciesGrid.Children.Add(button);
             _species.Add((button, picture, recipe));
         }
+    }
+
+    private void BuildTiles()
+    {
         for (int i = 0; i < _variationRecipes.Length; i++)
         {
             int index = i;
@@ -132,7 +143,7 @@ public sealed partial class MainWindow : Window
     {
         int run = ++_speciesRun;
         var style = _session.Recipe.Style;
-        foreach (var (_, picture, preset) in _species)
+        foreach (var (_, picture, preset) in _species.ToList()) // another region may be picked meanwhile
         {
             var recipe = preset.Clone();
             recipe.Style = style;

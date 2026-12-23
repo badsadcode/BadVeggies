@@ -1,9 +1,25 @@
 namespace BadVeggies.Core;
 
 /// <summary>Species are presets for one shared growth system. No species has code of its own.</summary>
-public static class Species
+public static partial class Species
 {
-    public static IReadOnlyList<PlantRecipe> All { get; } =
+    /// <summary>Grouped the way the app shows them. To add a plant, add a preset to a region's file.</summary>
+    public static IReadOnlyList<(string Region, IReadOnlyList<PlantRecipe> Plants)> Regions { get; } =
+    [
+        ("Classics", Classics()),
+        ("Poland", Poland()),
+        ("North America", NorthAmerica()),
+        ("South America", SouthAmerica()),
+        ("Africa", Africa()),
+        ("Asia", Asia()),
+        ("Australia", Australia()),
+        ("Swamps and coasts", Wetlands()),
+        ("Dead wood", DeadWood()),
+    ];
+
+    public static IReadOnlyList<PlantRecipe> All { get; } = Regions.SelectMany(r => r.Plants).ToList();
+
+    private static PlantRecipe[] Classics() =>
     [
         new()
         {
@@ -54,7 +70,8 @@ public static class Species
         },
     ];
 
+    /// <summary>Ignores case and spaces: "scotspine" finds "Scots Pine".</summary>
     public static PlantRecipe Get(string name) =>
-        All.FirstOrDefault(s => s.Species.Equals(name, StringComparison.OrdinalIgnoreCase))?.Clone()
+        All.FirstOrDefault(s => s.Species.Replace(" ", "").Equals(name.Replace(" ", ""), StringComparison.OrdinalIgnoreCase))?.Clone()
         ?? throw new ArgumentException($"Unknown species '{name}'. Known: {string.Join(", ", All.Select(s => s.Species))}");
 }

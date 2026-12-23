@@ -57,6 +57,33 @@ internal static class Placement
         }
     }
 
+    public const int FrondSteps = 8;
+
+    /// <summary>The centre lines of a rosette on the tip of <paramref name="stem"/>, youngest and most upright first.</summary>
+    /// <param name="Order">0 for the youngest, 1 for the oldest.</param>
+    public static IEnumerable<(Vector3[] Points, float Order, float Tint)> Fronds(PlantRecipe r, Stem stem, int count)
+    {
+        var axis = Vector3.Normalize(stem.DirectionAt(0.9f) + Vector3.UnitY * 0.5f);
+        var (n, b) = Geo.Frame(axis);
+        for (int i = 0; i < count; i++)
+        {
+            var rng = new Rng(Rng.Key(stem.Key, 6000 + i));
+            float order = (i + 0.5f) / count, azimuth = i * 2.39996323f + rng.Signed() * 0.25f;
+            float rise = float.Lerp(1.4f, -0.45f, order) + rng.Signed() * 0.12f;
+            var dir = (n * MathF.Cos(azimuth) + b * MathF.Sin(azimuth)) * MathF.Cos(rise) + axis * MathF.Sin(rise);
+            float step = r.LeafSize * (1 - 0.3f * MathF.Pow(1 - order, 3)) * rng.Range(0.88f, 1.08f) / FrondSteps;
+            var points = new Vector3[FrondSteps + 1];
+            points[0] = stem.Points[^1];
+            for (int k = 0; k < FrondSteps; k++)
+            {
+                points[k + 1] = points[k] + dir * step;
+                if (points[k + 1].Y < 0) points[k + 1].Y = 0; // the lowest leaves of an aloe lie on the ground
+                dir = Vector3.Normalize(dir - Vector3.UnitY * (r.FrondDroop * 0.42f * (k + 1) / FrondSteps));
+            }
+            yield return (points, order, rng.Range(0.9f, 1.08f));
+        }
+    }
+
     /// <summary>Evenly strided, so a thinned clump of grass keeps its footprint.</summary>
     public static bool Keep(int root, int kept, int total) => (root + 1) * kept / total != root * kept / total;
 }
