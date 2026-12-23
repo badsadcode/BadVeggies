@@ -1,0 +1,69 @@
+# BadVeggies
+
+Game-ready plants that don't eat your frame budget. Trees, bushes, grass, ferns and flowers from one
+seeded generator, in different art styles, exported as plain glTF (`.glb`).
+
+    dotnet run --project src/BadVeggies.App -c Release
+    dotnet run --project src/BadVeggies.Cli -- export --species oak --style lowpoly --budget 1200 --variants 5 --out oaks
+    dotnet test
+
+## The idea
+
+**The triangle budget is an input.** The plant is meshed to fit it, never built big and decimated.
+
+1. `Skeleton` grows stems and foliage clumps from the recipe. It knows nothing about budgets or styles,
+   so every level of detail and every style shares one silhouette.
+2. `Mesher` finds the smallest geometric error the budget can afford and builds only that. Hidden wood and
+   buried faces are skipped. If leaves don't fit, it uses fewer, larger ones.
+3. `Plant` repeats step 2 with smaller budgets for the lower levels and bakes a crossed billboard for the last.
+
+Every level is one mesh, one material and one draw call. Cutout leaves are only used where they earn it:
+everything low-poly, voxel and toon is fully opaque with no texture, and so are stylized grass, ferns and flowers.
+
+## Overdraw
+
+Leaf cards are what makes plants slow, so: textures fill their cards, cards that no viewing direction can
+reach are dropped, cards are single-sided, and triangles are ordered solid cores first, then outermost leaves,
+then wood, so the depth test rejects what is hidden. `TreesAndBushesStayCheapToShade` guards the result.
+The app shows the depth-tested figure and the worst case; the heatmap shows the worst case.
+
+## Benchmark
+
+    dotnet run --project src/BadVeggies.Bench -c Release -- snapshot before
+    (change the generator)
+    dotnet run --project src/BadVeggies.Bench -c Release -- compare before
+
+Draws a forest at 1080p off screen and times it with GPU timer queries, over the canopy and among the plants.
+Don't compare numbers from two separate runs: clocks and heat move them more than most changes do. `compare`
+draws old and new back to back in every round and says "faster" or "SLOWER" only if the 99% range is beyond 2%.
+A snapshot compared with itself must say "same" everywhere; check that first if a result looks odd.
+`--only`, `--rounds`, `--plants` and `--shots` narrow, sharpen, scale and picture it.
+
+## Styles
+
+| Style | Built from |
+|---|---|
+| Stylized | leaf cards with soft normals around dark solid cores |
+| Low-poly | faceted solids |
+| Voxel | merged blocks; the budget decides the block size |
+| Retro | crossed cards with 64x32 unfiltered textures |
+| Toon | smooth solids with an ink outline built as geometry, so no shader is needed (trees and bushes) |
+
+## Where things are
+
+| To do this | Look at |
+|---|---|
+| Add a slider | a row in `PlantParameters.All`; the UI, randomizer and locks pick it up |
+| Add a species | a preset in `Species.All`; no code |
+| Add an art style | `PlantStyle` and a row in `StyleTraits`; voxels have their own `Voxelizer` |
+| Change export | `GlbWriter`, `PlantExporter` |
+| Change the 3D view | `BadVeggies.Rendering` (GL calls, shared with the benchmark), `PlantViewport` (camera, input) |
+
+`BadVeggies.Core` has no dependencies. The CLI's `sheet` command renders every species, style and level to one PNG.
+
+## Exported files
+
+`<name>_LOD0.glb`, `_LOD1`, `_LOD2`, `_Billboard`, a thumbnail and `<name>.veggie.json` (the recipe).
+Each level's suggested switch distance is the custom property `maxDistance` (metres) on its node.
+Units are metres, +Y up, origin at the base. Vertex colour is `COLOR_0` (linear).
+Wind weights are in `TEXCOORD_1`: x = bend (0 at the ground, 1 at the top), y = leaf flutter.

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BadVeggies.App/BadVeggies.App.csproj" />
+    <Project Path="src/BadVeggies.Bench/BadVeggies.Bench.csproj" />
+    <Project Path="src/BadVeggies.Cli/BadVeggies.Cli.csproj" />
+    <Project Path="src/BadVeggies.Core/BadVeggies.Core.csproj" />
+    <Project Path="src/BadVeggies.Rendering/BadVeggies.Rendering.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BadVeggies.Core.Tests/BadVeggies.Core.Tests.csproj" />
+  </Folder>
+</Solution>

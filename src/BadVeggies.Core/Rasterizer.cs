@@ -1,0 +1,149 @@
+using System.Numerics;
+
+namespace BadVeggies.Core;
+
+/// <summary>What the GPU will have to shade, measured by actually drawing the plant from the side.</summary>
+/// <param name="Overdraw">Average layers per visible pixel if nothing were hidden by depth: the worst case. 1 is perfect.</param>
+/// <param name="Tested">The same with depth testing, triangles drawn in mesh order: what one plant on screen really costs.</param>
+/// <param name="Covered">Share of the plant's bounding rectangle that is visibly plant.</param>
+/// <param name="Wasted">Share of shaded pixels that the alpha cutout then throws away.</param>
+public readonly record struct OverdrawStats(float Overdraw, float Tested, float Wasted, float Covered);
+
+/// <summary>Small orthographic software renderer. Needs no GPU, so thumbnails, billboards and stats work in the CLI and tests.</summary>
+public static class Rasterizer
+{
+    private static readonly Vector3 Sun = Vector3.Normalize(new Vector3(-0.5f, 0.8f, 0.6f));
+
+    private static readonly float[] Linear = Enumerable.Range(0, 256).Select(i => Geo.SrgbToLinear(i / 255f)).ToArray();
+
+    /// <summary>Lit picture on a transparent background, framed to fit.</summary>
+    public static Image Thumbnail(PlantMesh mesh, int size, float yaw = 0.6f, float pitch = 0.25f)
+    {
+        var (right, up, back) = Camera(yaw, pitch);
+        var (min, max) = ViewBounds(mesh, right, up);
+        var center = (min + max) / 2;
+        float half = MathF.Max(MathF.Max(max.X - min.X, max.Y - min.Y) / 2 * 1.06f, 1e-4f);
+        return Draw(mesh, size, size, right, up, back, center - new Vector2(half), center + new Vector2(half), true, out _);
+    }
+
+    /// <summary>Unlit colour that exactly fills the given rectangle, for billboards.</summary>
+    internal static Image Albedo(PlantMesh mesh, int width, int height, float yaw, Vector2 min, Vector2 max)
+    {
+        var (right, up, back) = Camera(yaw, 0);
+        return Draw(mesh, width, height, right, up, back, min, max, false, out _);
+    }
+
+    public static OverdrawStats MeasureOverdraw(PlantMesh mesh)
+    {
+        const int views = 3;
+        float overdraw = 0, tested = 0, wasted = 0, covered = 0;
+        for (int i = 0; i < views; i++)
+        {
+            var (right, up, back) = Camera(0.6f + i * MathF.Tau / views, 0);
+            var (min, max) = ViewBounds(mesh, right, up);
+            Draw(mesh, 128, 128, right, up, back, min, max, false, out var s);
+            overdraw += s.Overdraw / views; tested += s.Tested / views; wasted += s.Wasted / views; covered += s.Covered / views;
+        }
+        return new OverdrawStats(overdraw, tested, wasted, covered);
+    }
+
+    internal static (Vector3 Right, Vector3 Up, Vector3 Back) Camera(float yaw, float pitch)
+    {
+        var back = new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch));
+        var right = new Vector3(MathF.Cos(yaw), 0, -MathF.Sin(yaw));
+        return (right, Vector3.Cross(back, right), back);
+    }
+
+    private static (Vector2 Min, Vector2 Max) ViewBounds(PlantMesh mesh, Vector3 right, Vector3 up)
+    {
+        var min = new Vector2(float.MaxValue);
+        var max = new Vector2(float.MinValue);
+        foreach (var v in mesh.Vertices)
+        {
+            var p = new Vector2(Vector3.Dot(v.Position, right), Vector3.Dot(v.Position, up));
+            min = Vector2.Min(min, p);
+            max = Vector2.Max(max, p);
+        }
+        return (min, Vector2.Max(max, min + new Vector2(1e-4f)));
+    }
+
+    private static Image Draw(PlantMesh mesh, int width, int height, Vector3 right, Vector3 up, Vector3 back,
+        Vector2 min, Vector2 max, bool lit, out OverdrawStats stats)
+    {
+        const int ss = 2;
+        int w = width * ss, h = height * ss;
+        var depth = new float[w * h];
+        Array.Fill(depth, float.MinValue);
+        var color = new Vector3[w * h];
+        long shaded = 0, discarded = 0, passed = 0;
+        var scale = new Vector2(w, h) / (max - min);
+
+        for (int i = 0; i < mesh.Indices.Length; i += 3)
+        {
+            Vertex a = mesh.Vertices[mesh.Indices[i]], b = mesh.Vertices[mesh.Indices[i + 1]], c = mesh.Vertices[mesh.Indices[i + 2]];
+            Vector3 pa = Project(a.Position), pb = Project(b.Position), pc = Project(c.Position);
+            float area = (pb.X - pa.X) * (pc.Y - pa.Y) - (pc.X - pa.X) * (pb.Y - pa.Y);
+            bool front = area < 0; // screen y points down
+            if (area == 0 || !front && !mesh.DoubleSided) continue;
+            int x0 = Math.Max(0, (int)MathF.Min(pa.X, MathF.Min(pb.X, pc.X))), x1 = Math.Min(w - 1, (int)MathF.Max(pa.X, MathF.Max(pb.X, pc.X)));
+            int y0 = Math.Max(0, (int)MathF.Min(pa.Y, MathF.Min(pb.Y, pc.Y))), y1 = Math.Min(h - 1, (int)MathF.Max(pa.Y, MathF.Max(pb.Y, pc.Y)));
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f;
+                    float wa = ((pb.X - px) * (pc.Y - py) - (pc.X - px) * (pb.Y - py)) / area;
+                    float wb = ((pc.X - px) * (pa.Y - py) - (pa.X - px) * (pc.Y - py)) / area;
+                    float wc = 1 - wa - wb;
+                    if (wa < 0 || wb < 0 || wc < 0) continue;
+                    shaded++;
+                    int at = y * w + x;
+                    float z = pa.Z * wa + pb.Z * wb + pc.Z * wc;
+                    if (z > depth[at]) passed++;
+                    var texel = Vector3.One;
+                    if (mesh.Texture is { } tex)
+                    {
+                        var uv = a.Uv * wa + b.Uv * wb + c.Uv * wc;
+                        int o = (Wrap(uv.Y, tex.Height) * tex.Width + Wrap(uv.X, tex.Width)) * 4;
+                        if (tex.Pixels[o + 3] < PlantMesh.AlphaCutoff * 255) { discarded++; continue; }
+                        texel = new Vector3(Linear[tex.Pixels[o]], Linear[tex.Pixels[o + 1]], Linear[tex.Pixels[o + 2]]);
+                    }
+                    if (z <= depth[at]) continue;
+                    depth[at] = z;
+                    var rgb = (a.Color * wa + b.Color * wb + c.Color * wc) * texel;
+                    if (lit)
+                    {
+                        var n = Geo.SafeNormalize(a.Normal * wa + b.Normal * wb + c.Normal * wc, Vector3.UnitY) * (front ? 1 : -1);
+                        rgb *= new Vector3(1.75f, 1.6f, 1.3f) * MathF.Max(Vector3.Dot(n, Sun), 0) + new Vector3(0.42f, 0.5f, 0.6f) * (0.7f + 0.3f * n.Y);
+                    }
+                    color[at] = rgb;
+                }
+        }
+
+        long covered = depth.LongCount(d => d > float.MinValue);
+        stats = covered == 0 ? default : new OverdrawStats(shaded / (float)covered, passed / (float)covered, discarded / (float)shaded, covered / (float)(w * h));
+
+        var pixels = new byte[width * height * 4];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                var sum = Vector3.Zero;
+                int hits = 0;
+                for (int s = 0; s < ss * ss; s++)
+                {
+                    int at = (y * ss + s / ss) * w + x * ss + s % ss;
+                    if (depth[at] > float.MinValue) { sum += color[at]; hits++; }
+                }
+                if (hits == 0) continue;
+                sum /= hits;
+                int o = (y * width + x) * 4;
+                pixels[o] = Byte(sum.X); pixels[o + 1] = Byte(sum.Y); pixels[o + 2] = Byte(sum.Z);
+                pixels[o + 3] = (byte)(255 * hits / (ss * ss));
+            }
+        return new Image(width, height, pixels);
+
+        Vector3 Project(Vector3 p) => new(
+            (Vector3.Dot(p, right) - min.X) * scale.X, (max.Y - Vector3.Dot(p, up)) * scale.Y, Vector3.Dot(p, back));
+        static byte Byte(float linear) => (byte)(Geo.LinearToSrgb(linear) * 255 + 0.5f);
+        static int Wrap(float t, int size) => Math.Min((int)((t - MathF.Floor(t)) * size), size - 1);
+    }
+}

@@ -1,0 +1,280 @@
+using System.Numerics;
+
+namespace BadVeggies.Core;
+
+/// <summary>
+/// Blocks. The budget decides their size: starting from the recipe's finest resolution, blocks grow
+/// until the merged surface fits. Only visible faces exist, and equal neighbours merge into one quad.
+/// </summary>
+internal sealed class Voxelizer
+{
+    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, Leaf = 4; // Leaf + band, darkest first
+    private const int Bands = 5;
+
+    private readonly PlantRecipe _r;
+    private readonly Skeleton _skeleton;
+    private readonly float _cell;
+    private readonly int _kept;
+    private readonly int _nx, _ny, _nz;
+    private readonly byte[] _cells;
+    private readonly float _foliageBottom, _foliageTop;
+
+    private Voxelizer(PlantRecipe recipe, Skeleton skeleton, Vector3 min, Vector3 max, float cell, int kept)
+    {
+        (_r, _skeleton, _cell, _kept) = (recipe, skeleton, cell, kept);
+        // The origin sits in the middle of a block, so a single trunk is centred on the pivot.
+        float reach = MathF.Max(MathF.Max(-min.X, max.X), MathF.Max(-min.Z, max.Z));
+        int half = (int)MathF.Ceiling(reach / cell) + 1;
+        _nx = _nz = half * 2 + 1;
+        _ny = (int)MathF.Ceiling(max.Y / cell) + 2;
+        _cells = new byte[_nx * _ny * _nz];
+        (_foliageBottom, _foliageTop) = recipe.Foliage switch
+        {
+            FoliageKind.Clumps when skeleton.Clumps.Count > 0 =>
+                (skeleton.Clumps.Min(c => c.Center.Y - c.Radius * c.Flatten), skeleton.Clumps.Max(c => c.Center.Y + c.Radius * c.Flatten)),
+            FoliageKind.Tiers => (recipe.Height * recipe.BranchStart, max.Y),
+            _ => (0, max.Y),
+        };
+    }
+
+    public static PlantMesh Build(PlantRecipe r, Skeleton skeleton, int budget)
+    {
+        if (r.StemForm == StemForm.Ribbon && r.Foliage == FoliageKind.None) return Blades(r, skeleton, budget);
+        var (min, max) = Bounds(r, skeleton);
+        float extent = MathF.Max(max.Y, MathF.Max(max.X - min.X, max.Z - min.Z));
+        // Many thin stems turn to mush at low resolution. Drop stems before going that coarse.
+        float[] shares = r.StemCount > 3 && r.Foliage != FoliageKind.Clumps ? [0.6f, 0.35f, 0.2f, 0.1f] : [1];
+        foreach (float share in shares)
+        {
+            int kept = Math.Max(1, (int)(r.StemCount * share));
+            int coarsest = share == shares[^1] ? 2 : 9;
+            for (float n = r.VoxelDetail; n >= coarsest; n *= 0.9f)
+            {
+                var v = new Voxelizer(r, skeleton, min, max, extent / n, kept);
+                v.Fill();
+                if (v.Surface(budget) is { } mesh) return mesh;
+            }
+        }
+        var box = new MeshBuilder();
+        Box(box, min with { Y = 0 }, max, Geo.Color(r.FoliageColor));
+        return box.Build(null, false, false, linearWind: true);
+    }
+
+    /// <summary>Grass would need far too many blocks, so every blade is a single upright one.</summary>
+    private static PlantMesh Blades(PlantRecipe r, Skeleton skeleton, int budget)
+    {
+        int kept = Math.Clamp(budget / 10, 1, Math.Max(1, r.StemCount / 2));
+        float half = MathF.Min(r.StemRadius * 0.9f * MathF.Sqrt(r.StemCount / (float)kept), r.Height * 0.25f);
+        Vector3 low = Geo.Color(r.FoliageColor), high = Geo.Color(r.FoliageTopColor);
+        var mesh = new MeshBuilder();
+        foreach (var stem in skeleton.Stems.Where(s => s.Level == 0 && Placement.Keep(s.Root, kept, r.StemCount)))
+        {
+            var at = stem.PointAt(0.45f); // leaning blades become spread-out ones
+            float height = stem.Points.Max(p => p.Y), shade = 0.55f + 0.45f * height / r.Height;
+            Box(mesh, new Vector3(at.X - half, 0, at.Z - half), new Vector3(at.X + half, height, at.Z + half), Vector3.Lerp(low, high, shade * shade), bottom: false);
+        }
+        return mesh.Build(null, false, false, linearWind: true);
+    }
+
+    private static (Vector3, Vector3) Bounds(PlantRecipe r, Skeleton skeleton)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        foreach (var s in skeleton.Stems)
+            foreach (var p in s.Points) Include(p, r.StemRadius + (r.Foliage == FoliageKind.Leaves ? r.LeafSize : 0) + r.FlowerSize / 2);
+        foreach (var c in skeleton.Clumps) Include(c.Center, c.Radius * MathF.Max(1, c.Flatten));
+        if (r.Foliage == FoliageKind.Tiers)
+            foreach (var t in Placement.Tiers(r, skeleton, r.ClumpCount)) { Include(t.Base, t.Radius); Include(t.Apex, 0); }
+        max.Y = MathF.Max(max.Y, 0.01f);
+        return (min, max);
+
+        void Include(Vector3 p, float radius) { min = Vector3.Min(min, p - new Vector3(radius)); max = Vector3.Max(max, p + new Vector3(radius)); }
+    }
+
+    // ---------------------------------------------------------------- filling
+
+    private void Fill()
+    {
+        if (_r.Foliage == FoliageKind.Tiers) FillTiers();
+        foreach (var clump in _skeleton.Clumps)
+            Ball(clump.Center, new Vector3(clump.Radius, clump.Radius * clump.Flatten, clump.Radius), Leaf);
+
+        foreach (var stem in _skeleton.Stems)
+        {
+            if (!Placement.Keep(stem.Root, _kept, _r.StemCount)) continue;
+            bool ribbon = _r.StemForm == StemForm.Ribbon;
+            // Twigs far thinner than a block would look like beams.
+            if (stem.Level > 0 && stem.Radii[0] * 2 < _cell * 0.2f) continue;
+            int steps = Math.Max(1, (int)(stem.Length / _cell * 2));
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                float radius = ribbon ? 0 : stem.RadiusAt(t);
+                // Inside the crown, a branch thinner than half a block would poke out as a brown cube.
+                if (_r.Foliage == FoliageKind.Clumps && radius * 4 < _cell && stem.PointAt(t).Y > _foliageBottom + _cell) break;
+                Ball(stem.PointAt(t), new Vector3(radius), ribbon ? Leaf : Wood);
+            }
+            if (stem.Level != _r.BranchLevels) continue;
+            if (_r.Foliage == FoliageKind.Leaves)
+                foreach (var leaf in Placement.Leaves(_r, stem, ribbon ? _r.LeafCount : Math.Min(_r.LeafCount, 2)))
+                {
+                    int cells = (int)(leaf.Length / _cell);
+                    for (int i = 1; i <= cells; i++) Set(leaf.Start + leaf.Direction * (i * _cell), Leaf);
+                }
+            if (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None))
+            {
+                var at = stem.Points[^1];
+                Ball(at, new Vector3(MathF.Max(_r.FlowerSize / 2, _cell * 1.05f), 0, MathF.Max(_r.FlowerSize / 2, _cell * 1.05f)), Petal);
+                Set(at, Heart);
+            }
+        }
+    }
+
+    private void FillTiers()
+    {
+        // Each tier needs two layers to read as a step.
+        int count = Math.Clamp((int)(_r.Height * (0.9f - _r.BranchStart) / _cell / 2), 1, _r.ClumpCount);
+        foreach (var tier in Placement.Tiers(_r, _skeleton, count))
+        {
+            float height = MathF.Max(tier.Apex.Y - tier.Base.Y, _cell);
+            for (float y = 0; y < height; y += _cell)
+            {
+                float t = y / height, radius = tier.Radius * (1 - t);
+                Ball(Vector3.Lerp(tier.Base, tier.Apex, t), new Vector3(radius, 0, radius), Leaf);
+            }
+        }
+    }
+
+    /// <summary>Fills an axis-aligned ellipsoid, and always at least the block at its centre.</summary>
+    private void Ball(Vector3 center, Vector3 radius, byte material)
+    {
+        Set(center, material);
+        var (cx, cy, cz) = Index(center);
+        int rx = (int)(radius.X / _cell) + 1, ry = radius.Y > 0 ? (int)(radius.Y / _cell) + 1 : 0, rz = (int)(radius.Z / _cell) + 1;
+        var inverse = new Vector3(1 / MathF.Max(radius.X, 1e-6f), radius.Y > 0 ? 1 / radius.Y : 0, 1 / MathF.Max(radius.Z, 1e-6f));
+        for (int y = cy - ry; y <= cy + ry; y++)
+            for (int z = cz - rz; z <= cz + rz; z++)
+                for (int x = cx - rx; x <= cx + rx; x++)
+                    if (((Center(x, y, z) - center) * inverse).LengthSquared() <= 1) Set(x, y, z, material);
+    }
+
+    private (int, int, int) Index(Vector3 p) =>
+        ((int)MathF.Floor(p.X / _cell + 0.5f) + _nx / 2, (int)MathF.Floor(p.Y / _cell), (int)MathF.Floor(p.Z / _cell + 0.5f) + _nz / 2);
+
+    private Vector3 Center(int x, int y, int z) => new((x - _nx / 2) * _cell, (y + 0.5f) * _cell, (z - _nz / 2) * _cell);
+
+    private void Set(Vector3 p, byte material)
+    {
+        var (x, y, z) = Index(p);
+        Set(x, y, z, material);
+    }
+
+    private void Set(int x, int y, int z, byte material)
+    {
+        if (x < 0 || y < 0 || z < 0 || x >= _nx || y >= _ny || z >= _nz) return;
+        ref byte cell = ref _cells[(y * _nz + z) * _nx + x];
+        if (material == Wood && cell >= Leaf) return; // leaves cover branches
+        if (material == Leaf)
+        {
+            float t = ((y + 0.5f) * _cell - _foliageBottom) / MathF.Max(_foliageTop - _foliageBottom, 1e-4f);
+            material += (byte)Math.Clamp((int)(t * Bands), 0, Bands - 1);
+        }
+        cell = material;
+    }
+
+    private byte Get(int x, int y, int z) =>
+        x < 0 || y < 0 || z < 0 || x >= _nx || y >= _ny || z >= _nz ? Empty : _cells[(y * _nz + z) * _nx + x];
+
+    // ---------------------------------------------------------------- surface
+
+    /// <summary>Greedy meshing. Gives up and returns null as soon as the budget is exceeded.</summary>
+    private PlantMesh? Surface(int budget)
+    {
+        var mesh = new MeshBuilder();
+        Span<int> size = [_nx, _ny, _nz];
+        Span<int> p = stackalloc int[3];
+        for (int axis = 0; axis < 3; axis++)
+        {
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            var mask = new byte[size[u] * size[v]];
+            for (int side = -1; side <= 1; side += 2)
+                for (int slice = 0; slice < size[axis]; slice++)
+                {
+                    if (axis == 1 && side < 0 && slice == 0) continue; // resting on the ground
+                    for (int j = 0; j < size[v]; j++)
+                        for (int i = 0; i < size[u]; i++)
+                        {
+                            p[axis] = slice; p[u] = i; p[v] = j;
+                            byte cell = Get(p[0], p[1], p[2]);
+                            p[axis] += side;
+                            mask[j * size[u] + i] = cell != Empty && Get(p[0], p[1], p[2]) == Empty ? cell : Empty;
+                        }
+                    for (int j = 0; j < size[v]; j++)
+                        for (int i = 0; i < size[u]; i++)
+                        {
+                            byte cell = mask[j * size[u] + i];
+                            if (cell == Empty) continue;
+                            int w = 1, h = 1;
+                            while (i + w < size[u] && mask[j * size[u] + i + w] == cell) w++;
+                            while (j + h < size[v] && RowMatches(mask, (j + h) * size[u] + i, w, cell)) h++;
+                            for (int k = 0; k < h; k++) Array.Clear(mask, (j + k) * size[u] + i, w);
+                            if (mesh.TriangleCount + 2 > budget) return null;
+                            Quad(mesh, axis, side, slice, i, j, w, h, cell);
+                        }
+                }
+        }
+        // Bending must be linear in height: merged quads have T-junctions that would open into cracks otherwise.
+        return mesh.TriangleCount == 0 ? null : mesh.Build(null, false, false, linearWind: true);
+    }
+
+    private static bool RowMatches(byte[] mask, int start, int width, byte cell)
+    {
+        for (int i = 0; i < width; i++) if (mask[start + i] != cell) return false;
+        return true;
+    }
+
+    private void Quad(MeshBuilder mesh, int axis, int side, int slice, int i, int j, int w, int h, byte material)
+    {
+        var origin = new Vector3(-_nx / 2 - 0.5f, 0, -_nz / 2 - 0.5f);
+        int u = (axis + 1) % 3, v = (axis + 2) % 3;
+        Vector3 a = default, du = default, dv = default, normal = default;
+        a[axis] = slice + (side > 0 ? 1 : 0); a[u] = i; a[v] = j;
+        du[u] = w; dv[v] = h; normal[axis] = side;
+        AddQuad(mesh, (origin + a) * _cell, du * _cell, dv * _cell, normal, ColorOf(material));
+    }
+
+    /// <summary>du × dv points along the positive axis.</summary>
+    private static void AddQuad(MeshBuilder mesh, Vector3 a, Vector3 du, Vector3 dv, Vector3 normal, Vector3 color)
+    {
+        int first = mesh.Add(a, normal, color, Vector2.Zero);
+        mesh.Add(a + du, normal, color, Vector2.Zero);
+        mesh.Add(a + du + dv, normal, color, Vector2.Zero);
+        mesh.Add(a + dv, normal, color, Vector2.Zero);
+        bool positive = normal.X + normal.Y + normal.Z > 0;
+        mesh.Triangle(first, first + (positive ? 1 : 2), first + (positive ? 2 : 1));
+        mesh.Triangle(first, first + (positive ? 2 : 3), first + (positive ? 3 : 2));
+    }
+
+    private static void Box(MeshBuilder mesh, Vector3 min, Vector3 max, Vector3 color, bool bottom = true)
+    {
+        var size = max - min;
+        for (int axis = 0; axis < 3; axis++)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                if (!bottom && axis == 1 && side < 0) continue;
+                Vector3 a = min, du = default, dv = default, normal = default;
+                int u = (axis + 1) % 3, v = (axis + 2) % 3;
+                if (side > 0) a[axis] = max[axis];
+                du[u] = size[u]; dv[v] = size[v]; normal[axis] = side;
+                AddQuad(mesh, a, du, dv, normal, color);
+            }
+    }
+
+    private Vector3 ColorOf(byte material) => material switch
+    {
+        Wood => Geo.Color(_r.StemColor),
+        Petal => Geo.Color(_r.FlowerColor),
+        Heart => Mesher.FlowerHeart,
+        _ => Vector3.Lerp(Geo.Color(_r.FoliageColor), Geo.Color(_r.FoliageTopColor), (material - Leaf) / (Bands - 1f)),
+    };
+}

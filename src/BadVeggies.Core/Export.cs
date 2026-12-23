@@ -1,0 +1,199 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Numerics;
+using System.Text;
+using System.Text.Json;
+
+namespace BadVeggies.Core;
+
+public static class PngWriter
+{
+    public static byte[] Encode(Image image)
+    {
+        using var raw = new MemoryStream();
+        using (var z = new ZLibStream(raw, CompressionLevel.Optimal, true))
+            for (int y = 0; y < image.Height; y++)
+            {
+                z.WriteByte(0);
+                z.Write(image.Pixels, y * image.Width * 4, image.Width * 4);
+            }
+        using var png = new MemoryStream();
+        png.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        var header = new byte[13];
+        BinaryPrimitives.WriteInt32BigEndian(header, image.Width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), image.Height);
+        header[8] = 8; header[9] = 6;
+        Chunk("IHDR", header);
+        Chunk("IDAT", raw.ToArray());
+        Chunk("IEND", []);
+        return png.ToArray();
+
+        void Chunk(string type, byte[] data)
+        {
+            byte[] body = [.. Encoding.ASCII.GetBytes(type), .. data];
+            Span<byte> number = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
+            png.Write(number);
+            png.Write(body);
+            BinaryPrimitives.WriteUInt32BigEndian(number, Crc32(body));
+            png.Write(number);
+        }
+    }
+
+    private static uint Crc32(byte[] data)
+    {
+        uint crc = 0xFFFFFFFF;
+        foreach (byte b in data)
+        {
+            crc ^= b;
+            for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? 0xEDB88320 ^ (crc >> 1) : crc >> 1;
+        }
+        return ~crc;
+    }
+}
+
+/// <summary>Plain glTF 2.0 binary with no extensions. One mesh, one material, wind weights in TEXCOORD_1.</summary>
+public static class GlbWriter
+{
+    /// <param name="maxDistance">Stored as a custom property on the node, so an engine script can set up level switching.</param>
+    public static byte[] Encode(PlantMesh mesh, string name, float maxDistance = float.PositiveInfinity)
+    {
+        using var bin = new MemoryStream();
+        var views = new List<object>();
+        var accessors = new List<object>();
+        var (min, max) = mesh.Bounds();
+        var v = mesh.Vertices;
+
+        var attributes = new Dictionary<string, int>
+        {
+            ["POSITION"] = Attribute(5126, "VEC3", 12, false, (s, i) => Floats(s, v[i].Position.X, v[i].Position.Y, v[i].Position.Z),
+                (new[] { min.X, min.Y, min.Z }, new[] { max.X, max.Y, max.Z })),
+            ["NORMAL"] = Attribute(5126, "VEC3", 12, false, (s, i) =>
+            {
+                var n = Vector3.Normalize(v[i].Normal);
+                Floats(s, n.X, n.Y, n.Z);
+            }),
+            ["COLOR_0"] = Attribute(5121, "VEC4", 4, true, (s, i) =>
+            {
+                s[0] = Unorm8(v[i].Color.X); s[1] = Unorm8(v[i].Color.Y); s[2] = Unorm8(v[i].Color.Z); s[3] = 255;
+            }),
+        };
+        // glTF requires TEXCOORD_0 to exist before TEXCOORD_1, even on untextured plants.
+        attributes["TEXCOORD_0"] = Attribute(5126, "VEC2", 8, false, (s, i) => Floats(s, v[i].Uv.X, v[i].Uv.Y));
+        attributes["TEXCOORD_1"] = Attribute(5123, "VEC2", 4, true, (s, i) =>
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(s, Unorm16(v[i].Wind.X));
+            BinaryPrimitives.WriteUInt16LittleEndian(s[2..], Unorm16(v[i].Wind.Y));
+        });
+
+        bool wide = v.Length > 65535;
+        int start = Begin();
+        Span<byte> index = stackalloc byte[4];
+        foreach (int i in mesh.Indices)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(index, i);
+            bin.Write(index[..(wide ? 4 : 2)]);
+        }
+        views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start, target = 34963 });
+        accessors.Add(new { bufferView = views.Count - 1, componentType = wide ? 5125 : 5123, count = mesh.Indices.Length, type = "SCALAR" });
+        int indices = accessors.Count - 1;
+
+        var pbr = new Dictionary<string, object> { ["metallicFactor"] = 0, ["roughnessFactor"] = 0.9 };
+        var material = new Dictionary<string, object> { ["name"] = name, ["pbrMetallicRoughness"] = pbr, ["doubleSided"] = mesh.DoubleSided };
+        var root = new Dictionary<string, object>
+        {
+            ["asset"] = new { version = "2.0", generator = "BadVeggies" },
+            ["scene"] = 0,
+            ["scenes"] = new[] { new { nodes = new[] { 0 } } },
+            ["nodes"] = new object[] { float.IsFinite(maxDistance) ? new { mesh = 0, name, extras = new { maxDistance } } : new { mesh = 0, name } },
+            ["meshes"] = new[] { new { name, primitives = new[] { new { attributes, indices, material = 0 } } } },
+            ["materials"] = new[] { material },
+        };
+        if (mesh.Texture is { } texture)
+        {
+            start = Begin();
+            bin.Write(PngWriter.Encode(texture));
+            views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start });
+            pbr["baseColorTexture"] = new { index = 0 };
+            material["alphaMode"] = "MASK";
+            material["alphaCutoff"] = PlantMesh.AlphaCutoff;
+            root["textures"] = new[] { new { source = 0, sampler = 0 } };
+            root["samplers"] = new[] { new { magFilter = texture.Pixelated ? 9728 : 9729, minFilter = texture.Pixelated ? 9986 : 9987, wrapS = 10497, wrapT = 10497 } };
+            root["images"] = new[] { new { bufferView = views.Count - 1, mimeType = "image/png" } };
+        }
+        Begin();
+        root["buffers"] = new[] { new { byteLength = (int)bin.Length } };
+        root["bufferViews"] = views;
+        root["accessors"] = accessors;
+
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(root);
+        int padded = (json.Length + 3) & ~3;
+        using var glb = new MemoryStream();
+        using var w = new BinaryWriter(glb);
+        w.Write(0x46546C67u); w.Write(2u); w.Write((uint)(12 + 8 + padded + 8 + bin.Length));
+        w.Write((uint)padded); w.Write(0x4E4F534Au); w.Write(json);
+        for (int i = json.Length; i < padded; i++) w.Write((byte)' ');
+        w.Write((uint)bin.Length); w.Write(0x004E4942u); w.Write(bin.ToArray());
+        w.Flush();
+        return glb.ToArray();
+
+        int Begin()
+        {
+            while (bin.Length % 4 != 0) bin.WriteByte(0);
+            return (int)bin.Length;
+        }
+
+        int Attribute(int componentType, string type, int stride, bool normalized, WriteVertex write, (float[] Min, float[] Max)? range = null)
+        {
+            int offset = Begin();
+            Span<byte> item = stackalloc byte[stride];
+            for (int i = 0; i < v.Length; i++) { write(item, i); bin.Write(item); }
+            views.Add(new { buffer = 0, byteOffset = offset, byteLength = stride * v.Length, target = 34962 });
+            var accessor = new Dictionary<string, object>
+            {
+                ["bufferView"] = views.Count - 1, ["componentType"] = componentType, ["count"] = v.Length, ["type"] = type,
+            };
+            if (normalized) accessor["normalized"] = true;
+            if (range is { } bounds) { accessor["min"] = bounds.Min; accessor["max"] = bounds.Max; }
+            accessors.Add(accessor);
+            return accessors.Count - 1;
+        }
+    }
+
+    private delegate void WriteVertex(Span<byte> target, int index);
+
+    private static void Floats(Span<byte> target, params ReadOnlySpan<float> values)
+    {
+        for (int i = 0; i < values.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(target[(i * 4)..], values[i]);
+    }
+
+    private static byte Unorm8(float x) => (byte)(Math.Clamp(x, 0, 1) * 255 + 0.5f);
+    private static ushort Unorm16(float x) => (ushort)(Math.Clamp(x, 0, 1) * 65535 + 0.5f);
+}
+
+public static class PlantExporter
+{
+    /// <summary>Writes one GLB per level, a thumbnail and the recipe. Returns the paths written.</summary>
+    public static IReadOnlyList<string> Export(Plant plant, string folder, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            throw new ArgumentException($"'{name}' is not a usable file name.");
+        Directory.CreateDirectory(folder);
+        var written = new List<string>();
+        foreach (var lod in plant.Lods)
+        {
+            string id = $"{name}_{lod.Label}";
+            Write($"{id}.glb", GlbWriter.Encode(lod.Mesh, id, lod.MaxDistance));
+        }
+        Write($"{name}.png", PngWriter.Encode(Rasterizer.Thumbnail(plant.Lods[0].Mesh, 512)));
+        Write($"{name}.veggie.json", Encoding.UTF8.GetBytes(plant.Recipe.ToJson()));
+        return written;
+
+        void Write(string file, byte[] data)
+        {
+            string path = Path.Combine(folder, file);
+            File.WriteAllBytes(path, data);
+            written.Add(path);
+        }
+    }
+}
