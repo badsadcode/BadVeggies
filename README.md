@@ -3,6 +3,8 @@
 Game-ready plants that don't eat your frame budget. Trees, bushes, grass, ferns and flowers from one
 seeded generator, in different art styles, exported as plain glTF (`.glb`).
 
+![The BadVeggies editor with a stylized oak](docs/images/app.png)
+
     dotnet run --project src/BadVeggies.App -c Release
     dotnet run --project src/BadVeggies.Cli -- export --species oak --style lowpoly --budget 1200 --variants 5 --out oaks
     dotnet test
@@ -29,6 +31,8 @@ The app shows the depth-tested figure and the worst case; the heatmap shows the 
 
 ## Benchmark
 
+![A forest of stylized pines drawn by the benchmark](docs/images/forest.jpg)
+
     dotnet run --project src/BadVeggies.Bench -c Release -- snapshot before
     (change the generator)
     dotnet run --project src/BadVeggies.Bench -c Release -- compare before
@@ -40,6 +44,8 @@ A snapshot compared with itself must say "same" everywhere; check that first if 
 `--only`, `--rounds`, `--plants` and `--shots` narrow, sharpen, scale and picture it.
 
 ## Styles
+
+![Oak, pine, bush and grass in all five styles](docs/images/styles.png)
 
 | Style | Built from |
 |---|---|
