@@ -76,6 +76,7 @@ A snapshot compared with itself must say "same" everywhere; check that first if 
 | To do this | Look at |
 |---|---|
 | Add a slider | a row in `PlantParameters.All`; the UI, randomizer and locks pick it up |
+| Switch conifers between branches and layers | `ConiferForm` in the recipe, "Conifer shape" in the app |
 | Add a species | a preset in `Species.All`; no code |
 | Add an art style | `PlantStyle` and a row in `StyleTraits`; voxels have their own `Voxelizer` |
 | Change export | `GlbWriter`, `PlantExporter` |

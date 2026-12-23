@@ -7,6 +7,8 @@ public enum PlantStyle { Stylized, LowPoly, Voxel, Retro, Toon }
 public enum StemForm { Tube, Ribbon }
 public enum CrownShape { Round, Cone, Column, Umbrella }
 public enum FoliageKind { None, Clumps, Tiers, Leaves }
+/// <summary>Branches: separate drooping boughs. Layers: stacked cones covered in leaf cards, simpler and cheaper.</summary>
+public enum ConiferForm { Branches, Layers }
 public enum LeafArrangement { Paired, Spiral }
 public enum LeafShape { Round, Pointed, Needle }
 
@@ -47,6 +49,8 @@ public sealed class PlantRecipe
 
     // Foliage
     public FoliageKind Foliage { get; set; }
+    /// <summary>Only stylized conifers with needles have both; see <see cref="PlantParameters.HasConiferForms"/>.</summary>
+    public ConiferForm ConiferForm { get; set; }
     public int ClumpCount { get; set; } = 12;
     public float ClumpSize { get; set; } = 1;
     public float ClumpFlatten { get; set; } = 0.8f;

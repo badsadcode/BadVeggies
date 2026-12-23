@@ -17,6 +17,10 @@ public static class PlantParameters
     private static bool Cards(PlantRecipe r) => Clumps(r) && r.Style == PlantStyle.Stylized
         || r.Foliage == FoliageKind.Tiers && r.Style == PlantStyle.Retro;
 
+    /// <summary>Whether <see cref="PlantRecipe.ConiferForm"/> makes a difference.</summary>
+    public static bool HasConiferForms(PlantRecipe r) =>
+        r.Foliage == FoliageKind.Tiers && r.Style == PlantStyle.Stylized && r.LeafShape == LeafShape.Needle;
+
     /// <summary>To add a slider, add a row.</summary>
     public static IReadOnlyList<PlantParameter> All { get; } =
     [

@@ -74,6 +74,13 @@
           </Grid>
           <ProgressBar x:Name="BudgetBar" Minimum="0" Maximum="1" Height="5" Margin="0,8,0,4" />
           <TextBlock x:Name="BudgetText" Classes="muted" TextWrapping="Wrap" />
+          <StackPanel x:Name="ConiferPanel">
+            <TextBlock Classes="group" Text="Conifer shape" />
+            <ListBox x:Name="ConiferList" Classes="segments" HorizontalAlignment="Left">
+              <ListBoxItem Content="Branches" ToolTip.Tip="Separate drooping branches" />
+              <ListBoxItem Content="Layers" ToolTip.Tip="Stacked cones of leaves: simpler, with fewer triangles" />
+            </ListBox>
+          </StackPanel>
           <app:ParameterPanel x:Name="Parameters" />
         </StackPanel>
       </ScrollViewer>

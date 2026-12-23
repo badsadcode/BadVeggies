@@ -560,9 +560,11 @@ public sealed class Mesher
 
     // ---------------------------------------------------------------- conifer tiers
 
+    private bool HasBoughs => PlantParameters.HasConiferForms(_r) && _r.ConiferForm == ConiferForm.Branches;
+
     private void AddTiers(int budget)
     {
-        if (!_style.Solid && !_style.Pixelated && _r.LeafShape == LeafShape.Needle)
+        if (HasBoughs)
         {
             if (!AddBoughs(budget)) AddSkirts(budget);
             return;
@@ -750,10 +752,10 @@ public sealed class Mesher
         if (budget < 8) return;
 
         float reach = TierLeafSize * LeafTexture.SkirtSpan(_style.Pixelated);
-        _texture = LeafTexture.Skirt(!_style.Pixelated && _r.LeafShape == LeafShape.Needle ? LeafTexture.Motif.Bough : (LeafTexture.Motif)_r.LeafShape, _style.Pixelated, Math.Clamp((int)(TierCardDensity * reach * reach), 1, 60));
+        _texture = LeafTexture.Skirt(HasBoughs ? LeafTexture.Motif.Bough : (LeafTexture.Motif)_r.LeafShape, _style.Pixelated, Math.Clamp((int)(TierCardDensity * reach * reach), 1, 60));
         var tiers = Placement.Tiers(_r, _skeleton, count);
         float bottom = tiers[0].Base.Y, top = tiers[^1].Apex.Y;
-        float hem = _style.Pixelated ? 1 : 0.9f; // boughs leave gaps that a closed cone doesn't
+        float hem = HasBoughs ? 0.9f : 1; // boughs leave gaps that a closed cone doesn't
         foreach (var (at, apex, radius, key) in tiers.AsEnumerable().Reverse()) // the top tiers hide the ones below
         {
             var rng = new Rng(key);

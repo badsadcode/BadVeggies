@@ -46,6 +46,12 @@ public sealed partial class MainWindow : Window
             RefreshSpecies();
             Shuffle();
         };
+        ConiferList.SelectionChanged += (_, _) =>
+        {
+            if (_updating || ConiferList.SelectedIndex < 0) return;
+            _session.Edit("conifer", r => r.ConiferForm = (ConiferForm)ConiferList.SelectedIndex);
+            Shuffle();
+        };
         ModeList.SelectedIndex = 0;
         ModeList.SelectionChanged += (_, _) => Viewport.Mode = (ViewMode)Math.Max(ModeList.SelectedIndex, 0);
         LodList.SelectionChanged += (_, _) => { if (LodList.SelectedIndex >= 0) { Viewport.Lod = LodList.SelectedIndex; ShowStats(); } };
@@ -171,6 +177,8 @@ public sealed partial class MainWindow : Window
         _updating = true;
         if (NameBox.Text != r.Name) NameBox.Text = r.Name;
         StyleList.SelectedIndex = (int)r.Style;
+        ConiferPanel.IsVisible = PlantParameters.HasConiferForms(r);
+        ConiferList.SelectedIndex = (int)r.ConiferForm;
         BudgetSlider.Value = Math.Log(r.TriangleBudget / (double)Mesher.MinimumBudget) / Math.Log(MaxBudget / (double)Mesher.MinimumBudget);
         BudgetBox.Value = r.TriangleBudget;
         UndoButton.IsEnabled = _session.CanUndo;

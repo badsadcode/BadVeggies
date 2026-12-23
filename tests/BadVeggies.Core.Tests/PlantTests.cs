@@ -60,6 +60,23 @@ public class PlantTests
             }
     }
 
+    /// <summary>The other tests only see the preset's own form.</summary>
+    [Fact]
+    public void LayeredPinesStayInBudgetAndSurviveSaving()
+    {
+        var pine = Recipe("Pine", PlantStyle.Stylized);
+        pine.ConiferForm = ConiferForm.Layers;
+        Assert.Equal(ConiferForm.Layers, PlantRecipe.FromJson(pine.ToJson()).ConiferForm);
+        Assert.True(Mesh(pine, 1500).TriangleCount < Mesh(Recipe("Pine", PlantStyle.Stylized), 1500).TriangleCount);
+        foreach (int budget in new[] { 12, 50, 100, 300, 1000, 5000 })
+            for (ulong seed = 0; seed < 20; seed++)
+            {
+                var mesh = Mesh(PlantParameters.Mutate(pine, 1, seed), budget);
+                Assert.InRange(mesh.TriangleCount, 1, budget);
+                AssertSane(mesh);
+            }
+    }
+
     [Theory, MemberData(nameof(Everything))]
     public void SameRecipeSameBytes(string species, PlantStyle style)
     {
@@ -144,11 +161,13 @@ public class PlantTests
 
     /// <summary>Distant pines once lost all needles at the first switch, keeping 14% of the detail.</summary>
     [Theory]
-    [InlineData(PlantStyle.Stylized)]
-    [InlineData(PlantStyle.Retro)]
-    public void PinesKeepTheirNeedlesWhenTheLevelSwitches(PlantStyle style)
+    [InlineData(PlantStyle.Stylized, ConiferForm.Branches)]
+    [InlineData(PlantStyle.Stylized, ConiferForm.Layers)]
+    [InlineData(PlantStyle.Retro, ConiferForm.Layers)]
+    public void PinesKeepTheirNeedlesWhenTheLevelSwitches(PlantStyle style, ConiferForm form)
     {
         var recipe = Recipe("Pine", style);
+        recipe.ConiferForm = form;
         for (ulong seed = 1; seed <= 4; seed++)
         {
             recipe.Seed = seed;
