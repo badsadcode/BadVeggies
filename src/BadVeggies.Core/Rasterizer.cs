@@ -26,6 +26,18 @@ public static class Rasterizer
         return Draw(mesh, size, size, right, up, back, center - new Vector2(half), center + new Vector2(half), true, out _);
     }
 
+    /// <summary>Two lit pictures framed alike, so they can be compared pixel by pixel.</summary>
+    public static (Image A, Image B) Pair(PlantMesh a, PlantMesh b, int size, float yaw, float pitch)
+    {
+        var (right, up, back) = Camera(yaw, pitch);
+        var (minA, maxA) = ViewBounds(a, right, up);
+        var (minB, maxB) = ViewBounds(b, right, up);
+        Vector2 min = Vector2.Min(minA, minB), max = Vector2.Max(maxA, maxB), center = (min + max) / 2;
+        var half = new Vector2(MathF.Max(max.X - min.X, max.Y - min.Y) / 2);
+        return (Draw(a, size, size, right, up, back, center - half, center + half, true, out _),
+                Draw(b, size, size, right, up, back, center - half, center + half, true, out _));
+    }
+
     /// <summary>Unlit colour that exactly fills the given rectangle, for billboards.</summary>
     internal static Image Albedo(PlantMesh mesh, int width, int height, float yaw, Vector2 min, Vector2 max)
     {

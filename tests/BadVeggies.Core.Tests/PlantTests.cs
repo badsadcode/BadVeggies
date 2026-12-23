@@ -142,6 +142,26 @@ public class PlantTests
         }
     }
 
+    /// <summary>Distant pines once lost all needles at the first switch, keeping 14% of the detail.</summary>
+    [Theory]
+    [InlineData(PlantStyle.Stylized)]
+    [InlineData(PlantStyle.Retro)]
+    public void PinesKeepTheirNeedlesWhenTheLevelSwitches(PlantStyle style)
+    {
+        var recipe = Recipe("Pine", style);
+        for (ulong seed = 1; seed <= 4; seed++)
+        {
+            recipe.Seed = seed;
+            var lods = Plant.Generate(recipe).Lods;
+            float size = Plant.Extent(lods[0].Mesh);
+            for (int i = 1; i < lods.Count; i++)
+            {
+                var pop = LodPop.Measure(lods[i - 1].Mesh, lods[i].Mesh, lods[i - 1].MaxDistance / size);
+                Assert.True(pop.Detail > 0.55f && pop.Tone < 0.04f && pop.Outline < 0.32f, $"seed {seed} to {lods[i].Label}: {pop}");
+            }
+        }
+    }
+
     [Theory, MemberData(nameof(Everything))]
     public void GlbReadsBackTheSame(string species, PlantStyle style)
     {

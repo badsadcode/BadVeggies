@@ -513,8 +513,9 @@ public sealed class Mesher
 
     private void AddTiers(int budget)
     {
-        bool solid = _style.Solid || budget < _r.ClumpCount * 24;
+        bool solid = _style.Solid;
         int solidBudget = solid ? budget : (int)(budget * 0.3f);
+        if (!solid && !CanAffordCards(solidBudget)) { AddSkirts(budget); return; }
         int sides = Math.Clamp(solidBudget / (2 * _r.ClumpCount), 4, _style.MaxTierSides);
         int count = Math.Clamp(solidBudget / (2 * sides), 1, _r.ClumpCount);
         if (budget < 2 * sides) return;
@@ -526,7 +527,7 @@ public sealed class Mesher
         {
             var rng = new Rng(key);
             float r = solid ? radius : radius * 0.72f;
-            float brightness = Vary(key) * (_style.Solid ? 1 : solid ? 0.75f : 0.45f);
+            float brightness = Vary(key) * (solid ? 1 : 0.45f);
             float turn = rng.Range(0, MathF.Tau);
             var rim = new int[sides];
             for (int s = 0; s < sides; s++)
@@ -548,15 +549,79 @@ public sealed class Mesher
         if (!solid) AddTierCards(tiers, (budget - count * sides * 2) / 2, bottom, top);
     }
 
-    private void AddTierCards(List<Tier> tiers, int budget, float bottom, float top)
+    private float TierLeafSize => _r.LeafSize * (_style.Pixelated ? 1.5f : 1);
+
+    /// <summary>Cards on one square metre of a tier.</summary>
+    private float TierCardDensity => _r.Density * 2.6f / (TierLeafSize * TierLeafSize);
+
+    /// <summary>With much fewer cards, the rest would have to grow so much that they look like another tree.</summary>
+    private bool CanAffordCards(int coreBudget)
     {
-        float leafSize = _r.LeafSize * (_style.Pixelated ? 1.5f : 1);
+        if (_budget < _r.ClumpCount * 24) return false;
+        int cards = TierCards(Placement.Tiers(_r, _skeleton, _r.ClumpCount)).Count;
+        return (_budget * 0.85f - coreBudget) / 2 >= cards * 0.6f;
+    }
+
+    /// <summary>
+    /// Far conifers: each tier is a cone with its leaf cards painted on, see <see cref="LeafTexture.Skirt"/>.
+    /// Looks like the leafy version from a distance, with neither its triangles nor its overdraw.
+    /// </summary>
+    private void AddSkirts(int budget)
+    {
+        // An even number of sides, so the texture can run back and forth around the cone without a seam.
+        int count = Math.Clamp(budget / 4, 1, _r.ClumpCount);
+        int sides = Math.Clamp(budget / (2 * count) / 2 * 2, 4, _style.Pixelated ? 6 : 8);
+        bool under = sides >= 6 || budget < 6 * count;
+        if (!under) sides = 6; // roundness shows from afar, undersides don't
+        if (budget < sides * count * (under ? 2 : 1)) { count = Math.Max(budget / 8, 1); (sides, under) = (4, true); }
+        if (budget < 8) return;
+
+        float reach = TierLeafSize * LeafTexture.SkirtSpan(_style.Pixelated);
+        _texture = LeafTexture.Skirt((LeafTexture.Motif)_r.LeafShape, _style.Pixelated, Math.Clamp((int)(TierCardDensity * reach * reach), 1, 60));
+        var tiers = Placement.Tiers(_r, _skeleton, count);
+        float bottom = tiers[0].Base.Y, top = tiers[^1].Apex.Y;
+        foreach (var (at, apex, radius, key) in tiers.AsEnumerable().Reverse()) // the top tiers hide the ones below
+        {
+            var rng = new Rng(key);
+            float brightness = Vary(key), turn = rng.Range(0, MathF.Tau);
+            float slant = MathF.Sqrt(radius * radius + Vector3.DistanceSquared(at, apex));
+            // Real cards sit up to 90% down the slant and hang on by half their length.
+            float length = 0.9f + MathF.Min(TierLeafSize, radius * 1.3f) * 0.5f / slant;
+            slant *= length;
+            float width = MathF.Min(MathF.Tau * radius * length / sides / reach, 1), left = rng.Range(0, 1 - width);
+            int[] rim = new int[sides], inner = new int[sides];
+            for (int s = 0; s < sides; s++)
+            {
+                float a = turn + MathF.Tau * s / sides;
+                var o = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
+                var edge = at + o * (radius * rng.Range(0.94f, 1.06f)) + Vector3.UnitY * (radius * rng.Range(-0.08f, 0.04f));
+                var p = apex + (edge - apex) * length;
+                var normal = Vector3.Normalize(o + Vector3.UnitY * 0.7f);
+                rim[s] = _mesh.Add(p, normal, CrownColor(p, bottom, top) * brightness, SkirtUv(left + (s % 2) * width, 0), 0.6f);
+                if (!under) continue;
+                p = Vector3.Lerp(apex, edge, 0.8f);
+                inner[s] = _mesh.Add(p, Vector3.Normalize(o * 0.3f - Vector3.UnitY), CrownColor(p, bottom, top) * brightness * 0.4f, SolidUv, 0.15f);
+            }
+            int tip = _mesh.Add(apex, Vector3.UnitY, CrownColor(apex, bottom, top) * brightness * 0.75f, SkirtUv(left + width / 2, slant / reach));
+            int middle = under ? _mesh.Add(Vector3.Lerp(at, apex, 0.35f), -Vector3.UnitY, CrownColor(at, bottom, top) * brightness * 0.3f, SolidUv) : 0;
+            for (int s = 0; s < sides; s++)
+            {
+                _mesh.Triangle(rim[(s + 1) % sides], rim[s], tip);
+                if (under) _mesh.Triangle(inner[s], inner[(s + 1) % sides], middle);
+            }
+        }
+
+        static Vector2 SkirtUv(float x, float up) => new(0.004f + 0.492f * x, 0.996f - 0.992f * MathF.Min(up, 1));
+    }
+
+    private List<(ulong Priority, int Tier, float Along, float Angle)> TierCards(List<Tier> tiers)
+    {
         var cards = new List<(ulong Priority, int Tier, float Along, float Angle)>();
         for (int t = 0; t < tiers.Count; t++)
         {
             var tier = tiers[t];
             float slant = MathF.Sqrt(tier.Radius * tier.Radius + Vector3.DistanceSquared(tier.Base, tier.Apex));
-            int count = Math.Min((int)MathF.Ceiling(MathF.PI * tier.Radius * slant * _r.Density * 2.6f / (leafSize * leafSize)) + 3, 2000);
+            int count = Math.Min((int)MathF.Ceiling(MathF.PI * tier.Radius * slant * TierCardDensity) + 3, 2000);
             for (int i = 0; i < count; i++)
             {
                 ulong key = Rng.Key(tier.Key, i);
@@ -573,6 +638,13 @@ public sealed class Mesher
                 cards.Add((key, t, along, i * 2.39996323f + new Rng(key).Signed() * 0.3f));
             }
         }
+        return cards;
+    }
+
+    private void AddTierCards(List<Tier> tiers, int budget, float bottom, float top)
+    {
+        float leafSize = TierLeafSize;
+        var cards = TierCards(tiers);
         cards.Sort((x, y) => x.Priority.CompareTo(y.Priority));
         int keep = Math.Min(cards.Count, budget);
         if (keep <= 0) return;

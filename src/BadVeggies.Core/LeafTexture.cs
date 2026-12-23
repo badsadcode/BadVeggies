@@ -67,6 +67,71 @@ public static class LeafTexture
         }
     }
 
+    /// <summary>Leaf cards a skirt texture spans, across and down.</summary>
+    public static int SkirtSpan(bool pixelated) => pixelated ? 2 : 3;
+
+    private static readonly ConcurrentDictionary<(Motif, bool, int), Image> Skirts = new();
+
+    /// <summary>
+    /// The same atlas with the leaf half replaced by overlapping rows of leaf cards, opaque except for a ragged
+    /// lower hem. Wrapped around a cone it looks like a tier covered in cards, for the price of the bare cone.
+    /// </summary>
+    /// <param name="cards">How many cards are painted in: match what the nearer level has on the same area.</param>
+    public static Image Skirt(Motif motif, bool pixelated, int cards) => Skirts.GetOrAdd((motif, pixelated, cards), key =>
+    {
+        const float gap = 0.7f; // the dark core seen between cards; half as bright, in sRGB
+        var source = Get(motif, pixelated);
+        int span = SkirtSpan(pixelated), size = pixelated ? PixelatedHeight * span : Height, cell = size / span;
+        var pixels = new byte[size * 2 * size * 4];
+        var grey = new float[size * size];
+        var alpha = new float[size * size];
+        for (int i = 0; i < grey.Length; i++) (grey[i], alpha[i]) = (gap, i / size < size - cell * 0.55f ? 1 : 0);
+
+        var rng = new Rng(4242 + (ulong)motif);
+        for (int i = 0; i < cards; i++) // bottom row first: upper cards hang over lower ones
+        {
+            float x = (i * 0.61803399f % 1 + rng.Signed() * 0.05f) * size, y = size - cell * 0.5f - (size - cell * 0.3f) * i / cards;
+            float half = cell * 0.5f * (pixelated ? 1 : rng.Range(0.9f, 1.15f)), tint = rng.Range(0.88f, 1), turn = pixelated ? 0 : rng.Signed() * 0.2f;
+            float cos = MathF.Cos(turn), sin = MathF.Sin(turn);
+            int reach = (int)(half * 1.3f) + 1;
+            for (int py = Math.Max((int)y - reach, 0); py <= Math.Min((int)y + reach, size - 1); py++)
+                for (int px = (int)x - reach; px <= (int)x + reach; px++)
+                {
+                    float dx = (px + 0.5f - x) / half, dy = (py + 0.5f - y) / half;
+                    float u = (dx * cos + dy * sin + 1) / 2, v = (dy * cos - dx * sin + 1) / 2;
+                    if (u is < 0 or >= 1 || v is < 0 or >= 1) continue;
+                    var (g, a) = Average(u, v, 0.25f / half);
+                    int at = py * size + (px % size + size) % size;
+                    grey[at] = float.Lerp(grey[at], g * tint, alpha[at] > 0 ? a : 1);
+                    alpha[at] = MathF.Max(alpha[at], a);
+                }
+        }
+        int scale = size / source.Height;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                int o = (y * size * 2 + x) * 4, i = y * size + x;
+                pixels[o] = pixels[o + 1] = pixels[o + 2] = (byte)(Math.Clamp(grey[i], 0, 1) * 255);
+                pixels[o + 3] = (byte)(alpha[i] * 255);
+                Array.Copy(source.Pixels, (y / scale * source.Width + source.Height + x / scale) * 4, pixels, o + size * 4, 4);
+            }
+        return new Image(size * 2, size, pixels, pixelated);
+
+        (float Grey, float Alpha) Average(float u, float v, float step)
+        {
+            float g = 0, a = 0;
+            for (int s = 0; s < 4; s++)
+            {
+                int sx = Math.Clamp((int)((u + (s % 2 * 2 - 1) * step * 0.5f) * source.Height), 0, source.Height - 1);
+                int sy = Math.Clamp((int)((v + (s / 2 * 2 - 1) * step * 0.5f) * source.Height), 0, source.Height - 1);
+                int o = (sy * source.Width + sx) * 4;
+                g += source.Pixels[o] / 255f / 4;
+                a += source.Pixels[o + 3] / 255f / 4;
+            }
+            return (g, pixelated ? MathF.Round(a) : a);
+        }
+    });
+
     private readonly record struct Leaf(Vector2 Origin, Vector2 Dir, float Length, float Width, float Light);
 
     private static List<Leaf> Layout(Motif shape, float corners)

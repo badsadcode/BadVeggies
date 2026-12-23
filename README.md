@@ -29,6 +29,12 @@ reach are dropped, cards are single-sided, and triangles are ordered solid cores
 then wood, so the depth test rejects what is hidden. `TreesAndBushesStayCheapToShade` guards the result.
 The app shows the depth-tested figure and the worst case; the heatmap shows the worst case.
 
+## Distant conifers
+
+Too few triangles for leaf cards used to mean bare cones, and a visible pop. Now each tier is a cone with its cards
+painted on, opaque except for a ragged hem (`LeafTexture.Skirt`). These levels carry their own texture.
+`LodPop` measures how visible a switch is at its real size on screen; a test keeps the pines honest.
+
 ## Benchmark
 
 ![A forest of stylized pines drawn by the benchmark](docs/images/forest.jpg)
