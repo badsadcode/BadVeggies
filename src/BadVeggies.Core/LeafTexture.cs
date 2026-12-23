@@ -70,28 +70,41 @@ public static class LeafTexture
     /// <summary>Leaf cards a skirt texture spans, across and down.</summary>
     public static int SkirtSpan(bool pixelated) => pixelated ? 2 : 3;
 
-    private static readonly ConcurrentDictionary<(Motif, bool, int), Image> Skirts = new();
+    private static readonly ConcurrentDictionary<(Motif, bool, int, int), Image> Painted = new();
 
     /// <summary>
     /// The same atlas with the leaf half replaced by overlapping rows of leaf cards, opaque except for a ragged
     /// lower hem. Wrapped around a cone it looks like a tier covered in cards, for the price of the bare cone.
     /// </summary>
     /// <param name="cards">How many cards are painted in: match what the nearer level has on the same area.</param>
-    public static Image Skirt(Motif motif, bool pixelated, int cards) => Skirts.GetOrAdd((motif, pixelated, cards), key =>
+    public static Image Skirt(Motif motif, bool pixelated, int cards) => Paint(motif, pixelated, cards, SkirtSpan(pixelated), tuft: false);
+
+    /// <summary>The same idea for round crowns: one side of a leaf clump, solid in the middle and ragged all around.</summary>
+    /// <param name="span">How many leaf cards wide it is.</param>
+    public static Image Tuft(Motif motif, int cards, int span) => Paint(motif, false, cards, span, tuft: true);
+
+    private static Image Paint(Motif motif, bool pixelated, int cards, int span, bool tuft) => Painted.GetOrAdd((motif, pixelated, cards, tuft ? span : 0), _ =>
     {
         const float gap = 0.7f; // the dark core seen between cards; half as bright, in sRGB
         var source = Get(motif, pixelated);
-        int span = SkirtSpan(pixelated), size = pixelated ? PixelatedHeight * span : Height, cell = size / span;
+        int size = pixelated ? PixelatedHeight * span : Height, cell = size / span;
         var pixels = new byte[size * 2 * size * 4];
         var grey = new float[size * size];
         var alpha = new float[size * size];
-        for (int i = 0; i < grey.Length; i++) (grey[i], alpha[i]) = (gap, i / size < size - cell * 0.55f ? 1 : 0);
+        float room = (size - cell * 1.1f) / 2; // how far from the middle a card can lie without being cut off
+        for (int i = 0; i < grey.Length; i++) (grey[i], alpha[i]) = (gap, Solid(i % size, i / size) ? 1 : 0);
 
         var rng = new Rng(4242 + (ulong)motif);
         for (int i = 0; i < cards; i++) // bottom row first: upper cards hang over lower ones
         {
             float x = (i * 0.61803399f % 1 + rng.Signed() * 0.05f) * size, y = size - cell * 0.5f - (size - cell * 0.3f) * i / cards;
             float half = cell * 0.5f * (pixelated ? 1 : rng.Range(0.9f, 1.15f)), tint = rng.Range(0.88f, 1), turn = pixelated ? 0 : rng.Signed() * 0.2f;
+            if (tuft)
+            {
+                // Sunflower spiral, rim first: the middle cards end up on top.
+                float a = i * 2.39996323f, r = room * MathF.Sqrt(1 - i / (float)cards);
+                (x, y, turn) = (size / 2f + r * MathF.Cos(a), size / 2f + r * MathF.Sin(a), rng.Range(0, MathF.Tau));
+            }
             float cos = MathF.Cos(turn), sin = MathF.Sin(turn);
             int reach = (int)(half * 1.3f) + 1;
             for (int py = Math.Max((int)y - reach, 0); py <= Math.Min((int)y + reach, size - 1); py++)
@@ -116,6 +129,10 @@ public static class LeafTexture
                 Array.Copy(source.Pixels, (y / scale * source.Width + source.Height + x / scale) * 4, pixels, o + size * 4, 4);
             }
         return new Image(size * 2, size, pixels, pixelated);
+
+        bool Solid(int x, int y) => tuft
+            ? new Vector2(x + 0.5f - size / 2f, y + 0.5f - size / 2f).Length() < room
+            : y < size - cell * 0.55f;
 
         (float Grey, float Alpha) Average(float u, float v, float step)
         {

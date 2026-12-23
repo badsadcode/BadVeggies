@@ -275,9 +275,11 @@ public sealed class Mesher
         if (_style.Pixelated && budget >= 16) { AddCrosses(all, budget); return; }
         // Stylized: a dark solid core per clump hides everything behind it, so leaves only
         // need to cover the shell and the GPU can reject what the core occludes.
-        bool solid = _style.Solid || budget < all.Count * 24; // too few triangles for leaves: a full-size solid crown reads better
+        bool solid = _style.Solid;
+        if (!solid && budget < all.Count * 24 && budget >= 16) { AddTufts(all, budget); return; }
         int solidBudget = solid ? budget : (int)(budget * 0.4f);
-        var basic = solidBudget >= all.Count * 12 ? Icosphere.Coarse : Icosphere.Crude;
+        // Cores under leaves are barely seen: a crude one for every clump beats round ones for half of them.
+        var basic = solidBudget >= all.Count * (solid ? 12 : 20) ? Icosphere.Coarse : Icosphere.Crude;
         int basicCost = basic.Indices.Length / 3;
         int count = Math.Clamp(solidBudget / basicCost, 0, all.Count);
         if (_outlined) count = Math.Min(count, (all.Count * 3 + 4) / 5); // fewer, bigger, rounder
@@ -289,16 +291,62 @@ public sealed class Mesher
         if (solid)
         {
             int detailed = basic == Icosphere.Coarse ? (budget - count * 20) / 60 : 0;
-            float size = (_style.Solid ? 1 : 0.95f) * (basic == Icosphere.Crude ? 1.28f : 1), shade = _style.Solid ? 1 : 0.8f;
+            float size = basic == Icosphere.Crude ? 1.28f : 1;
             int smooth = _outlined ? (budget - count * 80) / 240 : 0;
             var order = clumps.OrderByDescending(c => c.Radius).ToList();
             for (int i = 0; i < order.Count; i++)
-                AddBlob(order[i], order, i < smooth ? Icosphere.Smooth : i < detailed ? Icosphere.Fine : basic, size, shade, bottom, top);
+                AddBlob(order[i], order, i < smooth ? Icosphere.Smooth : i < detailed ? Icosphere.Fine : basic, size, 1, bottom, top);
             return;
         }
 
         foreach (var c in clumps) AddBlob(c, clumps, basic, 0.55f, 0.4f, bottom, top);
         AddClumpCards(clumps, (budget - count * basicCost) / 2, bottom, top);
+    }
+
+    /// <summary>
+    /// Far crowns: a few big cards per clump, each a picture of many leaf cards, see <see cref="LeafTexture.Tuft"/>.
+    /// Keeps the leaves and the ragged outline where single leaf cards would be unaffordable.
+    /// </summary>
+    private void AddTufts(List<Clump> all, int budget)
+    {
+        const int perClump = 5; // more look the same and only add overdraw
+        const float half = 0.95f, lift = 0.35f; // in clump radii
+        int cards = budget / 2;
+        int count = Math.Clamp(cards / 4, 1, all.Count);
+        float grow = MathF.Min(MathF.Cbrt(all.Count / (float)count), 1.6f);
+        var clumps = all.Take(count).Select(c => c with { Radius = c.Radius * grow }).ToList();
+        float bottom = clumps.Min(c => c.Center.Y - c.Radius * c.Flatten), top = clumps.Max(c => c.Center.Y + c.Radius * c.Flatten);
+        var middle = clumps.Aggregate(Vector3.Zero, (sum, c) => sum + c.Center) / count;
+
+        int span = Math.Clamp((int)MathF.Round(clumps.Average(c => c.Radius) * half * 2 / _r.LeafSize), 2, 6);
+        _texture = LeafTexture.Tuft((LeafTexture.Motif)_r.LeafShape, Math.Clamp((int)(_r.Density * 2.1f * span * span), 6, 200), span);
+
+        var planned = new List<(ulong Key, Clump Clump, Vector3 Position, Vector3 Out)>();
+        for (int c = 0; c < count; c++)
+        {
+            var clump = clumps[c];
+            int each = Math.Min(cards / count + (c < cards % count ? 1 : 0), perClump);
+            float turn = new Rng(clump.Key).Range(0, MathF.Tau);
+            for (int i = 0; i < each; i++)
+            {
+                float y = 1 - 2 * (i + 0.5f) / each, ring = MathF.Sqrt(1 - y * y), a = turn + i * 2.39996323f;
+                var dir = new Vector3(ring * MathF.Cos(a), y, ring * MathF.Sin(a));
+                var p = clump.Center + dir * clump.Radius * lift * new Vector3(1, clump.Flatten, 1);
+                if (IsVisible(clumps, clump, p, dir)) planned.Add((Rng.Key(clump.Key, i), clump, p, dir));
+            }
+        }
+        foreach (var (key, clump, position, dir) in planned.OrderByDescending(c => Vector3.DistanceSquared(c.Position, middle)))
+        {
+            var rng = new Rng(key);
+            var (n, b) = Geo.Frame(dir);
+            float spin = rng.Range(0, MathF.Tau), size = clump.Radius * half * rng.Range(0.92f, 1.08f);
+            var u = n * MathF.Cos(spin) + b * MathF.Sin(spin);
+            var v = Vector3.Cross(dir, u);
+            var flat = new Vector3(1, clump.Flatten, 1);
+            AddCard(position, u * size * flat, v * size * flat,
+                p => Geo.SafeNormalize(Geo.SafeNormalize(p - clump.Center, dir) + 0.6f * Geo.SafeNormalize(p - middle, dir), dir),
+                p => CrownColor(p, bottom, top) * Vary(key) * 1.2f);
+        }
     }
 
     private void AddBlob(Clump clump, List<Clump> all, Icosphere sphere, float scale, float shade, float bottom, float top)
