@@ -1,0 +1,19 @@
+{
+  "Name": "grass",
+  "Style": "Stylized",
+  "ColorVariation": 0.15,
+  "Species": "Grass",
+  "TriangleBudget": 260,
+  "StemForm": "Ribbon",
+  "StemCount": 64,
+  "Height": 0.62,
+  "HeightVariation": 0.5,
+  "StemRadius": 0.011,
+  "BaseSpread": 0.62,
+  "Lean": 26,
+  "Gnarl": 0.08,
+  "Droop": 0.65,
+  "FoliageColor": "#3C5A24",
+  "FoliageTopColor": "#93AE4C",
+  "Seed": 1
+}

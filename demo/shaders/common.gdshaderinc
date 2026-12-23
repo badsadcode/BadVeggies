@@ -1,0 +1,46 @@
+// Shared by everything that stands in the sun.
+global uniform vec3 viewer;         // camera position; also right in shadow passes, where the engine's is the light's
+global uniform vec3 sun_direction;  // towards the sun
+global uniform float wind_time;
+global uniform vec2 cloud_offset;
+global uniform float cloud_cover;
+global uniform sampler2D cloud_map : repeat_enable, filter_linear_mipmap;
+
+const float CLOUD_BASE = 1500.0;
+const float CLOUD_TOP = 2500.0;
+const float CLOUD_TILE = 14000.0;
+
+float hash12(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+// How much cloud stands over a point, 0 to 1. The sky draws the same map, so shadows match the clouds.
+float cloud_coverage(vec2 xz, float lod) {
+	float shape = textureLod(cloud_map, (xz + cloud_offset) / CLOUD_TILE, lod).r;
+	return smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.32, shape);
+}
+
+float cloud_shadow(vec3 world) {
+	vec3 d = sun_direction / max(sun_direction.y, 0.08);
+	return 1.0 - 0.8 * cloud_coverage(world.xz + d.xz * (CLOUD_BASE + 250.0 - world.y), 1.0);
+}
+
+// Broad colour drift over the land. Ground and grass both use it, so they agree.
+vec3 meadow_tint(vec2 xz) {
+	float a = textureLod(cloud_map, xz / 700.0, 1.0).g;
+	float b = textureLod(cloud_map, xz / 170.0 + 0.37, 0.0).g;
+	float dry = clamp((a * 0.65 + b * 0.35 - 0.36) * 3.0, 0.0, 1.0);
+	return mix(vec3(0.72, 0.98, 0.70), vec3(1.32, 1.12, 0.72), dry);
+}
+
+float ggx(vec3 n, vec3 v, vec3 l, float roughness) {
+	vec3 h = normalize(v + l);
+	float a = roughness * roughness, a2 = a * a;
+	float nh = max(dot(n, h), 0.0), nl = max(dot(n, l), 0.0), nv = max(dot(n, v), 1e-4);
+	float d = nh * nh * (a2 - 1.0) + 1.0;
+	float g = 0.5 / mix(2.0 * nl * nv, nl + nv, a);
+	float f = 0.04 + 0.96 * pow(1.0 - max(dot(l, h), 0.0), 5.0);
+	return min(a2 / (PI * d * d) * g * f * nl, 8.0);
+}

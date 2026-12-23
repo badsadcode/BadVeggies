@@ -53,6 +53,12 @@ draws old and new back to back in every round and says "faster" or "SLOWER" only
 A snapshot compared with itself must say "same" everywhere; check that first if a result looks odd.
 `--only`, `--rounds`, `--plants` and `--shots` narrow, sharpen, scale and picture it.
 
+## In a game engine
+
+![An island forest in Godot, every plant a BadVeggies export](docs/images/world-valley.jpg)
+
+[`demo/`](demo/README.md) is a Godot 4.8 island, 8 km across, planted entirely with exported `.glb` files.
+
 ## Styles
 
 ![Oak, pine, bush and grass in all five styles](docs/images/styles.png)

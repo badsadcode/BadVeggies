@@ -1,0 +1,158 @@
+using Godot;
+
+namespace BadVeggies.World;
+
+/// <summary>Builds everything behind a loading screen, then runs it.</summary>
+public sealed partial class World : Node3D
+{
+	private const uint Seed = 7;
+	private const float Quality = 0.85f;    // stretches how far detailed plants reach
+
+	private readonly Label _text = new() { Position = new Vector2(24, 18) };
+	private readonly ColorRect _curtain = new() { Color = new Color(0.055f, 0.07f, 0.065f) };
+	private Island? _island;
+	private Terrain _terrain = null!;
+	private Atmosphere _atmosphere = null!;
+	private Explorer _explorer = null!;
+	private PlantField[] _fields = [];
+	private MeshInstance3D _water = null!;
+	private Capture? _capture;
+	private volatile string _progress = "";
+	private int _help = 1;
+	private int _frame;
+
+	public override void _Ready()
+	{
+		var layer = new CanvasLayer();
+		AddChild(layer);
+		_curtain.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		layer.AddChild(_curtain);
+		_text.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
+		_text.AddThemeFontSizeOverride("font_size", 17);
+		layer.AddChild(_text);
+		_capture = Capture.FromCommandLine();
+		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+		_ = Build();
+	}
+
+	private async Task Build()
+	{
+		try
+		{
+			string cache = ProjectSettings.GlobalizePath("res://.godot/badveggies_island.bin");
+			var island = await Task.Run(() => Island.LoadOrCreate(cache, Seed, (step, done) => _progress = $"{step}  {done:P0}"));
+			_progress = "Painting the ground";
+			var (layers, clouds, detail, waves) = await Task.Run(() => (Textures.GroundLayers(), Textures.CloudMap(), Textures.CloudDetail(), Textures.Waves()));
+			Assemble(island, layers.Albedo, layers.Normal, clouds, detail, waves);
+		}
+		catch (Exception e)
+		{
+			GD.PushError(e.ToString());
+			_progress = $"Could not build the world: {e.Message}";
+			if (_capture != null) GetTree().Quit(1);
+		}
+	}
+
+	private void Assemble(Island island, Texture2DArray albedo, Texture2DArray normal, Image clouds, ImageTexture3D detail, Image waves)
+	{
+		AddChild(_atmosphere = new Atmosphere(clouds, detail));
+		AddChild(_terrain = new Terrain(island, albedo, normal));
+		AddChild(_explorer = new Explorer(island));
+		var spot = Viewpoints.All[0];
+		_explorer.Place(spot.Resolve(island), spot.Yaw, spot.Pitch);
+		_atmosphere.Hour = spot.Hour;
+		_explorer.MakeCurrent();
+
+		var water = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
+		water.SetShaderParameter("waves", ImageTexture.CreateFromImage(waves));
+		AddChild(_water = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(48000, 48000), SubdivideWidth = 24, SubdivideDepth = 24 }, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+		var planting = new Planting(island, Seed, Quality);
+		var rocks = Rocks.Create(4, albedo, normal, 420);
+		var scenario = GetWorld3D().Scenario;
+		_fields =
+		[
+			new PlantField(scenario, Planting.GroundCell, Planting.GroundRange, planting.Ground),
+			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, true, rocks), skipLast: true),
+			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, false), onlyLast: true),
+		];
+		_island = island;
+	}
+
+	public override void _Process(double delta)
+	{
+		if (_island == null) { _text.Text = "BadVeggies World\n\n" + _progress; return; }
+		float step = Math.Min((float)delta, 0.1f);
+		_frame++;
+		if (_capture == null) _explorer.Move(step);
+		_atmosphere.Advance(step);
+		var viewer = _explorer.GlobalPosition;
+		RenderingServer.GlobalShaderParameterSet("viewer", viewer);
+		_terrain.Update(viewer);
+		bool loading = _curtain.Visible;
+		foreach (var field in _fields) field.Update(viewer, loading ? 400 : 24);
+		bool settled = _fields.All(f => f.Settled);
+		if (loading)
+		{
+			_text.Text = "BadVeggies World\n\nPlanting the forest";
+			if (settled && _frame > 5) _curtain.Visible = false;
+			return;
+		}
+		if (_capture != null)
+		{
+			_text.Visible = false;
+			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
+			return;
+		}
+		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
+	}
+
+	private string Stats()
+	{
+		var view = GetViewport().GetViewportRid();
+		return $"{Engine.GetFramesPerSecond():0} fps   GPU {RenderingServer.ViewportGetMeasuredRenderTimeGpu(view):0.0} ms   {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws   "
+			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
+	}
+
+	private const string Help = "\n\nclick   look around          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, wheel sets speed)\nG   glide by itself\n1 to 7   viewpoints\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+
+	public override void _UnhandledKeyInput(InputEvent e)
+	{
+		if (_island == null || e is not InputEventKey { Pressed: true } key) return;
+		switch (key.PhysicalKeycode)
+		{
+			case Key.Bracketleft: _atmosphere.Hour -= 0.1f; break;
+			case Key.Bracketright: _atmosphere.Hour += 0.1f; break;
+		}
+		if (key.Echo) return;
+		switch (key.PhysicalKeycode)
+		{
+			case Key.Escape:
+				if (Input.MouseMode == Input.MouseModeEnum.Captured) Input.MouseMode = Input.MouseModeEnum.Visible;
+				else GetTree().Quit();
+				break;
+			case Key.F: _explorer.Flying = !_explorer.Flying; _explorer.Gliding = false; break;
+			case Key.G: _explorer.Gliding = !_explorer.Gliding; _explorer.Flying = true; break;
+			case Key.T: _atmosphere.Speed = _atmosphere.Speed > 0 ? 0 : 0.1f; break;
+			case Key.C: _atmosphere.CloudCover = _atmosphere.CloudCover > 0.65f ? 0.2f : _atmosphere.CloudCover + 0.1f; break;
+			case Key.H: _help = (_help + 1) % 3; break;
+			case Key.F12:
+				string file = ProjectSettings.GlobalizePath($"res://screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+				GetViewport().GetTexture().GetImage().SavePng(file);
+				GD.Print(file);
+				break;
+			case >= Key.Key1 and <= Key.Key7:
+				var spot = Viewpoints.All[(int)(key.PhysicalKeycode - Key.Key1)];
+				_explorer.Place(spot.Resolve(_island), spot.Yaw, spot.Pitch);
+				_explorer.Flying = spot.Above > 3;
+				_explorer.Gliding = false;
+				_atmosphere.Hour = spot.Hour;
+				break;
+		}
+	}
+
+	public override void _ExitTree()
+	{
+		foreach (var field in _fields) field.Dispose();
+	}
+}
