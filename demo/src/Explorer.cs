@@ -8,7 +8,7 @@ public sealed partial class Explorer : Camera3D
     private const float EyeHeight = 1.75f, WalkSpeed = 4.2f, Gravity = 18;
     private readonly Island _island;
     private Vector3 _velocity;
-    private float _flySpeed = 40, _bob, _glide;
+    private float _flySpeed = 40, _bob, _glide, _shake;
 
     public Explorer(Island island)
     {
@@ -46,8 +46,13 @@ public sealed partial class Explorer : Camera3D
         }
     }
 
+    /// <param name="strength">Metres.</param>
+    public void Shake(float strength) => _shake = Math.Max(_shake, strength);
+
     public void Move(float delta)
     {
+        _shake *= MathF.Exp(-6 * delta);
+        HOffset = MathF.Sin(Time.GetTicksMsec() * 0.047f) * _shake;
         if (Gliding) { Glide(delta); return; }
         var wish = new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W));
         bool fast = Input.IsPhysicalKeyPressed(Key.Shift);
@@ -73,6 +78,7 @@ public sealed partial class Explorer : Camera3D
         if (Position.Y < stand || grounded && fall <= 0) Position = Position with { Y = Mathf.Lerp(Math.Max(Position.Y, stand - 0.4f), stand, 1 - MathF.Exp(-18 * delta)) };
         _bob += ground.Length() * delta;
         VOffset = grounded ? MathF.Sin(_bob * 3.4f) * 0.025f * Math.Min(ground.Length() / WalkSpeed, 1.5f) : 0;
+        VOffset += MathF.Sin(Time.GetTicksMsec() * 0.061f) * _shake;
     }
 
     /// <summary>Drifts forward in a slow curve, keeping its distance from the ground ahead.</summary>

@@ -20,11 +20,15 @@ public sealed partial class Terrain : Node3D
     private readonly ShaderMaterial _material;
     private Vector3 _lastViewer = Vector3.Inf;
 
+    /// <summary>One float per sample, for other shaders that have to touch the ground.</summary>
+    public ImageTexture HeightMap { get; }
+
     public Terrain(Island island, Texture2DArray albedo, Texture2DArray normal)
     {
         _island = island;
         _material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/terrain.gdshader") };
-        _material.SetShaderParameter("height_map", ImageTexture.CreateFromImage(Image.CreateFromData(Island.Size, Island.Size, false, Image.Format.Rf, MemoryMarshal.AsBytes(island.Height.AsSpan()).ToArray())));
+        HeightMap = ImageTexture.CreateFromImage(Image.CreateFromData(Island.Size, Island.Size, false, Image.Format.Rf, MemoryMarshal.AsBytes(island.Height.AsSpan()).ToArray()));
+        _material.SetShaderParameter("height_map", HeightMap);
         _material.SetShaderParameter("normal_map", SlopeMap(island));
         _material.SetShaderParameter("control_map", ControlMap(island));
         _material.SetShaderParameter("layer_albedo", albedo);

@@ -308,6 +308,52 @@ public abstract class EverySpecies(PlantStyle style)
     }
 
     [Theory, MemberData(nameof(Everyone))]
+    public void ChoppedPiecesMatchTheTree(string species)
+    {
+        var recipe = Recipe(species, style);
+        var plant = Plant.Generate(recipe);
+        if (Chopper.Chop(plant) is not { } chopped) { Assert.False(Chopper.CanChop(recipe)); return; }
+        PlantMesh full = plant.Lods[0].Mesh, stump = chopped.Pieces[0].Mesh, top = chopped.Pieces[1].Mesh;
+        float cut = chopped.Center.Y, tiny = recipe.Height * 1e-3f;
+        foreach (var piece in chopped.Pieces) AssertSane(piece.Mesh);
+        Assert.InRange(stump.Bounds().Max.Y, cut - tiny, cut + tiny);
+        Assert.Equal(full.Bounds().Max, top.Bounds().Max);
+
+        // Together they have the tree's surface, plus the same fresh cut on both.
+        float up = Facing(stump, Vector3.UnitY, cut), down = Facing(top, -Vector3.UnitY, cut);
+        Assert.InRange(down, up * 0.99f, up * 1.01f);
+        float added = Area(stump) + Area(top) - Area(full);
+        Assert.InRange(added, (up + down) * 0.96f - Area(full) * 1e-4f, (up + down) * 1.04f + Area(full) * 1e-4f);
+        Assert.InRange(up, 1e-4f, MathF.PI * chopped.Radius * chopped.Radius * (style == PlantStyle.Voxel ? 6 : 2.2f)); // blocks can be wider than the trunk
+
+        var logs = chopped.Pieces.Skip(2).ToList();
+        Assert.NotEmpty(logs);
+        foreach (var log in logs)
+        {
+            Assert.InRange(log.Mesh.TriangleCount, 12, style == PlantStyle.Voxel ? 700 : 320);
+            var (min, max) = log.Mesh.Bounds();
+            float slack = log.Radius * 1.5f + (style == PlantStyle.Voxel ? recipe.Height * 0.1f : 0);
+            Assert.InRange(max.Y - min.Y, log.Length - slack, log.Length + slack);
+            Assert.True(max.X - min.X < log.Length + slack * 4);
+            if (style == PlantStyle.Voxel) continue;
+            Assert.True(Facing(log.Mesh, Vector3.UnitY, log.Length / 2, log.Radius) > log.Radius * log.Radius * 0.15f, "open at the top"); // tapered ends are thinner
+            Assert.True(Facing(log.Mesh, -Vector3.UnitY, -log.Length / 2, log.Radius) > log.Radius * log.Radius * 0.15f, "open at the bottom");
+        }
+
+        float Facing(PlantMesh mesh, Vector3 direction, float height, float tolerance = 1e-3f) => Triangles(mesh)
+            .Where(t => Vector3.Dot(Vector3.Normalize(t.Cross), direction) > 0.7f && new[] { t.A, t.B, t.C }.All(p => MathF.Abs(p.Position.Y - height) < tolerance && Vector3.Dot(p.Normal, direction) > 0.7f)).Sum(t => t.Cross.Length() / 2);
+        static float Area(PlantMesh mesh) => Triangles(mesh).Sum(t => t.Cross.Length() / 2);
+        static IEnumerable<(Vertex A, Vertex B, Vertex C, Vector3 Cross)> Triangles(PlantMesh mesh)
+        {
+            for (int i = 0; i < mesh.Indices.Length; i += 3)
+            {
+                Vertex a = mesh.Vertices[mesh.Indices[i]], b = mesh.Vertices[mesh.Indices[i + 1]], c = mesh.Vertices[mesh.Indices[i + 2]];
+                yield return (a, b, c, Vector3.Cross(b.Position - a.Position, c.Position - a.Position));
+            }
+        }
+    }
+
+    [Theory, MemberData(nameof(Everyone))]
     public void GlbIsWellFormed(string species)
     {
         foreach (var lod in Plant.Generate(Recipe(species, style)).Lods)

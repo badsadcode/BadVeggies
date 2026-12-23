@@ -3,6 +3,10 @@ using static BadVeggies.World.Noise;
 
 namespace BadVeggies.World;
 
+/// <summary>A tree or bush of the island.</summary>
+/// <param name="Spot">Its place in the planting grid, which identifies it.</param>
+public sealed record Standing(Species Species, Transform3D Transform, (int, int) Spot, bool Bush);
+
 /// <summary>
 /// Decides what grows where. Every answer depends only on the position, so cells can be built in any order, on any
 /// thread, and thrown away and rebuilt at will: nothing about hundreds of thousands of trees has to be stored.
@@ -22,6 +26,9 @@ public sealed class Planting(Island island, uint seed, float quality)
 
     private readonly Dictionary<Biome, Flora> _floras = Flora.Load(quality);
 
+    /// <summary>One of each forest tree.</summary>
+    public IEnumerable<Species> TreeSpecies => _floras.Values.SelectMany(f => f.Low).Distinct();
+
     public CellContent? Trees(int cx, int cz, float cellSize, Layer layer, IReadOnlyList<Species>? rocks = null)
     {
         var sorter = new Sorter();
@@ -31,38 +38,17 @@ public sealed class Planting(Island island, uint seed, float quality)
         for (int j = z0; j < z1; j++)
             for (int i = x0; i < x1; i++)
             {
-                float x = (i + Noise.Random(i, j, seed) * 0.85f) * TreeSpacing, z = (j + Noise.Random(i, j, seed + 1) * 0.85f) * TreeSpacing;
-                if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
-                float h = island.HeightAt(x, z);
-                if (h < -0.8f) continue;
-                float forest = island.Sample(island.Forest, x, z), pick = Noise.Random(i, j, seed + 2), size = Noise.Random(i, j, seed + 3);
-                var biome = BiomeAt(x, z, i, j, 60);
-                if (h < 1.5f && biome != Biome.Wetlands) continue;
-                var flora = _floras[biome];
-                var (sx, sz) = island.SlopeAt(x, z);
-                float slope = MathF.Sqrt(sx * sx + sz * sz);
-
-                var tree = pick < forest * 0.9f ? TreeFor(flora, x, z, h, forest, i, j) : null;
-                // Wide crowns need more room than the grid gives. Thinned out, they let pools of light through.
-                if (tree != null && Noise.Random(i, j, seed + 8) > 88 / (tree.Width * tree.Width)) tree = null;
-                float grown = Lerp(0.72f, 1.3f, size * size * 0.5f + size * 0.5f);
-                if (tree == null && flora.Shore != null && h is > 1.9f and < 7 && slope < 0.3f && pick > 0.86f) tree = flora.Shore;
-                if (tree == null && forest < 0.05f && pick > 0.9965f && h is > 5 and < 260 && slope < 0.4f) // lone meadow trees grow broad
-                    (tree, grown) = (Flora.Choose(flora.Lone, size), Lerp(1, 1.35f, size));
-                if (tree != null)
+                if (_felled.ContainsKey((i, j)) || SiteAt(i, j) is not { } site) continue;
+                if (PlantOn(site) is { } plant)
                 {
-                    if (layer == Layer.Far || tree.Giant == (layer == Layer.Giants))
-                        sorter.Add(tree, x, h - 0.15f - slope * Math.Max(0.5f, tree.Height * 0.045f), z, grown, size * 40, Vector3.Up);
+                    if (plant.Bush ? layer == Layer.Near : layer == Layer.Far || plant.Species.Giant == (layer == Layer.Giants)) sorter.Add(plant.Species, plant.Transform);
                     continue;
                 }
                 if (layer != Layer.Near) continue;
-
+                var (_, _, x, z, h, forest, size, sx, sz, slope, biome) = site;
                 var up = new Vector3(-sx, 1.5f, -sz).Normalized();
-                float bushes = (0.02f + 0.3f * Smooth(0.02f, 0.3f, forest) * (1 - forest * flora.Shade)) * flora.Bushiness;
-                if (h is > 0.4f and < 520 && slope < 0.85f && Noise.Random(i, j, seed + 5) < bushes)
-                    sorter.Add(Flora.Choose(flora.Bushes, Drift(x, z, 45, 66, i, j)), x, h - 0.1f - slope * 0.4f, z, Lerp(0.6f, 1.35f, size), size * 50, Vector3.Up);
-                else if (h is > 2 and < 560 && slope < 0.6f && Noise.Random(i, j, seed + 9) < 0.004f + 0.035f * Smooth(0.2f, 0.7f, forest))
-                    sorter.Add(Flora.Choose(flora.Fallen, size * 31 % 1), x, h - 0.06f, z, Lerp(0.75f, 1.3f, size), size * 60, up);
+                if (h is > 2 and < 560 && slope < 0.6f && Noise.Random(i, j, seed + 9) < 0.004f + 0.035f * Smooth(0.2f, 0.7f, forest))
+                    sorter.Add(Flora.Choose(_floras[biome].Fallen, size * 31 % 1), x, h - 0.06f, z, Lerp(0.75f, 1.3f, size), size * 60, up);
                 else if (rocks != null)
                 {
                     float chance = 0.004f + 0.10f * Smooth(0.5f, 1.0f, slope) + 0.05f * Smooth(0.65f, 0.9f, island.Sample(island.Flow, x, z)) + (h < 4 ? 0.02f : 0);
@@ -71,6 +57,58 @@ public sealed class Planting(Island island, uint seed, float quality)
                 }
             }
         return sorter.Finish(layer == Layer.Near ? 30 : 75);
+    }
+
+    /// <summary>One spot of the grid that all trees and bushes stand on.</summary>
+    private readonly record struct Site(int I, int J, float X, float Z, float Height, float Forest, float Size, float SlopeX, float SlopeZ, float Slope, Biome Biome);
+
+    private Site? SiteAt(int i, int j)
+    {
+        float x = (i + Noise.Random(i, j, seed) * 0.85f) * TreeSpacing, z = (j + Noise.Random(i, j, seed + 1) * 0.85f) * TreeSpacing;
+        if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) return null;
+        float h = island.HeightAt(x, z);
+        if (h < -0.8f) return null;
+        var biome = BiomeAt(x, z, i, j, 60);
+        if (h < 1.5f && biome != Biome.Wetlands) return null;
+        var (sx, sz) = island.SlopeAt(x, z);
+        return new Site(i, j, x, z, h, island.Sample(island.Forest, x, z), Noise.Random(i, j, seed + 3), sx, sz, MathF.Sqrt(sx * sx + sz * sz), biome);
+    }
+
+    /// <summary>The tree or bush on a spot, if any.</summary>
+    private Standing? PlantOn(in Site site)
+    {
+        var (i, j, x, z, h, forest, size, _, _, slope, biome) = site;
+        var flora = _floras[biome];
+        float pick = Noise.Random(i, j, seed + 2);
+        var tree = pick < forest * 0.9f ? TreeFor(flora, x, z, h, forest, i, j) : null;
+        // Wide crowns need more room than the grid gives. Thinned out, they let pools of light through.
+        if (tree != null && Noise.Random(i, j, seed + 8) > 88 / (tree.Width * tree.Width)) tree = null;
+        float grown = Lerp(0.72f, 1.3f, size * size * 0.5f + size * 0.5f);
+        if (tree == null && flora.Shore != null && h is > 1.9f and < 7 && slope < 0.3f && pick > 0.86f) tree = flora.Shore;
+        if (tree == null && forest < 0.05f && pick > 0.9965f && h is > 5 and < 260 && slope < 0.4f) // lone meadow trees grow broad
+            (tree, grown) = (Flora.Choose(flora.Lone, size), Lerp(1, 1.35f, size));
+        if (tree != null) return new Standing(tree, Upright(h - 0.15f - slope * Math.Max(0.5f, tree.Height * 0.045f), grown, size * 40), (i, j), false);
+
+        float bushes = (0.02f + 0.3f * Smooth(0.02f, 0.3f, forest) * (1 - forest * flora.Shade)) * flora.Bushiness;
+        if (h is > 0.4f and < 520 && slope < 0.85f && Noise.Random(i, j, seed + 5) < bushes)
+            return new Standing(Flora.Choose(flora.Bushes, Drift(x, z, 45, 66, i, j)), Upright(h - 0.1f - slope * 0.4f, Lerp(0.6f, 1.35f, size), size * 50), (i, j), true);
+        return null;
+
+        Transform3D Upright(float y, float scale, float turn) => new(new Basis(Vector3.Up, turn).Scaled(Vector3.One * scale), new Vector3(x, y, z));
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), bool> _felled = [];
+
+    /// <summary>From now on nothing grows there. Whoever draws the spot already has to be told, see <see cref="PlantField.Hide"/>.</summary>
+    public void Fell(Standing plant) => _felled[plant.Spot] = true;
+
+    /// <summary>Every tree and bush within some metres of a point.</summary>
+    public IEnumerable<Standing> Around(Vector3 point, float reach)
+    {
+        for (int j = Mathf.FloorToInt((point.Z - reach) / TreeSpacing) - 1; j <= (point.Z + reach) / TreeSpacing; j++)
+            for (int i = Mathf.FloorToInt((point.X - reach) / TreeSpacing) - 1; i <= (point.X + reach) / TreeSpacing; i++)
+                if (!_felled.ContainsKey((i, j)) && SiteAt(i, j) is { } site && PlantOn(site) is { } plant
+                    && new Vector2(plant.Transform.Origin.X - point.X, plant.Transform.Origin.Z - point.Z).Length() <= reach) yield return plant;
     }
 
     private Species TreeFor(Flora flora, float x, float z, float h, float forest, int i, int j)
@@ -142,11 +180,17 @@ public sealed class Planting(Island island, uint seed, float quality)
 
         public void Add(Species species, float x, float y, float z, float scale, float turn, Vector3 up)
         {
-            if (!_lists.TryGetValue(species, out var list)) _lists[species] = list = [];
             var basis = new Basis(new Quaternion(Vector3.Up, up)) * new Basis(Vector3.Up, turn);
             var (a, b, c) = (basis.Column0 * scale, basis.Column1 * scale, basis.Column2 * scale);
-            list.AddRange([a.X, b.X, c.X, x, a.Y, b.Y, c.Y, y, a.Z, b.Z, c.Z, z]);
-            _low = Math.Min(_low, y); _high = Math.Max(_high, y);
+            Add(species, new Transform3D(a, b, c, new Vector3(x, y, z)));
+        }
+
+        public void Add(Species species, Transform3D at)
+        {
+            if (!_lists.TryGetValue(species, out var list)) _lists[species] = list = [];
+            Vector3 a = at.Basis.Column0, b = at.Basis.Column1, c = at.Basis.Column2, o = at.Origin;
+            list.AddRange([a.X, b.X, c.X, o.X, a.Y, b.Y, c.Y, o.Y, a.Z, b.Z, c.Z, o.Z]);
+            _low = Math.Min(_low, o.Y); _high = Math.Max(_high, o.Y);
         }
 
         public CellContent? Finish(float headroom) =>

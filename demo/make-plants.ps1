@@ -4,7 +4,7 @@ $cli = Join-Path $PSScriptRoot '../src/BadVeggies.Cli'
 dotnet build $cli -c Release -v q --nologo
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 foreach ($recipe in Get-ChildItem (Join-Path $PSScriptRoot 'recipes') -Filter *.veggie.json) {
-    dotnet run --project $cli -c Release --no-build -- export --recipe $recipe.FullName --out (Join-Path $PSScriptRoot 'plants')
+    dotnet run --project $cli -c Release --no-build -- export --recipe $recipe.FullName --chopped yes --out (Join-Path $PSScriptRoot 'plants')
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
 # The recipes and thumbnails that come with an export are not needed twice.

@@ -40,10 +40,18 @@ public sealed class Capture(string folder, IReadOnlyList<Viewpoint> stops, float
     private double _gpu, _cpu;
     private readonly List<double> _times = [];
 
-    public static Capture? FromCommandLine()
+    public static string? Option(string name)
     {
         string[] args = OS.GetCmdlineUserArgs();
-        string? Option(string name) => Array.IndexOf(args, name) is var i && i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        return Array.IndexOf(args, name) is var i && i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    /// <summary>"--at x,z,above,yaw,pitch,hour" tries a new spot, or several split by ";", without touching the code. Without "--shots" the game starts there.</summary>
+    public static Viewpoint[] Spots() => Option("--at") is not { } at ? [] : [.. at.Split(';').Select((t, i) =>
+        t.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is var n ? new Viewpoint($"at{i}", n[0], n[1], n[2], n[3], n[4], n[5]) : null!)];
+
+    public static Capture? FromCommandLine()
+    {
         if (Option("--glide") is { } seconds)
         {
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
@@ -52,8 +60,7 @@ public sealed class Capture(string folder, IReadOnlyList<Viewpoint> stops, float
         if (Option("--shots") is not { } folder) return null;
         IEnumerable<Viewpoint> stops = Viewpoints.All;
         if (Option("--only") is { } only) stops = stops.Where(s => only.Split(',').Contains(s.Name));
-        // "--at x,z,above,yaw,pitch,hour" tries a new spot without touching the code.
-        if (Option("--at") is { } at) stops = at.Split(';').Select((t, i) => t.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray() is var n ? new Viewpoint($"at{i}", n[0], n[1], n[2], n[3], n[4], n[5]) : null!);
+        if (Spots() is { Length: > 0 } spots) stops = spots;
         if (Option("--hour") is { } hour) stops = stops.Select(s => s with { Hour = float.Parse(hour, System.Globalization.CultureInfo.InvariantCulture) });
         Directory.CreateDirectory(folder);
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);

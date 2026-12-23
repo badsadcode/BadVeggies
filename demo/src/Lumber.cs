@@ -1,0 +1,382 @@
+using Godot;
+
+namespace BadVeggies.World;
+
+/// <summary>
+/// Chopping: finds the tree in front of the axe, swaps it for its pieces at the first hit, lets it fall away from the
+/// player and splits it into logs. Untouched trees cost nothing; they stay instances in a <see cref="PlantField"/>.
+/// </summary>
+public sealed partial class Lumber(Island island, Planting planting, IReadOnlyList<PlantField> fields, Explorer explorer, Texture2D heights) : Node3D
+{
+    private const float Reach = 3, SwingTime = 0.5f, HitsToSplit = 3, Gravity = 9.8f;
+
+    private readonly List<Tree> _trees = [];
+    private readonly List<Log> _rolling = [];
+    private readonly Axe _axe = new();
+    private object? _target; // a Standing that nobody touched yet, or a Tree
+    private bool _swinging;
+    private float _swing = 1, _look;
+
+    /// <summary>What the axe could do right now, for the screen.</summary>
+    public string Hint { get; private set; } = "";
+
+    public override void _Ready()
+    {
+        explorer.AddChild(_axe);
+        // Draw one of everything behind the loading screen, or the first hit would wait for its shaders.
+        var ahead = new Transform3D(Basis.Identity, explorer.GlobalPosition - explorer.GlobalBasis.Z * 40);
+        foreach (var species in planting.TreeSpecies.Where(s => s.Chopped != null).DistinctBy(s => ((BaseMaterial3D)s.Chopped!.Top.Mesh.SurfaceGetMaterial(0)).CullMode))
+        {
+            var sample = Add(new Standing(species, ahead, default, false), species.Chopped!.Top, ahead, 1000);
+            GetTree().CreateTimer(1).Timeout += sample.QueueFree;
+        }
+        Burst(ahead.Origin, 4, Colors.White, 0.1f, 1, Vector3.Up, 1, 0.5f, 1);
+        _axe.Pose(true, 0, 0.1f);
+        GetTree().CreateTimer(1).Timeout += () => _axe.Visible = false;
+    }
+
+    public override void _UnhandledInput(InputEvent e)
+    {
+        // The click that captures the mouse is not a swing.
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _swinging = button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured;
+    }
+
+    /// <summary>Aims and swings. Not needed for trees that are already on their way down.</summary>
+    public void Work(float delta)
+    {
+        if ((_look -= delta) <= 0) { _target = Aim(); _look = 0.08f; }
+        float before = _swing;
+        _swing = Math.Min(_swing + delta / SwingTime, 1);
+        if (_swinging && _swing >= 1 && _target != null) _swing = before = 0;
+        if (before < Axe.HitAt && _swing >= Axe.HitAt && (_target = Aim()) != null) _target = Strike(_target, -explorer.GlobalBasis.Z);
+        _axe.Pose(_target != null || _swing < 1, _swing, delta);
+        Hint = _target switch
+        {
+            Standing s => $"{Name(s)}   click to chop",
+            Tree { State: State.Standing } t => $"{Name(t.Plant)}   {t.Hits} of {t.Needed}",
+            Tree t => $"{Name(t.Plant)}   chop into logs   {t.Hits} of {HitsToSplit}",
+            _ => "",
+        };
+
+        static string Name(Standing s)
+        {
+            string name = s.Species.Name.Replace('_', ' ');
+            if (name.Length > 2 && name[^2] == ' ') name = name[..^2];
+            return char.ToUpperInvariant(name[0]) + name[1..];
+        }
+    }
+
+    private object? Aim()
+    {
+        Vector3 eye = explorer.GlobalPosition, look = -explorer.GlobalBasis.Z;
+        object? best = null;
+        float nearest = float.MaxValue;
+        // The widest trunk on the island is 4 m from bark to bark at the biggest scale.
+        foreach (var plant in planting.Around(eye, Reach + 6))
+            if (plant.Species.Chopped is { } parts) Try(plant, plant.Transform * parts.Cut, plant.Transform * parts.Cut + Vector3.Up * 3, parts.Radius * plant.Transform.Basis.Scale.Y);
+        foreach (var tree in _trees)
+            if (tree.State is State.Standing or State.Down && tree.Top.GlobalPosition.DistanceSquaredTo(eye) < 10000)
+                Try(tree, tree.Top.Transform * tree.Parts.Cut, tree.State == State.Down ? tree.Top.Transform * tree.Tip : tree.Middle + Vector3.Up * 3, tree.Radius, tree.State == State.Down ? Reach + 1 : Reach); // falling took it a step away
+        return best;
+
+        // Close enough to hit, and roughly looked at.
+        void Try(object what, Vector3 from, Vector3 to, float radius, float reach = Reach)
+        {
+            var on = Geometry3D.GetClosestPointsBetweenSegments(from, to, eye, eye + look * (reach + radius));
+            float away = eye.DistanceTo(Geometry3D.GetClosestPointToSegment(eye, from, to)) - radius;
+            if (away > reach || away > nearest || on[0].DistanceTo(on[1]) > radius + 0.35f) return;
+            (nearest, best) = (away, what);
+        }
+    }
+
+    /// <summary>One blow.</summary>
+    /// <param name="direction">Where the axe is going, which is where the tree will fall.</param>
+    public Tree Strike(object target, Vector3 direction)
+    {
+        var tree = target as Tree ?? Touch((Standing)target);
+        tree.Hits++;
+        explorer.Shake(0.02f);
+        direction = (direction with { Y = 0 }).Normalized();
+        if (tree.State == State.Standing)
+        {
+            if (tree.Hits == 1) tree.Direction = direction;
+            Chips(tree.Middle - tree.Direction * tree.Radius, -tree.Direction);
+            float done = tree.Hits / (float)tree.Needed;
+            tree.Notch(new Vector4(-tree.Direction.X, -tree.Direction.Z, tree.Radius * (0.35f + 0.65f * done), Math.Min(tree.Radius * 0.45f, 0.35f) * (0.3f + 0.7f * done)));
+            tree.Tremble = 1;
+            if (tree.Hits >= tree.Needed) (tree.State, tree.Hits, tree.Speed) = (State.Falling, 0, 0.1f);
+        }
+        else if (tree.State == State.Down)
+        {
+            Chips(explorer.GlobalPosition - explorer.GlobalBasis.Z * Reach * 0.8f, Vector3.Up);
+            if (tree.Hits >= HitsToSplit) Split(tree);
+        }
+        return tree;
+    }
+
+    /// <summary>Takes the tree out of the forest and puts its pieces there. Nothing visible changes.</summary>
+    public Tree Touch(Standing plant)
+    {
+        planting.Fell(plant);
+        foreach (var field in fields) field.Hide(plant.Transform.Origin);
+        var tree = new Tree(plant, Show(plant.Species.Chopped!.Stump, 260), Show(plant.Species.Chopped.Top, 1200));
+        if (tree.Parts.Leaves != null)
+        {
+            tree.Set("crown", plant.Species.Width * tree.Scale * 0.5f);
+            tree.Set("height_map", heights);
+            if (tree.Parts.Logs.Count <= 6) // one trunk
+            {
+                var last = tree.Parts.Logs[^1];
+                var up = plant.Transform.Basis * (last.Place * new Vector3(0, last.Length / 2, 0) - tree.Parts.Cut);
+                tree.Set("lean", new Vector2(up.X, up.Z) / up.Y);
+            }
+            tree.Set("world_width", Island.Width);
+        }
+        _trees.Add(tree);
+        return tree;
+
+        MeshInstance3D Show(TreePiece piece, float range) => Add(plant, piece, plant.Transform * piece.Place, range);
+    }
+
+    private MeshInstance3D Add(Standing plant, TreePiece piece, Transform3D at, float range)
+    {
+        var node = new MeshInstance3D { Mesh = piece.Mesh, MaterialOverride = PlantLibrary.PieceMaterial(piece.Mesh, plant, piece), VisibilityRangeEnd = range, VisibilityRangeEndMargin = range * 0.05f, Transform = at };
+        AddChild(node);
+        return node;
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        foreach (var tree in _trees)
+        {
+            if (tree.State is State.Standing or State.Falling) Fall(tree, (float)delta);
+            tree.Swing(tree.State == State.Falling, (float)delta);
+        }
+        for (int i = _rolling.Count - 1; i >= 0; i--) if (_rolling[i].Drop(island, (float)delta)) _rolling.RemoveAt(i);
+    }
+
+    private void Fall(Tree tree, float delta)
+    {
+        if (tree.State == State.Standing)
+        {
+            if (tree.Tremble < 0.01f) return;
+            tree.Tremble *= MathF.Exp(-5 * delta);
+            tree.Tilt(MathF.Sin(tree.Tremble * 25) * tree.Tremble * 0.006f);
+            return;
+        }
+        // A rod standing on its end, tipping over the far edge of the stump.
+        tree.Speed += 1.5f * Gravity / tree.Length * MathF.Sin(Math.Max(tree.Angle, 0.03f)) * delta;
+        float next = tree.Angle + tree.Speed * delta;
+        tree.Tilt(next);
+        tree.Set("wind_strength", Math.Clamp(1 - next, 0.12f, 1));
+        tree.Set("lying", Mathf.SmoothStep(0.15f, 0.9f, next));
+        if (!Touches(tree) && next < 2.4f) return;
+
+        float weight = Math.Min(tree.Length * tree.Trunk / 8, 1), hit = tree.Speed;
+        if (!tree.Landed)
+        {
+            tree.Landed = true;
+            float distance = explorer.GlobalPosition.DistanceTo(tree.Top.Transform * tree.Tip * 0.5f + tree.Middle * 0.5f);
+            explorer.Shake(0.25f * weight * Math.Clamp(1.5f - distance / 80, 0, 1));
+            Dust(tree);
+        }
+        // Branches spring back a little, then it lies still.
+        if (hit > 0.25f) { tree.Tilt(tree.Angle - tree.Speed * delta); tree.Speed = -hit * 0.16f; }
+        else tree.State = State.Down;
+    }
+
+    /// <summary>Has any part of the falling trunk, or the crown around it, reached the ground?</summary>
+    private bool Touches(Tree tree)
+    {
+        if (tree.Speed <= 0) return false;
+        for (int i = 2; i <= 10; i++)
+        {
+            float along = i / 10f, thick = tree.Trunk * (1 - 0.8f * along);
+            var p = tree.Top.Transform * tree.Parts.Cut.Lerp(tree.Tip, along);
+            // Leaves give way, but not completely.
+            float crown = tree.Parts.Leaves == null || along < 0.45f ? 0 : Math.Min(tree.Plant.Species.Width * tree.Scale * 0.13f, 1.6f) * MathF.Sin(MathF.PI * Math.Min(along, 0.9f));
+            if (p.Y < Floor(island, p) + Math.Max(thick, crown)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Wood floats, just.</summary>
+    private static float Floor(Island island, Vector3 p) => Math.Max(island.HeightAt(p.X, p.Z), Island.SeaLevel - 0.25f);
+
+    private void Split(Tree tree)
+    {
+        tree.State = State.Gone;
+        foreach (var piece in tree.Parts.Logs)
+        {
+            // Clear of the stump, with a gap from log to log.
+            var at = tree.Top.Transform * piece.Place;
+            at.Origin += tree.Direction * (tree.Trunk * 0.5f + (at.Origin - tree.Middle).Length() * 0.03f);
+            var node = Add(tree.Plant, piece, at, 260);
+            ((ShaderMaterial)node.MaterialOverride).SetShaderParameter("wind_strength", 0f);
+            _rolling.Add(new Log(node, piece.Length * tree.Scale, piece.Radius * tree.Scale));
+        }
+        for (int i = 1; i <= 4; i++) Leaves(tree, i / 5f + 0.1f, 40);
+        tree.Top.QueueFree();
+        _trees.Remove(tree);
+    }
+
+    // ---------------------------------------------------------------- bits and pieces
+
+    private void Chips(Vector3 at, Vector3 towards) => Burst(at, 14, new Color(0.62f, 0.42f, 0.22f), 0.05f, 0.05f, towards + Vector3.Up * 0.7f, 3.2f, 1.1f, Gravity);
+
+    private void Dust(Tree tree)
+    {
+        for (int i = 1; i <= 5; i++)
+        {
+            var p = tree.Top.Transform * tree.Parts.Cut.Lerp(tree.Tip, i / 5f);
+            p.Y = Floor(island, p) + 0.2f;
+            Burst(p, 12, new Color(0.30f, 0.25f, 0.18f), 0.12f, tree.Length * 0.06f, Vector3.Up, 2.5f, 1.2f, Gravity * 0.6f);
+            Leaves(tree, i / 5f, 26);
+        }
+    }
+
+    private void Leaves(Tree tree, float along, int count)
+    {
+        if (tree.Parts.Leaves is not { } colour) return;
+        Burst(tree.Top.Transform * tree.Parts.Cut.Lerp(tree.Tip, Math.Min(along, 1)), count, colour, 0.14f, tree.Plant.Species.Width * tree.Scale * 0.28f, Vector3.Up, 2.2f, 3.5f, 1.3f);
+    }
+
+    private void Burst(Vector3 at, int count, Color colour, float size, float spread, Vector3 direction, float speed, float life, float gravity)
+    {
+        var bits = new CpuParticles3D
+        {
+            Position = at, Amount = count, OneShot = true, Explosiveness = 0.95f, Lifetime = life, Mesh = new QuadMesh { Size = Vector2.One * size },
+            MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = 0.9f },
+            EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = spread, Direction = direction.Normalized(), Spread = 65,
+            InitialVelocityMin = speed * 0.4f, InitialVelocityMax = speed, Gravity = Vector3.Down * gravity, DampingMin = 0.5f, DampingMax = 1.5f, Color = colour,
+            AngleMin = -180, AngleMax = 180, AngularVelocityMin = -300, AngularVelocityMax = 300, ParticleFlagRotateY = true, ScaleAmountMin = 0.5f, ScaleAmountMax = 1.3f,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Emitting = true,
+        };
+        bits.Finished += bits.QueueFree;
+        AddChild(bits);
+    }
+
+    public enum State { Standing, Falling, Down, Gone }
+
+    /// <summary>A tree somebody has hit.</summary>
+    public sealed class Tree(Standing plant, MeshInstance3D stump, MeshInstance3D top)
+    {
+        public Standing Plant { get; } = plant;
+        public ChoppedTree Parts { get; } = plant.Species.Chopped!;
+        public MeshInstance3D Top { get; } = top;
+        public State State { get; set; }
+        public int Hits { get; set; }
+        public float Scale { get; } = plant.Transform.Basis.Scale.Y;
+        public float Radius => Parts.Radius * Scale;
+        public float Trunk => Parts.Trunk * Scale;
+        /// <summary>Middle of the cut.</summary>
+        public Vector3 Middle { get; } = plant.Transform * plant.Species.Chopped!.Cut;
+        /// <summary>The treetop, in the tree's own space.</summary>
+        public Vector3 Tip { get; } = plant.Species.Chopped!.Cut with { Y = plant.Species.Height * 0.95f };
+        public float Length => (Tip.Y - Parts.Cut.Y) * Scale;
+        public int Needed => Math.Clamp((int)MathF.Round(2 + Math.Min(Radius, Trunk * 3) * 6), 3, 14);
+        public Vector3 Direction { get; set; } = Vector3.Forward;
+        public float Angle { get; private set; }
+        public float Speed { get; set; }
+        public float Tremble { get; set; }
+        public bool Landed { get; set; }
+        private Vector3 _sag, _sagSpeed;
+
+        public void Set(string parameter, Variant value) => ((ShaderMaterial)Top.MaterialOverride).SetShaderParameter(parameter, value);
+
+        /// <summary>The crown hangs on the trunk like on a spring: it lags during the fall, bounces at the impact and slumps.</summary>
+        public void Swing(bool falling, float delta)
+        {
+            var ahead = (Direction * MathF.Cos(Angle) - Vector3.Up * MathF.Sin(Angle)) * (Speed * Length * 0.6f);
+            // Once the trunk is down, the branches slump.
+            var target = Landed ? Vector3.Down * Plant.Species.Width * Scale * 0.11f : falling ? (ahead * -0.09f).LimitLength(Plant.Species.Width * Scale * 0.2f) : Vector3.Zero;
+            if (!falling && (target - _sag).LengthSquared() + _sagSpeed.LengthSquared() < 1e-5f) return;
+            _sagSpeed += ((target - _sag) * 60 - _sagSpeed * 3.5f) * delta;
+            _sag += _sagSpeed * delta;
+            Set("sag", _sag);
+        }
+
+        public void Tilt(float angle)
+        {
+            Angle = angle;
+            var hinge = Middle + Direction * Math.Min(Radius, Trunk * 1.5f) * 0.8f;
+            var turn = new Basis(Vector3.Up.Cross(Direction).Normalized(), angle);
+            Top.Transform = new Transform3D(turn, hinge - turn * hinge) * Plant.Transform;
+        }
+
+        public void Notch(Vector4 notch)
+        {
+            foreach (var piece in new[] { stump, Top }) ((ShaderMaterial)piece.MaterialOverride).SetShaderParameter("notch", notch);
+        }
+    }
+
+    /// <summary>A log on its way to the ground. Its ends drop on their own, so it settles into the slope.</summary>
+    private sealed class Log(MeshInstance3D node, float length, float radius)
+    {
+        private readonly Transform3D _start = node.Transform;
+        private readonly Vector3 _axis = node.Transform.Basis.Y.Normalized();
+        private Vector3 _a = node.Position - node.Transform.Basis.Y.Normalized() * length / 2, _b = node.Position + node.Transform.Basis.Y.Normalized() * length / 2;
+        private float _speedA, _speedB;
+
+        /// <returns>True once it lies still.</returns>
+        public bool Drop(Island island, float delta)
+        {
+            bool still = Fall(ref _a, ref _speedA) & Fall(ref _b, ref _speedB);
+            var axis = (_b - _a).Normalized();
+            node.Transform = new Transform3D(new Basis(new Quaternion(_axis, axis)) * _start.Basis, (_a + _b) / 2);
+            return still;
+
+            bool Fall(ref Vector3 end, ref float speed)
+            {
+                speed += Gravity * delta;
+                float rest = Floor(island, end) + radius * 0.9f; // bark sinks into grass a little
+                if (end.Y - speed * delta > rest) { end.Y -= speed * delta; return false; }
+                end.Y = Mathf.Lerp(end.Y, rest, 0.4f); // the crown may have held it below its resting height
+                speed = 0;
+                return Math.Abs(end.Y - rest) < 0.005f;
+            }
+        }
+    }
+
+    /// <summary>Shown while there is something to chop.</summary>
+    private sealed partial class Axe : Node3D
+    {
+        /// <summary>The moment in a swing, 0 to 1, when the blade lands.</summary>
+        public const float HitAt = 0.55f;
+        private float _raised;
+
+        public override void _Ready()
+        {
+            Visible = false;
+            var wood = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.38f, 0.22f), Roughness = 0.7f };
+            var steel = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.64f, 0.67f), Metallic = 0.7f, Roughness = 0.35f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+            Add(new CylinderMesh { TopRadius = 0.012f, BottomRadius = 0.016f, Height = 0.66f, RadialSegments = 8, Rings = 1 }, wood, Vector3.Zero);
+            Add(new BoxMesh { Size = new Vector3(0.06f, 0.07f, 0.036f) }, steel, new Vector3(0.01f, 0.28f, 0));
+            Add(Blade(), steel, new Vector3(-0.02f, 0.28f, 0));
+
+            void Add(Mesh mesh, Material material, Vector3 at) => AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+
+        /// <summary>A wedge towards -X, taller at its edge.</summary>
+        private static ArrayMesh Blade()
+        {
+            Vector3[] back = [new(0, 0.035f, 0.018f), new(0, -0.035f, 0.018f), new(0, -0.035f, -0.018f), new(0, 0.035f, -0.018f)];
+            Vector3 top = new(-0.12f, 0.06f, 0), middle = new(-0.135f, -0.01f, 0), bottom = new(-0.12f, -0.09f, 0);
+            var tool = new SurfaceTool();
+            tool.Begin(Mesh.PrimitiveType.Triangles);
+            foreach (var p in new[] { back[0], top, middle, back[0], middle, back[1], back[1], middle, bottom, back[3], middle, top, back[3], back[2], middle, back[2], bottom, middle, back[0], back[3], top, back[1], bottom, back[2] }) tool.AddVertex(p);
+            tool.GenerateNormals();
+            return tool.Commit();
+        }
+
+        public void Pose(bool ready, float swing, float delta)
+        {
+            _raised = Mathf.MoveToward(_raised, ready ? 1 : 0, delta * 5);
+            Visible = _raised > 0;
+            // Back over the shoulder, then fast into the trunk, then home.
+            float back = Mathf.SmoothStep(0, 0.35f, swing) - Mathf.SmoothStep(0.35f, HitAt, swing), through = Mathf.SmoothStep(0.35f, HitAt, swing) - Mathf.SmoothStep(HitAt + 0.05f, 1, swing);
+            Position = new Vector3(0.30f - 0.24f * through + 0.08f * back, -0.26f - 0.5f * (1 - _raised) + 0.05f * back, -0.55f - 0.16f * through);
+            RotationDegrees = new Vector3(-14 + 20 * back - 30 * through, -20 - 25 * back + 5 * through, 4 - 34 * back + 58 * through);
+        }
+    }
+}

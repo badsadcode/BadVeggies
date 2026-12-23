@@ -52,66 +52,54 @@ public static class PngWriter
     }
 }
 
-/// <summary>Plain glTF 2.0 binary with no extensions. One mesh, one material, wind weights in TEXCOORD_1.</summary>
+/// <summary>Plain glTF 2.0 binary with no extensions. One material for the whole file, wind weights in TEXCOORD_1.</summary>
 public static class GlbWriter
 {
     /// <param name="maxDistance">Stored as a custom property on the node, so an engine script can set up level switching.</param>
-    public static byte[] Encode(PlantMesh mesh, string name, float maxDistance = float.PositiveInfinity)
+    public static byte[] Encode(PlantMesh mesh, string name, float maxDistance = float.PositiveInfinity) =>
+        Encode(name, [(new PlantPiece(name, mesh, default, Quaternion.Identity, 0, 0), float.IsFinite(maxDistance) ? new { maxDistance } : null)]);
+
+    /// <summary>One node per piece. The stump knows where the cut is, the logs know their size.</summary>
+    public static byte[] Encode(ChoppedPlant plant, string name) => Encode(name, plant.Pieces.Select(p => (p, (object?)(p.Name switch
+    {
+        "Stump" => new { cutX = plant.Center.X, cutHeight = plant.Center.Y, cutZ = plant.Center.Z, radius = plant.Radius },
+        "Top" => null,
+        _ => new { length = p.Length, radius = p.Radius },
+    }))).ToList());
+
+    private static byte[] Encode(string name, IReadOnlyList<(PlantPiece Piece, object? Extras)> pieces)
     {
         using var bin = new MemoryStream();
         var views = new List<object>();
         var accessors = new List<object>();
-        var (min, max) = mesh.Bounds();
-        var v = mesh.Vertices;
-
-        var attributes = new Dictionary<string, int>
+        var nodes = new List<object>();
+        var meshes = new List<object>();
+        foreach (var (piece, extras) in pieces)
         {
-            ["POSITION"] = Attribute(5126, "VEC3", 12, false, (s, i) => Floats(s, v[i].Position.X, v[i].Position.Y, v[i].Position.Z),
-                (new[] { min.X, min.Y, min.Z }, new[] { max.X, max.Y, max.Z })),
-            ["NORMAL"] = Attribute(5126, "VEC3", 12, false, (s, i) =>
-            {
-                var n = Vector3.Normalize(v[i].Normal);
-                Floats(s, n.X, n.Y, n.Z);
-            }),
-            ["COLOR_0"] = Attribute(5121, "VEC4", 4, true, (s, i) =>
-            {
-                s[0] = Unorm8(v[i].Color.X); s[1] = Unorm8(v[i].Color.Y); s[2] = Unorm8(v[i].Color.Z); s[3] = 255;
-            }),
-        };
-        // glTF requires TEXCOORD_0 to exist before TEXCOORD_1, even on untextured plants.
-        attributes["TEXCOORD_0"] = Attribute(5126, "VEC2", 8, false, (s, i) => Floats(s, v[i].Uv.X, v[i].Uv.Y));
-        attributes["TEXCOORD_1"] = Attribute(5123, "VEC2", 4, true, (s, i) =>
-        {
-            BinaryPrimitives.WriteUInt16LittleEndian(s, Unorm16(v[i].Wind.X));
-            BinaryPrimitives.WriteUInt16LittleEndian(s[2..], Unorm16(v[i].Wind.Y));
-        });
-
-        bool wide = v.Length > 65535;
-        int start = Begin();
-        Span<byte> index = stackalloc byte[4];
-        foreach (int i in mesh.Indices)
-        {
-            BinaryPrimitives.WriteInt32LittleEndian(index, i);
-            bin.Write(index[..(wide ? 4 : 2)]);
+            var (attributes, indices) = Geometry(piece.Mesh);
+            var node = new Dictionary<string, object> { ["mesh"] = meshes.Count, ["name"] = piece.Name };
+            if (piece.Position != default) node["translation"] = new[] { piece.Position.X, piece.Position.Y, piece.Position.Z };
+            if (piece.Rotation != Quaternion.Identity) node["rotation"] = new[] { piece.Rotation.X, piece.Rotation.Y, piece.Rotation.Z, piece.Rotation.W };
+            if (extras != null) node["extras"] = extras;
+            nodes.Add(node);
+            meshes.Add(new { name = piece.Name, primitives = new[] { new { attributes, indices, material = 0 } } });
         }
-        views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start, target = 34963 });
-        accessors.Add(new { bufferView = views.Count - 1, componentType = wide ? 5125 : 5123, count = mesh.Indices.Length, type = "SCALAR" });
-        int indices = accessors.Count - 1;
+        var first = pieces[0].Piece.Mesh;
 
         var pbr = new Dictionary<string, object> { ["metallicFactor"] = 0, ["roughnessFactor"] = 0.9 };
-        var material = new Dictionary<string, object> { ["name"] = name, ["pbrMetallicRoughness"] = pbr, ["doubleSided"] = mesh.DoubleSided };
+        var material = new Dictionary<string, object> { ["name"] = name, ["pbrMetallicRoughness"] = pbr, ["doubleSided"] = first.DoubleSided };
         var root = new Dictionary<string, object>
         {
             ["asset"] = new { version = "2.0", generator = "BadVeggies" },
             ["scene"] = 0,
-            ["scenes"] = new[] { new { nodes = new[] { 0 } } },
-            ["nodes"] = new object[] { float.IsFinite(maxDistance) ? new { mesh = 0, name, extras = new { maxDistance } } : new { mesh = 0, name } },
-            ["meshes"] = new[] { new { name, primitives = new[] { new { attributes, indices, material = 0 } } } },
+            ["scenes"] = new[] { new { nodes = Enumerable.Range(0, nodes.Count) } },
+            ["nodes"] = nodes,
+            ["meshes"] = meshes,
             ["materials"] = new[] { material },
         };
-        if (mesh.Texture is { } texture)
+        if (first.Texture is { } texture)
         {
-            start = Begin();
+            int start = Begin();
             bin.Write(PngWriter.Encode(texture));
             views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start });
             pbr["baseColorTexture"] = new { index = 0 };
@@ -143,15 +131,53 @@ public static class GlbWriter
             return (int)bin.Length;
         }
 
-        int Attribute(int componentType, string type, int stride, bool normalized, WriteVertex write, (float[] Min, float[] Max)? range = null)
+        (Dictionary<string, int> Attributes, int Indices) Geometry(PlantMesh mesh)
+        {
+            var v = mesh.Vertices;
+            var (min, max) = mesh.Bounds();
+            var attributes = new Dictionary<string, int>
+            {
+                ["POSITION"] = Attribute(v.Length, 5126, "VEC3", 12, false, (s, i) => Floats(s, v[i].Position.X, v[i].Position.Y, v[i].Position.Z),
+                    (new[] { min.X, min.Y, min.Z }, new[] { max.X, max.Y, max.Z })),
+                ["NORMAL"] = Attribute(v.Length, 5126, "VEC3", 12, false, (s, i) =>
+                {
+                    var n = Vector3.Normalize(v[i].Normal);
+                    Floats(s, n.X, n.Y, n.Z);
+                }),
+                ["COLOR_0"] = Attribute(v.Length, 5121, "VEC4", 4, true, (s, i) =>
+                {
+                    s[0] = Unorm8(v[i].Color.X); s[1] = Unorm8(v[i].Color.Y); s[2] = Unorm8(v[i].Color.Z); s[3] = 255;
+                }),
+                // glTF requires TEXCOORD_0 to exist before TEXCOORD_1, even on untextured plants.
+                ["TEXCOORD_0"] = Attribute(v.Length, 5126, "VEC2", 8, false, (s, i) => Floats(s, v[i].Uv.X, v[i].Uv.Y)),
+                ["TEXCOORD_1"] = Attribute(v.Length, 5123, "VEC2", 4, true, (s, i) =>
+                {
+                    BinaryPrimitives.WriteUInt16LittleEndian(s, Unorm16(v[i].Wind.X));
+                    BinaryPrimitives.WriteUInt16LittleEndian(s[2..], Unorm16(v[i].Wind.Y));
+                }),
+            };
+            bool wide = v.Length > 65535;
+            int start = Begin();
+            Span<byte> index = stackalloc byte[4];
+            foreach (int i in mesh.Indices)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(index, i);
+                bin.Write(index[..(wide ? 4 : 2)]);
+            }
+            views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start, target = 34963 });
+            accessors.Add(new { bufferView = views.Count - 1, componentType = wide ? 5125 : 5123, count = mesh.Indices.Length, type = "SCALAR" });
+            return (attributes, accessors.Count - 1);
+        }
+
+        int Attribute(int count, int componentType, string type, int stride, bool normalized, WriteVertex write, (float[] Min, float[] Max)? range = null)
         {
             int offset = Begin();
             Span<byte> item = stackalloc byte[stride];
-            for (int i = 0; i < v.Length; i++) { write(item, i); bin.Write(item); }
-            views.Add(new { buffer = 0, byteOffset = offset, byteLength = stride * v.Length, target = 34962 });
+            for (int i = 0; i < count; i++) { write(item, i); bin.Write(item); }
+            views.Add(new { buffer = 0, byteOffset = offset, byteLength = stride * count, target = 34962 });
             var accessor = new Dictionary<string, object>
             {
-                ["bufferView"] = views.Count - 1, ["componentType"] = componentType, ["count"] = v.Length, ["type"] = type,
+                ["bufferView"] = views.Count - 1, ["componentType"] = componentType, ["count"] = count, ["type"] = type,
             };
             if (normalized) accessor["normalized"] = true;
             if (range is { } bounds) { accessor["min"] = bounds.Min; accessor["max"] = bounds.Max; }
@@ -174,7 +200,8 @@ public static class GlbWriter
 public static class PlantExporter
 {
     /// <summary>Writes one GLB per level, a thumbnail and the recipe. Returns the paths written.</summary>
-    public static IReadOnlyList<string> Export(Plant plant, string folder, string name)
+    /// <param name="chopped">Also write the stump, the felled top and the logs, if it is a tree.</param>
+    public static IReadOnlyList<string> Export(Plant plant, string folder, string name, bool chopped = false)
     {
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException($"'{name}' is not a usable file name.");
@@ -185,6 +212,7 @@ public static class PlantExporter
             string id = $"{name}_{lod.Label}";
             Write($"{id}.glb", GlbWriter.Encode(lod.Mesh, id, lod.MaxDistance));
         }
+        if (chopped && Chopper.Chop(plant) is { } pieces) Write($"{name}_Chopped.glb", GlbWriter.Encode(pieces, name));
         Write($"{name}.png", PngWriter.Encode(Rasterizer.Thumbnail(plant.Lods[0].Mesh, 512)));
         Write($"{name}.veggie.json", Encoding.UTF8.GetBytes(plant.Recipe.ToJson()));
         return written;

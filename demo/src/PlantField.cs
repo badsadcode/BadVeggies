@@ -24,6 +24,7 @@ public sealed class PlantField : IDisposable
     private readonly Dictionary<(int, int), Cell> _cells = [];
     private Vector3 _lastViewer = Vector3.Inf;
     private bool _pending;
+    private readonly List<Vector3> _hidden = [];
 
     /// <param name="radius">Cells further away than this are not drawn.</param>
     /// <param name="onlyLast">Draw only each species' last level. Used for the far forest.</param>
@@ -56,10 +57,36 @@ public sealed class PlantField : IDisposable
                     if (Distance(key, viewer, null).Nearest > _radius) continue;
                     if (cell == null) _cells[key] = cell = new Cell(Task.Run(() => _content(key.Item1, key.Item2)));
                     if (!cell.Task.IsCompleted) { _pending = true; continue; }
+                    if (cell.Pruned < _hidden.Count) Prune(cell);
                     if (cell.Task.Result is not { } content) continue;
                     Refresh(cell, content, Distance(key, viewer, cell), ref uploads);
                 }
         Draws = _cells.Values.Sum(c => c.Drawn.Count);
+    }
+
+    /// <summary>Takes one plant out of what is already built. New cells have to leave it out themselves.</summary>
+    public void Hide(Vector3 root)
+    {
+        _hidden.Add(root);
+        _pending = true;
+        foreach (var cell in _cells.Values) if (cell.Task.IsCompleted) Prune(cell);
+    }
+
+    private void Prune(Cell cell)
+    {
+        var content = cell.Task.Result;
+        for (; cell.Pruned < _hidden.Count; cell.Pruned++)
+            for (int p = 0; p < (content?.Patches.Count ?? 0); p++)
+            {
+                float[] t = content!.Patches[p].Transforms;
+                for (int i = 0; i < t.Length; i += 12)
+                {
+                    if (t[i + 3] != _hidden[cell.Pruned].X || t[i + 11] != _hidden[cell.Pruned].Z) continue;
+                    var nothing = new Transform3D(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), _hidden[cell.Pruned]);
+                    foreach (var ((patch, _), (mesh, _)) in cell.Drawn) if (patch == p) RenderingServer.MultimeshInstanceSetTransform(mesh, i / 12, nothing);
+                    foreach (int k in new[] { 0, 1, 2, 4, 5, 6, 8, 9, 10 }) t[i + k] = 0;
+                }
+            }
     }
 
     private void Refresh(Cell cell, CellContent content, (float Nearest, float Farthest) distance, ref int uploads)
@@ -125,6 +152,8 @@ public sealed class PlantField : IDisposable
     private sealed class Cell(Task<CellContent?> task) : IDisposable
     {
         public Task<CellContent?> Task { get; } = task;
+        /// <summary>How many of the hidden plants have been looked for here.</summary>
+        public int Pruned { get; set; }
         public Dictionary<(int Patch, int Level), (Rid, Rid)> Drawn { get; } = [];
         public void Dispose()
         {

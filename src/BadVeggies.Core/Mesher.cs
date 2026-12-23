@@ -14,9 +14,9 @@ public sealed partial class Mesher
 {
     public const int MinimumBudget = 12;
 
-    private static readonly Vector3 FreshWood = new(0.62f, 0.42f, 0.22f);
+    internal static readonly Vector3 FreshWood = new(0.62f, 0.42f, 0.22f);
     internal static readonly Vector3 FlowerHeart = new(0.75f, 0.42f, 0.03f);
-    private static readonly Vector2 SolidUv = new(0.75f, 0.5f);
+    internal static readonly Vector2 SolidUv = new(0.75f, 0.5f);
 
     private readonly PlantRecipe _r;
     private readonly Skeleton _skeleton;

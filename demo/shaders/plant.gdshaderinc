@@ -21,11 +21,31 @@ const bool BARK = true;
 #endif
 
 varying vec3 world;
+#ifdef PIECE
+// Part of a chopped tree. Wind, tint and bark are worked out where it stood, so nothing changes when it starts to move.
+uniform mat4 rest;                  // its transform in the standing tree
+uniform vec3 tree_root;
+uniform vec3 cut;                   // middle of the cut
+uniform vec4 notch = vec4(0.0);     // direction the axe comes from (xz), half width, half height
+uniform float crown = 0.0;          // radius of a crown that may bend, in metres
+uniform vec2 lean = vec2(0.0);      // how far the trunk moves sideways per metre of height
+uniform float lying = 0.0;          // 0 upright, 1 on the ground
+uniform vec3 sag = vec3(0.0);       // how far the outer branches lag behind the trunk
+uniform sampler2D height_map : filter_nearest, repeat_disable;
+uniform float world_width = 8192.0;
+varying vec3 stood;
+#else
+#define stood world
+#endif
 varying flat vec4 plant;    // xz, random, dither (-1..0 fading in, 0..1 fading out, 2 = solid)
 varying float leaf;
 
 void vertex() {
+#ifdef PIECE
+	vec3 root = tree_root;
+#else
 	vec3 root = MODEL_MATRIX[3].xyz;
+#endif
 	float scale = length(MODEL_MATRIX[1].xyz);
 	float random = hash12(root.xz * 7.31);
 	float dist = distance(root, viewer) / scale;
@@ -43,7 +63,12 @@ void vertex() {
 		if (size <= 0.0) gone = true;
 	}
 
+#ifdef PIECE
+	mat3 now = mat3(MODEL_MATRIX), then = mat3(rest);
+	vec3 local = then * ((VERTEX - MODEL_MATRIX[3].xyz) * now) / (scale * scale) + (rest[3].xyz - root), still = local;
+#else
 	vec3 local = VERTEX - root;
+#endif
 #ifdef GROUND_COVER
 	local *= size;
 #endif
@@ -62,7 +87,25 @@ void vertex() {
 	vec3 q = local * 5.0 + root;
 	local += vec3(sin(wind_time * 5.1 + q.y + q.x), sin(wind_time * 4.3 + q.z), cos(wind_time * 4.7 + q.x)) * flutter * (0.2 + gust) * 0.035 * wind_strength * min(plant_height, 2.0);
 
+#ifdef PIECE
+	stood = root + local;
+	VERTEX += now * ((local - still) * then) / (scale * scale);
+	if (crown > 0.0) {
+		// Not a real soft body, but it looks like one: the further out from the trunk, the softer.
+		vec3 out_there = stood - cut;
+		out_there = vec3(out_there.xz - lean * out_there.y, 0.0).xzy;
+		float soft = clamp(smoothstep(0.1, 0.65, length(out_there) / crown) + smoothstep(0.02, 0.15, UV2.y) * 0.5, 0.0, 1.0);
+		VERTEX += sag * soft;
+		// What would end up in the ground is pressed into a pile on top of it, and sideways.
+		float pile = crown * 0.18, above = VERTEX.y - land_height(height_map, world_width, VERTEX.xz);
+		float lift = (above > pile * 12.0 ? 0.0 : pile * log(1.0 + exp(above / pile)) - above) * soft * lying;
+		vec2 outwards = (now * (out_there * then)).xz;
+		VERTEX.xz += outwards / max(length(outwards), 0.01) * lift * 0.7;
+		VERTEX.y += lift;
+	}
+#else
 	VERTEX = gone ? root : root + local;
+#endif
 	world = VERTEX;
 	plant = vec4(root.xz, random, dither);
 #ifdef BILLBOARD
@@ -91,15 +134,28 @@ void fragment() {
 	ALPHA = texel.a * (1.0 + mip * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 #endif
+	bool sawn = false;
+#ifdef PIECE
+	sawn = leaf < 0.5 && distance(UV, vec2(0.75, 0.5)) < 0.001; // fresh cuts all share this one spot of the texture
+#endif
 	// Bark: streaks along the stem, or the dark dashes of a birch.
-	if (leaf < 0.99 && BARK) {
+	if (leaf < 0.99 && BARK && !sawn) {
 		float pale = smoothstep(0.35, 0.5, dot(color, vec3(0.333)));
-		float around = world.x + world.z * 0.7;
-		float streaks = texture(cloud_map, vec2(around * 0.21, world.y * 0.035) + plant.z).g;
-		float dashes = texture(cloud_map, vec2(around * 0.05, world.y * 0.42) + plant.z).g;
+		float around = stood.x + stood.z * 0.7;
+		float streaks = texture(cloud_map, vec2(around * 0.21, stood.y * 0.035) + plant.z).g;
+		float dashes = texture(cloud_map, vec2(around * 0.05, stood.y * 0.42) + plant.z).g;
 		vec3 bark = mix(color * mix(0.35, 1.55, smoothstep(0.3, 0.7, streaks)), color * mix(0.12, 1.0, smoothstep(0.34, 0.42, dashes)), pale);
 		color = mix(bark, color, leaf);
 	}
+#ifdef PIECE
+	// Where the axe has been: a wedge with a lit floor and a shaded roof, painted on.
+	vec3 p = stood - cut;
+	float across = (p.x * notch.y - p.z * notch.x) / max(notch.z, 1e-4), open = notch.w * (1.0 - across * across);
+	if (notch.z > 0.0 && leaf < 0.5 && !sawn && dot(p.xz, notch.xy) > 0.0 && abs(p.y) < open) {
+		float depth = 1.0 - abs(p.y) / open;
+		color = mix(vec3(0.62, 0.42, 0.22), vec3(0.16, 0.085, 0.04), depth * depth) * (p.y > 0.0 ? 0.55 : 1.0);
+	}
+#endif
 	float variation = plant.z - 0.5;
 #ifdef GROUND_COVER
 	color *= mix(vec3(1.0), meadow_tint(plant.xy), GRASS_TINT);

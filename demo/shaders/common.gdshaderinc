@@ -35,6 +35,17 @@ vec3 meadow_tint(vec2 xz) {
 	return mix(vec3(0.72, 0.98, 0.70), vec3(1.32, 1.12, 0.72), dry);
 }
 
+// Exactly the height the terrain mesh has up close.
+float land_height(sampler2D map, float width, vec2 xz) {
+	vec2 size = vec2(textureSize(map, 0));
+	vec2 t = clamp((xz + width * 0.5) / width * size, vec2(0.0), size - 1.001);
+	ivec2 i = ivec2(t);
+	vec2 f = t - vec2(i);
+	float a = texelFetch(map, i, 0).r, b = texelFetch(map, i + ivec2(1, 0), 0).r;
+	float c = texelFetch(map, i + ivec2(0, 1), 0).r, d = texelFetch(map, i + ivec2(1, 1), 0).r;
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 float ggx(vec3 n, vec3 v, vec3 l, float roughness) {
 	vec3 h = normalize(v + l);
 	float a = roughness * roughness, a2 = a * a;

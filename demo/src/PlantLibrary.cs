@@ -12,6 +12,21 @@ public sealed record Species(string Name, IReadOnlyList<Level> Levels, float Ran
     public const float LargestScale = 1.35f;
     /// <summary>So tall that it has to stay a real mesh far beyond other trees.</summary>
     public bool Giant { get; init; }
+    /// <summary>What it falls apart into. Null if an axe is no use.</summary>
+    public ChoppedTree? Chopped { get; init; }
+}
+
+/// <param name="Place">Where it belongs in the standing tree.</param>
+/// <param name="Length">Along its own Y axis; only logs have one.</param>
+public sealed record TreePiece(Mesh Mesh, Transform3D Place, float Length, float Radius);
+
+/// <summary>The pieces of a "_Chopped.glb" file: stump and top add up to LOD0, the logs are the trunk without branches.</summary>
+/// <param name="Cut">Middle of the cut.</param>
+/// <param name="Radius">Around everything that was cut, stilt roots included.</param>
+/// <param name="Leaves">Average colour of the foliage; null for a dead tree.</param>
+public sealed record ChoppedTree(Vector3 Cut, float Radius, TreePiece Stump, TreePiece Top, IReadOnlyList<TreePiece> Logs, Color? Leaves)
+{
+    public float Trunk { get; } = Logs.Max(l => l.Radius);
 }
 
 /// <summary>
@@ -81,13 +96,53 @@ public static class PlantLibrary
             from = to;
         }
         if (levels.Count == 0) throw new FileNotFoundException($"No plant called '{name}' in res://plants. Run make-plants.ps1.");
-        return new Species(name, levels, range, height, width) { Giant = giant };
+        return new Species(name, levels, range, height, width) { Giant = giant, Chopped = ground ? null : LoadChopped(name) };
     }
 
-    private static Shader ShaderFor(bool cutout, bool twoSided, bool ground, bool billboard, float tint)
+    private static ChoppedTree? LoadChopped(string name)
+    {
+        string path = $"res://plants/{name}_Chopped.glb";
+        if (!ResourceLoader.Exists(path)) return null;
+        var root = GD.Load<PackedScene>(path).Instantiate();
+        var nodes = root.FindChildren("*", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>().ToList();
+        var stump = Extras(nodes[0]);
+        var cut = new Vector3(stump["cutX"].AsSingle(), stump["cutHeight"].AsSingle(), stump["cutZ"].AsSingle());
+        float radius = stump["radius"].AsSingle();
+        var tree = new ChoppedTree(cut, radius, new(nodes[0].Mesh, nodes[0].Transform, 0, radius), new(nodes[1].Mesh, nodes[1].Transform, 0, radius),
+            [.. nodes.Skip(2).Select(n => new TreePiece(n.Mesh, n.Transform, Extras(n)["length"].AsSingle(), Extras(n)["radius"].AsSingle()))], LeafColour(nodes[1].Mesh));
+        root.Free();
+        return tree;
+
+        static Godot.Collections.Dictionary Extras(Node node) => node.GetMeta("extras").AsGodotDictionary();
+
+        static Color? LeafColour(Mesh mesh)
+        {
+            var arrays = mesh.SurfaceGetArrays(0);
+            var colours = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
+            var flutter = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+            var leaves = colours.Where((_, i) => flutter[i].Y > 0.2f).ToList();
+            return leaves.Count < 12 ? null : new Color(leaves.Average(c => c.R), leaves.Average(c => c.G), leaves.Average(c => c.B));
+        }
+    }
+
+    /// <summary>A material for one piece of one tree, which remembers how the piece looked before it moved.</summary>
+    public static ShaderMaterial PieceMaterial(Mesh mesh, Standing tree, TreePiece piece)
+    {
+        var source = (BaseMaterial3D)mesh.SurfaceGetMaterial(0);
+        var material = new ShaderMaterial { Shader = ShaderFor(source.AlbedoTexture != null, source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, false, false, 0, piece: true) };
+        if (source.AlbedoTexture != null) material.SetShaderParameter("albedo_texture", source.AlbedoTexture);
+        material.SetShaderParameter("plant_height", tree.Species.Height);
+        material.SetShaderParameter("shown_to", 1e6f);
+        material.SetShaderParameter("rest", new Projection(tree.Transform * piece.Place));
+        material.SetShaderParameter("tree_root", tree.Transform.Origin);
+        material.SetShaderParameter("cut", tree.Transform * tree.Species.Chopped!.Cut);
+        return material;
+    }
+
+    private static Shader ShaderFor(bool cutout, bool twoSided, bool ground, bool billboard, float tint, bool piece = false)
     {
         string code = "shader_type spatial;\nrender_mode world_vertex_coords, " + (twoSided ? "cull_disabled" : "cull_back") + ";\n"
-            + (cutout ? "#define CUTOUT\n" : "") + (ground ? "#define GROUND_COVER\n" : "") + (billboard ? "#define BILLBOARD\n" : "")
+            + (cutout ? "#define CUTOUT\n" : "") + (ground ? "#define GROUND_COVER\n" : "") + (billboard ? "#define BILLBOARD\n" : "") + (piece ? "#define PIECE\n" : "")
             + $"#define GRASS_TINT {tint.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)}\n#include \"res://shaders/plant.gdshaderinc\"\n";
         if (!Shaders.TryGetValue(code, out var shader)) Shaders[code] = shader = new Shader { Code = code };
         return shader;

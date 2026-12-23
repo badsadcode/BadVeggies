@@ -22,6 +22,16 @@ seeded generator, in different art styles, exported as plain glTF (`.glb`).
 Every level is one mesh, one material and one draw call. Cutout leaves are only used where they earn it:
 everything low-poly, voxel and toon is fully opaque with no texture, and so are stylized grass, ferns and flowers.
 
+## Chopping trees down
+
+`--chopped yes`, or "With stump and logs" in the app, adds `<name>_Chopped.glb` for anything with a trunk: nodes `Stump`,
+`Top` and `Log1` onwards, in one file with one material. Stump and top are LOD0 cut in two and closed with fresh wood, so
+swapping them in is invisible. The logs are the whole trunk without branches, each lying along its own Y axis.
+Node `extras` say where the cut is (`cutX`, `cutHeight`, `cutZ`, `radius`) and how big a log is (`length`, `radius`).
+How it falls is up to your game; `demo/src/Lumber.cs` is one way.
+
+![A sequoia falling, a felled willow, a redwood stump and a felled kapok](docs/images/world-chopping.jpg)
+
 ## Overdraw
 
 Leaf cards are what makes plants slow, so: textures fill their cards, cards that no viewing direction can

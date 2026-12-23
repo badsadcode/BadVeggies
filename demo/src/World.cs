@@ -16,7 +16,11 @@ public sealed partial class World : Node3D
 	private Explorer _explorer = null!;
 	private PlantField[] _fields = [];
 	private MeshInstance3D _water = null!;
+	private readonly Label _hint = new() { HorizontalAlignment = HorizontalAlignment.Center };
 	private Capture? _capture;
+	private ChopTour? _tour;
+	private Planting _planting = null!;
+	private Lumber _lumber = null!;
 	private volatile string _progress = "";
 	private int _help = 1;
 	private int _frame;
@@ -30,6 +34,11 @@ public sealed partial class World : Node3D
 		_text.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
 		_text.AddThemeFontSizeOverride("font_size", 17);
 		layer.AddChild(_text);
+		_hint.SetAnchorsPreset(Control.LayoutPreset.Center);
+		(_hint.OffsetLeft, _hint.OffsetRight, _hint.OffsetTop) = (-400, 400, 60);
+		_hint.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
+		_hint.AddThemeFontSizeOverride("font_size", 20);
+		layer.AddChild(_hint);
 		_capture = Capture.FromCommandLine();
 		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
 		_ = Build();
@@ -58,7 +67,7 @@ public sealed partial class World : Node3D
 		AddChild(_atmosphere = new Atmosphere(clouds, detail));
 		AddChild(_terrain = new Terrain(island, albedo, normal));
 		AddChild(_explorer = new Explorer(island));
-		var spot = Viewpoints.All[0];
+		var spot = Capture.Spots() is [var start, ..] ? start : Viewpoints.All[0];
 		_explorer.Place(spot.Resolve(island), spot.Yaw, spot.Pitch);
 		_atmosphere.Hour = spot.Hour;
 		_explorer.MakeCurrent();
@@ -67,7 +76,7 @@ public sealed partial class World : Node3D
 		water.SetShaderParameter("waves", ImageTexture.CreateFromImage(waves));
 		AddChild(_water = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(48000, 48000), SubdivideWidth = 24, SubdivideDepth = 24 }, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
-		var planting = new Planting(island, Seed, Quality);
+		var planting = _planting = new Planting(island, Seed, Quality);
 		var rocks = Rocks.Create(4, albedo, normal, 420);
 		var scenario = GetWorld3D().Scenario;
 		_fields =
@@ -77,6 +86,9 @@ public sealed partial class World : Node3D
 			new PlantField(scenario, Planting.GiantCell, planting.GiantRange, (x, z) => planting.Trees(x, z, Planting.GiantCell, Planting.Layer.Giants), skipLast: true),
 			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true),
 		];
+		AddChild(_lumber = new Lumber(island, planting, _fields, _explorer, _terrain.HeightMap));
+		if (Capture.Option("--chop") is { } chop && Capture.Option("--shots") is { } folder)
+			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		_island = island;
 	}
 
@@ -102,9 +114,12 @@ public sealed partial class World : Node3D
 		if (_capture != null)
 		{
 			_text.Visible = false;
+			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields, _lumber, settled); return; }
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
 		}
+		if (!_explorer.Gliding) _lumber.Work(step);
+		_hint.Text = _explorer.Gliding || _help == 0 ? "" : _lumber.Hint;
 		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
 	}
 
@@ -115,7 +130,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, wheel sets speed)\nG   glide by itself\n1 to 9   viewpoints\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, wheel sets speed)\nG   glide by itself\n1 to 9   viewpoints\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{

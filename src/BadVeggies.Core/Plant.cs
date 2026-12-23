@@ -29,12 +29,10 @@ public sealed record Plant(PlantRecipe Recipe, IReadOnlyList<PlantLod> Lods)
         var billboard = Billboard.Bake(full, lods[^1].Mesh);
         if (billboard.TriangleCount < lods[^1].Mesh.TriangleCount) lods.Add(new("Billboard", billboard, 0, true));
         lods[^1] = lods[^1] with { MaxDistance = float.PositiveInfinity };
-        if (PlantParameters.IsBare(recipe) && (recipe.Fallen > 0 || recipe.Snap > 0.8f)) lods = lods.Select(l => l with { Mesh = Still(l.Mesh) }).ToList();
+        // Logs and stumps don't sway.
+        if (PlantParameters.IsBare(recipe) && (recipe.Fallen > 0 || recipe.Snap > 0.8f)) lods = lods.Select(l => l with { Mesh = Chopper.Still(l.Mesh) }).ToList();
         return new Plant(recipe, lods);
     }
-
-    /// <summary>Logs and stumps don't sway.</summary>
-    private static PlantMesh Still(PlantMesh mesh) => mesh with { Vertices = mesh.Vertices.Select(v => v with { Wind = Vector2.Zero }).ToArray() };
 
     /// <summary>Length of the bounding box's diagonal.</summary>
     public static float Extent(PlantMesh mesh)

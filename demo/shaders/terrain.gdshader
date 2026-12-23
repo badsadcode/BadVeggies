@@ -14,16 +14,6 @@ varying vec3 world;
 
 vec2 map_uv(vec2 xz) { return (xz + world_width * 0.5) / world_width + 0.5 / vec2(textureSize(height_map, 0)); }
 
-float land_height(vec2 xz) {
-	vec2 size = vec2(textureSize(height_map, 0));
-	vec2 t = clamp((xz + world_width * 0.5) / world_width * size, vec2(0.0), size - 1.001);
-	ivec2 i = ivec2(t);
-	vec2 f = t - vec2(i);
-	float a = texelFetch(height_map, i, 0).r, b = texelFetch(height_map, i + ivec2(1, 0), 0).r;
-	float c = texelFetch(height_map, i + ivec2(0, 1), 0).r, d = texelFetch(height_map, i + ivec2(1, 1), 0).r;
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
 void vertex() {
 	// Patches of every size share one 32 x 32 grid. Near the end of its reach a patch folds onto the next coarser grid,
 	// so neighbours of different sizes meet without cracks or pops.
@@ -32,7 +22,7 @@ void vertex() {
 	float fold = smoothstep(reach * 0.87, reach * 0.99, distance(VERTEX.xz, viewer.xz));
 	vec2 odd = mod(round(UV * 32.0), 2.0);
 	VERTEX.xz -= odd * quad * fold;
-	VERTEX.y = land_height(VERTEX.xz);
+	VERTEX.y = land_height(height_map, world_width, VERTEX.xz);
 	world = VERTEX;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
