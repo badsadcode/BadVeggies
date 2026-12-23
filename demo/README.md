@@ -5,16 +5,34 @@ real engine: they go through Godot's normal glTF importer, and nothing here uses
 
 ![Sunset between birches](../docs/images/world-sunset.jpg)
 
-Open this folder in Godot 4.8 .NET and press play. The first start builds the island (about 5 seconds) and caches it in `.godot`.
+Open this folder in Godot 4.8 .NET and press play. The first start builds the island (about 10 seconds) and caches it in `.godot`.
 
 | Key | Does |
 |---|---|
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
 | F | fly or walk; Q and E go down and up, the wheel sets the speed |
 | G | glide by itself |
-| 1 to 7 | viewpoints |
+| 1 to 9 | viewpoints |
 | [ ] and T | change the time of day, let it pass |
 | C, H, F12 | clouds, help, screenshot |
+
+## Biomes
+
+![Redwoods, cherry blossom, swamp, rainforest, savanna and outback](../docs/images/world-biomes.jpg)
+
+| Where | Grows |
+|---|---|
+| Around the inlet | Poland: oak, birch, linden, beech, Scots pine, rowan, willows, heather |
+| North-west | redwoods, sequoias, Douglas fir, maple, aspen |
+| North-east | cherry blossom, Japanese maple, bamboo, ginkgo, Japanese cedar |
+| Eastern lagoon | mangroves, bald cypress, reeds, papyrus |
+| East | outback: red gums, bottle trees, wattle, grass trees; snow gums higher up |
+| South coast | rainforest: kapok, banyan, palms, jacaranda, bananas, tree ferns |
+| South-west | savanna: baobabs, acacias, dragon trees, date palms |
+| Far west | desert: saguaros, Joshua trees |
+
+Mountain forests, dead trees and fallen logs are in all of them. To plant something else, add its recipe, run
+`make-plants.ps1` and name it in `Flora.cs`. A recipe's `Name` has to match its file name.
 
 ## How it works
 
@@ -22,7 +40,8 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 |---|---|
 | `Island.cs` | Heights from simulated uplift and river erosion, plus where forest grows. No Godot types. |
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
-| `Planting.cs` | What grows where, computed from position alone. No tree is ever stored. |
+| `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
+| `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |
 | `PlantLibrary.cs` | Loads the `.glb` files. Switch distances come from each node's `maxDistance` property. |
 | `PlantField.cs`, `plant.gdshaderinc` | Cells of multimeshes. The shader picks the level for every single plant and dithers the switch. Wind uses `TEXCOORD_1`. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. |

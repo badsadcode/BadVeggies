@@ -158,7 +158,7 @@ public sealed partial class Terrain : Node3D
             data[p * 4] = (byte)(island.Forest[p] * 255);
             data[p * 4 + 1] = (byte)(island.Flow[p] * 255);
             data[p * 4 + 2] = (byte)(island.Openness[p] * 255);
-            data[p * 4 + 3] = 255;
+            data[p * 4 + 3] = (byte)(island.Climate[p] * 255);
         }
         var image = Image.CreateFromData(n, n, false, Image.Format.Rgba8, data);
         image.GenerateMipmaps();

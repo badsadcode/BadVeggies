@@ -4,7 +4,7 @@ render_mode world_vertex_coords;
 
 uniform sampler2D height_map : filter_nearest, repeat_disable;
 uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D control_map : filter_linear_mipmap_anisotropic, repeat_disable; // forest, flow, openness
+uniform sampler2D control_map : filter_linear_mipmap_anisotropic, repeat_disable; // forest, flow, openness, climate
 uniform sampler2DArray layer_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // a = height
 uniform sampler2DArray layer_normal : filter_linear_mipmap_anisotropic, repeat_enable;              // xy, roughness, cavity
 uniform float world_width = 8192.0;
@@ -70,7 +70,9 @@ void fragment() {
 	float fine = texture(cloud_map, world.xz / 37.0).g - 0.45;
 
 	Layer g = ground(0.0, far);
-	g.albedo *= meadow_tint(world.xz);
+	float parched = smoothstep(0.6, 0.95, control.a + fine * 0.15), swamp = 1.0 - smoothstep(0.08, 0.3, control.a);
+	g.albedo *= mix(meadow_tint(world.xz), vec3(2.5, 1.25, 0.95) * (1.0 + patchy * 0.7), parched);
+	g.albedo *= mix(vec3(1.0), vec3(0.62, 0.6, 0.6), swamp);
 	float forest = control.r;
 	Layer litter = ground(1.0, far);
 	g = blend(g, litter, over(smoothstep(0.35, 0.9, forest + fine * 0.8), litter.height, g.height));
@@ -83,6 +85,7 @@ void fragment() {
 
 	float gravel_weight = max(smoothstep(0.62, 0.86, control.g + fine * 0.3) * (1.0 - forest * 0.6), 1.0 - smoothstep(1.4, 3.6, world.y + fine * 3.0 + patchy * 2.0));
 	Layer gravel = ground(3.0, far);
+	gravel_weight *= 1.0 - swamp * 0.9; // mud instead
 	g = blend(g, gravel, over(gravel_weight, gravel.height, g.height));
 
 	float rock_weight = smoothstep(0.62, 0.98, steep + fine * 0.45 + patchy * 0.3 + alpine * 0.25);

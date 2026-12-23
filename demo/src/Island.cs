@@ -13,7 +13,7 @@ public sealed class Island
     public const float Width = Size * Spacing;
     public const float SeaLevel = 0;
     private const float Peak = 980;
-    private const int CacheVersion = 9;
+    private const int CacheVersion = 11;
 
     public float[] Height { get; private set; } = [];
     /// <summary>Water collected from uphill, 0 (ridge) to 1 (main valley floor).</summary>
@@ -22,6 +22,8 @@ public sealed class Island
     public float[] Openness { get; private set; } = [];
     /// <summary>Chance of trees, 0 to 1.</summary>
     public float[] Forest { get; private set; } = [];
+    /// <summary>0 swamp, 0.5 mild, 1 parched.</summary>
+    public float[] Climate { get; private set; } = [];
 
     public static Island LoadOrCreate(string cache, uint seed, Action<string, float> progress)
     {
@@ -105,6 +107,7 @@ public sealed class Island
         var far = Blur(Height, n, 24);
         Openness = new float[n * n];
         Forest = new float[n * n];
+        Climate = new float[n * n];
         Parallel.For(0, n, j =>
         {
             for (int i = 0; i < n; i++)
@@ -120,6 +123,15 @@ public sealed class Island
                 float treeLine = 520 + Noise.Fbm(x / 200, z / 200, seed + 52, 3) * 110;
                 float f = Noise.Smooth(-0.13f, 0.08f, woods + Noise.Smooth(50, 200, h) * 0.3f);
                 f *= Noise.Smooth(3.5f, 9, h) * (1 - Noise.Smooth(treeLine - 90, treeLine, h)) * (1 - Noise.Smooth(0.85f, 1.2f, slope));
+                if (h > -5)
+                {
+                    var (trees, climate, wetland) = Biomes.Around(x, z, seed);
+                    // Swamp trees stand right in the shallows.
+                    float swamp = Noise.Smooth(-0.9f, 0, h) * (1 - Noise.Smooth(8, 16, h)) * Noise.Smooth(-0.3f, 0.1f, woods);
+                    f = Noise.Lerp(f * trees, Math.Max(f, swamp), wetland);
+                    Climate[p] = climate;
+                }
+                else Climate[p] = 0.5f;
                 Forest[p] = f;
             }
         });
@@ -256,7 +268,7 @@ public sealed class Island
 
     // ---- Cache: building takes a while, loading does not.
 
-    private float[][] Maps => [Height, Flow, Openness, Forest];
+    private float[][] Maps => [Height, Flow, Openness, Forest, Climate];
 
     private void Save(string path, uint seed)
     {
@@ -269,10 +281,10 @@ public sealed class Island
     {
         using var file = File.OpenRead(path);
         Span<byte> header = stackalloc byte[8];
-        if (file.Length != 8 + 4L * Size * Size * 4) return false;
+        if (file.Length != 8 + 4L * Size * Size * Maps.Length) return false;
         file.ReadExactly(header);
         if (BitConverter.ToInt32(header) != CacheVersion || BitConverter.ToUInt32(header[4..]) != seed) return false;
-        Height = new float[Size * Size]; Flow = new float[Size * Size]; Openness = new float[Size * Size]; Forest = new float[Size * Size];
+        Height = new float[Size * Size]; Flow = new float[Size * Size]; Openness = new float[Size * Size]; Forest = new float[Size * Size]; Climate = new float[Size * Size];
         foreach (var map in Maps) file.ReadExactly(MemoryMarshal.AsBytes(map.AsSpan()));
         return true;
     }

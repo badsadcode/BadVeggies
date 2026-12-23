@@ -9,22 +9,20 @@ namespace BadVeggies.World;
 /// </summary>
 public sealed class Planting(Island island, uint seed, float quality)
 {
-    public const float TreeCell = 64, FarCell = 256, GroundCell = 32;
+    public const float TreeCell = 64, GiantCell = 128, FarCell = 256, GroundCell = 32;
     public const float GroundRange = 130;
     private const float TreeSpacing = 5.4f;
 
-    private readonly Species[] _oaks = [PlantLibrary.Tree("oak_a", quality), PlantLibrary.Tree("oak_b", quality)];
-    private readonly Species[] _pines = [PlantLibrary.Tree("pine_a", quality), PlantLibrary.Tree("pine_b", quality), PlantLibrary.Tree("pine_c", quality)];
-    private readonly Species _birch = PlantLibrary.Tree("birch_a", quality), _goldenBirch = PlantLibrary.Tree("birch_gold", quality);
-    private readonly Species _bush = PlantLibrary.Tree("bush_a", quality * 1.5f, 320);
-    private readonly Species _grass = PlantLibrary.GroundCover("grass", quality * 3.2f, GroundRange, 0.9f);
-    private readonly Species _fern = PlantLibrary.GroundCover("fern", quality * 3, GroundRange * 0.8f, 0.35f);
-    private readonly Species[] _flowers = [.. new[] { "daisy", "cornflower", "poppy" }.Select(n => PlantLibrary.GroundCover(n, quality * 3, GroundRange * 0.75f, 0))];
+    /// <summary>Which of the trees a field draws: ordinary ones and undergrowth, the giants, or all of them far away.</summary>
+    public enum Layer { Near, Giants, Far }
 
-    /// <summary>Up to where trees are drawn as real meshes.</summary>
+    /// <summary>Up to where ordinary trees, and giants, are drawn as real meshes.</summary>
     public float NearTreeRange { get; } = 480 * quality;
+    public float GiantRange { get; } = 1050 * quality;
 
-    public CellContent? Trees(int cx, int cz, float cellSize, bool withUndergrowth, IReadOnlyList<Species>? rocks = null)
+    private readonly Dictionary<Biome, Flora> _floras = Flora.Load(quality);
+
+    public CellContent? Trees(int cx, int cz, float cellSize, Layer layer, IReadOnlyList<Species>? rocks = null)
     {
         var sorter = new Sorter();
         // The grid is shared by all cell sizes, so the far forest is made of exactly the same trees.
@@ -36,38 +34,62 @@ public sealed class Planting(Island island, uint seed, float quality)
                 float x = (i + Noise.Random(i, j, seed) * 0.85f) * TreeSpacing, z = (j + Noise.Random(i, j, seed + 1) * 0.85f) * TreeSpacing;
                 if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
                 float h = island.HeightAt(x, z);
-                if (h < 1.5f) continue;
+                if (h < -0.8f) continue;
                 float forest = island.Sample(island.Forest, x, z), pick = Noise.Random(i, j, seed + 2), size = Noise.Random(i, j, seed + 3);
+                var biome = BiomeAt(x, z, i, j, 60);
+                if (h < 1.5f && biome != Biome.Wetlands) continue;
+                var flora = _floras[biome];
                 var (sx, sz) = island.SlopeAt(x, z);
                 float slope = MathF.Sqrt(sx * sx + sz * sz);
-                var tree = pick < forest * 0.9f ? TreeFor(x, z, h, forest, Noise.Random(i, j, seed + 4)) : null;
-                // Oak crowns are twice as wide as the grid. Thinned out, they let pools of light through.
-                if (tree != null && _oaks.Contains(tree) && Noise.Random(i, j, seed + 8) > 0.42f) tree = null;
+
+                var tree = pick < forest * 0.9f ? TreeFor(flora, x, z, h, forest, i, j) : null;
+                // Wide crowns need more room than the grid gives. Thinned out, they let pools of light through.
+                if (tree != null && Noise.Random(i, j, seed + 8) > 88 / (tree.Width * tree.Width)) tree = null;
+                float grown = Lerp(0.72f, 1.3f, size * size * 0.5f + size * 0.5f);
+                if (tree == null && flora.Shore != null && h is > 1.9f and < 7 && slope < 0.3f && pick > 0.86f) tree = flora.Shore;
+                if (tree == null && forest < 0.05f && pick > 0.9965f && h is > 5 and < 260 && slope < 0.4f) // lone meadow trees grow broad
+                    (tree, grown) = (Flora.Choose(flora.Lone, size), Lerp(1, 1.35f, size));
                 if (tree != null)
-                    sorter.Add(tree, x, h - 0.15f - slope * 0.5f, z, Lerp(0.72f, 1.3f, size * size * 0.5f + size * 0.5f), size * 40, Vector3.Up);
-                else if (forest < 0.05f && pick > 0.9965f && h is > 5 and < 260 && slope < 0.4f) // lone meadow trees grow broad
-                    sorter.Add(_oaks[size > 0.5f ? 1 : 0], x, h - 0.2f - slope * 0.5f, z, Lerp(1, 1.35f, size), size * 40, Vector3.Up);
-                else if (withUndergrowth && h is > 4 and < 520 && slope < 0.85f && Noise.Random(i, j, seed + 5) < 0.02f + 0.3f * Smooth(0.02f, 0.3f, forest) * (1 - forest))
-                    sorter.Add(_bush, x, h - 0.1f - slope * 0.4f, z, Lerp(0.6f, 1.35f, size), size * 50, Vector3.Up);
-                else if (withUndergrowth && rocks != null)
+                {
+                    if (layer == Layer.Far || tree.Giant == (layer == Layer.Giants))
+                        sorter.Add(tree, x, h - 0.15f - slope * Math.Max(0.5f, tree.Height * 0.045f), z, grown, size * 40, Vector3.Up);
+                    continue;
+                }
+                if (layer != Layer.Near) continue;
+
+                var up = new Vector3(-sx, 1.5f, -sz).Normalized();
+                float bushes = (0.02f + 0.3f * Smooth(0.02f, 0.3f, forest) * (1 - forest * flora.Shade)) * flora.Bushiness;
+                if (h is > 0.4f and < 520 && slope < 0.85f && Noise.Random(i, j, seed + 5) < bushes)
+                    sorter.Add(Flora.Choose(flora.Bushes, Drift(x, z, 45, 66, i, j)), x, h - 0.1f - slope * 0.4f, z, Lerp(0.6f, 1.35f, size), size * 50, Vector3.Up);
+                else if (h is > 2 and < 560 && slope < 0.6f && Noise.Random(i, j, seed + 9) < 0.004f + 0.035f * Smooth(0.2f, 0.7f, forest))
+                    sorter.Add(Flora.Choose(flora.Fallen, size * 31 % 1), x, h - 0.06f, z, Lerp(0.75f, 1.3f, size), size * 60, up);
+                else if (rocks != null)
                 {
                     float chance = 0.004f + 0.10f * Smooth(0.5f, 1.0f, slope) + 0.05f * Smooth(0.65f, 0.9f, island.Sample(island.Flow, x, z)) + (h < 4 ? 0.02f : 0);
-                    if (Noise.Random(i, j, seed + 6) < chance)
-                        sorter.Add(rocks[(int)(size * 97) % rocks.Count], x, h - 0.2f, z, 0.35f + 2.6f * MathF.Pow(size, 5) + size * 0.7f, size * 60, new Vector3(-sx, 1.5f, -sz).Normalized());
+                    if (biome != Biome.Wetlands && Noise.Random(i, j, seed + 6) < chance)
+                        sorter.Add(rocks[(int)(size * 97) % rocks.Count], x, h - 0.2f, z, 0.35f + 2.6f * MathF.Pow(size, 5) + size * 0.7f, size * 60, up);
                 }
             }
-        return sorter.Finish(30);
+        return sorter.Finish(layer == Layer.Near ? 30 : 75);
     }
 
-    private Species TreeFor(float x, float z, float h, float forest, float pick)
+    private Species TreeFor(Flora flora, float x, float z, float h, float forest, int i, int j)
     {
-        float cold = Smooth(70, 260, h + Fbm(x / 340, z / 340, seed + 60, 3) * 190);
-        float birches = Smooth(0.05f, 0.35f, Fbm(x / 210, z / 210, seed + 61, 3)) * 0.75f + (1 - forest) * 0.3f;
-        if (pick < cold * 0.96f) return _pines[(int)(pick * 9973) % 3];
-        pick = Noise.Random((int)(x * 8), (int)(z * 8), seed + 7);
-        if (pick < birches) return Fbm(x / 120, z / 120, seed + 62, 3) + (pick - 0.4f) * 0.5f > 0.05f ? _goldenBirch : _birch;
-        return pick > 0.9f ? _pines[1] : _oaks[(int)(pick * 9973) % 2];
+        // Few trees stand dead in the valleys, many just below the tree line.
+        if (Noise.Random(i, j, seed + 10) < 0.008f + 0.12f * Smooth(330, 520, h)) return Flora.Choose(flora.Dead, Noise.Random(i, j, seed + 11));
+        float cold = Smooth(70, 260, h - flora.Warmth + Fbm(x / 340, z / 340, seed + 60, 3) * 190);
+        if (Noise.Random(i, j, seed + 4) < cold * 0.96f) return Flora.Choose(flora.High, Drift(x, z, 160, 67, i, j));
+        // Light-loving trees come first in each list and take the edges of the forest.
+        return Flora.Choose(flora.Low, Drift(x, z, 210, 61, i, j) * Lerp(0.55f, 1, Smooth(0.1f, 0.7f, forest)));
     }
+
+    /// <summary>0 to 1, alike for neighbours, so that plants of a kind stand together.</summary>
+    private float Drift(float x, float z, float scale, uint channel, int i, int j) =>
+        Smooth(-0.62f, 0.62f, Fbm(x / scale, z / scale, seed + channel, 2) * 1.25f + (Noise.Random(i, j, seed + channel + 20) - 0.5f) * 0.5f);
+
+    /// <param name="mix">How many metres plants of two biomes mingle at the border.</param>
+    private Biome BiomeAt(float x, float z, int i, int j, float mix) =>
+        Biomes.At(x + (Noise.Random(i, j, seed + 12) - 0.5f) * 2 * mix, z + (Noise.Random(i, j, seed + 13) - 0.5f) * 2 * mix, seed);
 
     public CellContent? Ground(int cx, int cz)
     {
@@ -81,7 +103,10 @@ public sealed class Planting(Island island, uint seed, float quality)
                 float x = cx * GroundCell + (i + Noise.Random(gi, gj, seed + 20)) * GroundCell / n, z = cz * GroundCell + (j + Noise.Random(gi, gj, seed + 21)) * GroundCell / n;
                 if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
                 float h = island.HeightAt(x, z);
-                if (h is < 2.4f or > 600) continue;
+                if (h is < -0.5f or > 600) continue;
+                var biome = BiomeAt(x, z, gi, gj, 15);
+                if (h < 2.4f && biome != Biome.Wetlands) continue;
+                var flora = _floras[biome];
                 var (sx, sz) = island.SlopeAt(x, z);
                 float slope = MathF.Sqrt(sx * sx + sz * sz), forest = island.Sample(island.Forest, x, z), flow = island.Sample(island.Flow, x, z);
                 float pick = Noise.Random(gi, gj, seed + 22), size = Noise.Random(gi, gj, seed + 23), kind = Noise.Random(gi, gj, seed + 24);
@@ -89,16 +114,24 @@ public sealed class Planting(Island island, uint seed, float quality)
                 float open = (1 - Smooth(0.45f, 0.95f, forest + fine * 0.5f) * 0.8f) * (1 - Smooth(0.6f, 0.85f, slope + fine * 0.2f)) * (1 - Smooth(0.66f, 0.8f, flow)) * Smooth(2.4f, 5, h) * (1 - Smooth(380, 600, h) * 0.8f);
                 var normal = new Vector3(-sx, 1.6f, -sz).Normalized();
                 float drift = Fbm(x / 38, z / 38, seed + 64, 3);
-                if (forest > 0.3f && kind < 0.17f * Smooth(-0.1f, 0.25f, drift) + 0.02f && slope < 0.8f)
-                    sorter.Add(_fern, x, h - 0.04f, z, Lerp(0.7f, 1.35f, size), size * 70, normal);
-                else if (pick < open)
+                if (biome == Biome.Wetlands && h < 5)
                 {
-                    float bloom = Smooth(0.08f, 0.4f, drift) * (1 - forest) * 0.3f;
-                    if (kind < bloom) sorter.Add(_flowers[Fbm(x / 60, z / 60, seed + 65, 2) + (size - 0.5f) * 0.35f is var f && f < -0.08f ? 1 : f < 0.14f ? 0 : 2], x, h - 0.03f, z, Lerp(0.8f, 1.3f, size), size * 70, normal);
-                    else sorter.Add(_grass, x, h - 0.05f, z, Lerp(0.75f, 1.35f, size) * (1 + drift * 0.45f), size * 70, normal);
+                    // Reed beds along the water, gaps of mud between them.
+                    float bed = Smooth(0.0f, 0.3f, drift + fine * 0.25f) * (1 - Smooth(2.5f, 5, h)) * 0.3f;
+                    if (pick < bed) sorter.Add(Flora.Choose(flora.Special, kind * 0.35f + Smooth(-0.3f, 0.3f, Fbm(x / 70, z / 70, seed + 65, 2)) * 0.65f), x, h - 0.05f, z, Lerp(0.7f, 1.25f, size), size * 70, Vector3.Up);
+                    else if (h > 1.2f && pick < open + 0.25f) sorter.Add(flora.Grass, x, h - 0.05f, z, Lerp(0.75f, 1.35f, size), size * 70, normal);
+                }
+                else if (forest > 0.3f && kind < (0.17f * Smooth(-0.1f, 0.25f, drift) + 0.02f) * flora.Ferns && slope < 0.8f)
+                    sorter.Add(flora.Fern, x, h - 0.04f, z, Lerp(0.7f, 1.35f, size), size * 70, normal);
+                else if (pick < open * flora.Lushness)
+                {
+                    float bloom = Smooth(0.08f, 0.4f, drift) * (1 - forest) * 0.3f, special = Smooth(0.12f, 0.35f, Fbm(x / 55, z / 55, seed + 68, 3)) * flora.SpecialShare * Smooth(3, 12, h);
+                    if (kind > 1 - special) sorter.Add(Flora.Choose(flora.Special, size), x, h - 0.03f, z, Lerp(0.8f, 1.35f, size), size * 70, normal);
+                    else if (kind < bloom && flora.Flowers.Count > 0) sorter.Add(Flora.Choose(flora.Flowers, Smooth(-0.35f, 0.35f, Fbm(x / 60, z / 60, seed + 65, 2) + (size - 0.5f) * 0.35f)), x, h - 0.03f, z, Lerp(0.8f, 1.3f, size), size * 70, normal);
+                    else sorter.Add(flora.Grass, x, h - 0.05f, z, Lerp(0.75f, 1.35f, size) * (1 + drift * 0.45f), size * 70, normal);
                 }
             }
-        return sorter.Finish(2);
+        return sorter.Finish(3);
     }
 
     /// <summary>Collects plants by species.</summary>

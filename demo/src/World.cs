@@ -73,8 +73,9 @@ public sealed partial class World : Node3D
 		_fields =
 		[
 			new PlantField(scenario, Planting.GroundCell, Planting.GroundRange, planting.Ground),
-			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, true, rocks), skipLast: true),
-			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, false), onlyLast: true),
+			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, Planting.Layer.Near, rocks), skipLast: true),
+			new PlantField(scenario, Planting.GiantCell, planting.GiantRange, (x, z) => planting.Trees(x, z, Planting.GiantCell, Planting.Layer.Giants), skipLast: true),
+			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true),
 		];
 		_island = island;
 	}
@@ -114,7 +115,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, wheel sets speed)\nG   glide by itself\n1 to 7   viewpoints\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, wheel sets speed)\nG   glide by itself\n1 to 9   viewpoints\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -141,7 +142,7 @@ public sealed partial class World : Node3D
 				GetViewport().GetTexture().GetImage().SavePng(file);
 				GD.Print(file);
 				break;
-			case >= Key.Key1 and <= Key.Key7:
+			case >= Key.Key1 and <= Key.Key9:
 				var spot = Viewpoints.All[(int)(key.PhysicalKeycode - Key.Key1)];
 				_explorer.Place(spot.Resolve(_island), spot.Yaw, spot.Pitch);
 				_explorer.Flying = spot.Above > 3;

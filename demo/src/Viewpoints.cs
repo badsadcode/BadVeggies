@@ -11,15 +11,23 @@ public sealed record Viewpoint(string Name, float X, float Z, float Above, float
 
 public static class Viewpoints
 {
+    /// <summary>The first nine have a number key; the rest are for taking pictures.</summary>
     public static IReadOnlyList<Viewpoint> All { get; } =
     [
         new("sunset", 760, 1000, 1.75f, 105, 3, 19.3f),
-        new("loch", 700, 1100, 45, 100, -4, 19.5f),
         new("valley", 100, 600, 30, 15, -2, 19),
+        new("redwoods", -1650, -2000, 2.5f, 20, 14, 11),
+        new("blossom", 700, -2350, 2, 120, 5, 8.5f),
+        new("swamp", 3000, -420, 3, 100, 0, 9),
+        new("rainforest", 1000, 2235, 2, 35, 6, 10),
+        new("savanna", -1500, 1750, 6, 40, -2, 17),
+        new("outback", 2450, 750, 6, 60, -3, 16),
+        new("above", 1800, 2600, 420, 25, -16, 15),
+        new("loch", 700, 1100, 45, 100, -4, 19.5f),
         new("meadow", 1500, 1500, 1.75f, 20, 0, 17.5f),
         new("forest", 1000, 640, 1.75f, -115, 8, 7.4f),
+        new("desert", -2650, 250, 2.5f, 60, 2, 17.5f),
         new("summit", -1230, -900, 14, -120, -14, 16),
-        new("above", 1800, 2600, 420, 25, -16, 15),
     ];
 }
 

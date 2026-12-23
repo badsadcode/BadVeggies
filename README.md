@@ -57,7 +57,10 @@ A snapshot compared with itself must say "same" everywhere; check that first if 
 
 ![An island forest in Godot, every plant a BadVeggies export](docs/images/world-valley.jpg)
 
-[`demo/`](demo/README.md) is a Godot 4.8 island, 8 km across, planted entirely with exported `.glb` files.
+[`demo/`](demo/README.md) is a Godot 4.8 island, 8 km across, planted entirely with exported `.glb` files:
+redwoods, cherry blossom, mangrove swamp, rainforest, savanna, outback, desert, and Poland in the middle.
+
+![Six of the island's biomes](docs/images/world-biomes.jpg)
 
 ## Plants
 

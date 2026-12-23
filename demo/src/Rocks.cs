@@ -11,7 +11,7 @@ public static class Rocks
         material.SetShaderParameter("layer_albedo", albedo);
         material.SetShaderParameter("layer_normal", normal);
         material.SetShaderParameter("vanish", range);
-        return [.. Enumerable.Range(0, count).Select(i => new Species($"rock {i}", [new Level(Boulder((uint)i + 1), material, 0, float.PositiveInfinity, RenderingServer.ShadowCastingSetting.On)], range, 1))];
+        return [.. Enumerable.Range(0, count).Select(i => new Species($"rock {i}", [new Level(Boulder((uint)i + 1), material, 0, float.PositiveInfinity, RenderingServer.ShadowCastingSetting.On)], range, 1, 1))];
     }
 
     private static ArrayMesh Boulder(uint seed)
