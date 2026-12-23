@@ -15,7 +15,7 @@ public sealed class Planting(Island island, uint seed, float quality)
 {
     public const float TreeCell = 64, GiantCell = 128, FarCell = 256, GroundCell = 32;
     public const float GroundRange = 130;
-    private const float TreeSpacing = 5.4f;
+    public const float TreeSpacing = 5.4f;
 
     /// <summary>Which of the trees a field draws: ordinary ones and undergrowth, the giants, or all of them far away.</summary>
     public enum Layer { Near, Giants, Far }
