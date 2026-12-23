@@ -38,6 +38,24 @@ public static class Rasterizer
                 Draw(b, size, size, right, up, back, center - half, center + half, true, out _));
     }
 
+    /// <summary>Average lit brightness (linear) of the plant's pixels, from all around and slightly above.</summary>
+    internal static float Brightness(PlantMesh mesh)
+    {
+        var sum = Vector3.Zero;
+        float weight = 0;
+        for (int view = 0; view < 8; view++)
+        {
+            var image = Thumbnail(mesh, 24, 0.4f + view * MathF.Tau / 8, view % 2 == 0 ? 0.1f : 0.3f);
+            for (int o = 0; o < image.Pixels.Length; o += 4)
+            {
+                float alpha = image.Pixels[o + 3];
+                sum += new Vector3(Linear[image.Pixels[o]], Linear[image.Pixels[o + 1]], Linear[image.Pixels[o + 2]]) * alpha;
+                weight += alpha;
+            }
+        }
+        return Vector3.Dot(sum, new Vector3(0.2126f, 0.7152f, 0.0722f)) / MathF.Max(weight, 1);
+    }
+
     /// <summary>Unlit colour that exactly fills the given rectangle, for billboards.</summary>
     internal static Image Albedo(PlantMesh mesh, int width, int height, float yaw, Vector2 min, Vector2 max)
     {

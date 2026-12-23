@@ -36,6 +36,9 @@ into a texture of their own: each conifer tier is a cone wrapped in one (`LeafTe
 five big cards showing a whole tuft (`LeafTexture.Tuft`). Tufts cost more overdraw than balloons did.
 `LodPop` measures how visible a switch is at its real size on screen; tests hold the trees and bushes to it.
 
+Billboards are matched to the average brightness of the level they replace, seen from near eye level. From high above
+they still look darker than real crowns, whose sunlit tops two flat pictures can't show.
+
 ## Benchmark
 
 ![A forest of stylized pines drawn by the benchmark](docs/images/forest.jpg)

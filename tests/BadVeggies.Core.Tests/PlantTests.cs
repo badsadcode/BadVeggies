@@ -183,6 +183,34 @@ public class PlantTests
         }
     }
 
+    /// <summary>One fixed tint once left some billboards 64% brighter than the plant they replaced, others 28% darker.</summary>
+    [Theory, MemberData(nameof(Everything))]
+    public void BillboardsAreAsBrightAsWhatTheyReplace(string species, PlantStyle style)
+    {
+        var lods = Plant.Generate(Recipe(species, style)).Lods;
+        if (lods.Count < 2) return;
+        float before = 0, after = 0;
+        for (int view = 0; view < 8; view++)
+        {
+            var (a, b) = Rasterizer.Pair(lods[^2].Mesh, lods[^1].Mesh, 96, view * MathF.Tau / 8, 0.15f);
+            before += Brightness(a);
+            after += Brightness(b);
+        }
+        Assert.InRange(after / before, 0.8f, 1.2f);
+
+        static float Brightness(Image image)
+        {
+            float sum = 0, weight = 0;
+            for (int o = 0; o < image.Pixels.Length; o += 4)
+            {
+                float alpha = image.Pixels[o + 3];
+                sum += alpha * (0.2126f * Geo.SrgbToLinear(image.Pixels[o] / 255f) + 0.7152f * Geo.SrgbToLinear(image.Pixels[o + 1] / 255f) + 0.0722f * Geo.SrgbToLinear(image.Pixels[o + 2] / 255f));
+                weight += alpha;
+            }
+            return sum / weight;
+        }
+    }
+
     [Theory, MemberData(nameof(Everything))]
     public void GlbReadsBackTheSame(string species, PlantStyle style)
     {

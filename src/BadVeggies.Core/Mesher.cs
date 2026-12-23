@@ -56,7 +56,8 @@ public sealed class Mesher
             // Flowers were sprites back then: draw a detailed one once, keep only the picture.
             var model = recipe.Clone();
             model.Style = PlantStyle.LowPoly;
-            return Billboard.Bake(Build(model, skeleton, 2000), 64, pixelated: true);
+            var flower = Build(model, skeleton, 2000);
+            return Billboard.Bake(flower, flower, 64, pixelated: true);
         }
         var m = new Mesher(recipe, skeleton, budget);
         // Crown cards face outwards and stay single-sided: the ones on the far side get culled

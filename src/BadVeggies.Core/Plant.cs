@@ -26,7 +26,7 @@ public sealed record Plant(PlantRecipe Recipe, IReadOnlyList<PlantLod> Lods)
             // A level that visibly changes size would pop. Going straight to the billboard looks better.
             if (mesh.TriangleCount < lods[^1].Mesh.TriangleCount && Extent(mesh) / size is > 0.75f and < 1.25f) lods.Add(new($"LOD{lods.Count}", mesh, size * distance, false));
         }
-        var billboard = Billboard.Bake(full);
+        var billboard = Billboard.Bake(full, lods[^1].Mesh);
         if (billboard.TriangleCount < lods[^1].Mesh.TriangleCount) lods.Add(new("Billboard", billboard, 0, true));
         lods[^1] = lods[^1] with { MaxDistance = float.PositiveInfinity };
         return new Plant(recipe, lods);
@@ -43,7 +43,8 @@ public sealed record Plant(PlantRecipe Recipe, IReadOnlyList<PlantLod> Lods)
 /// <summary>The far level: two crossed pictures of the plant.</summary>
 internal static class Billboard
 {
-    public static PlantMesh Bake(PlantMesh source, int size = 128, bool pixelated = false)
+    /// <param name="replaces">The level it takes over from; its brightness is matched.</param>
+    public static PlantMesh Bake(PlantMesh source, PlantMesh replaces, int size = 128, bool pixelated = false)
     {
         var (min, max) = source.Bounds();
         var pixels = new byte[size * 2 * size * 4];
@@ -69,14 +70,25 @@ internal static class Billboard
                 foreach (var (u, v) in new[] { (0f, 0f), (1f, 0f), (1f, 1f), (0f, 1f) })
                     vertices.Add(new Vertex(
                         right * float.Lerp(left, far, u) + Vector3.UnitY * float.Lerp(min.Y, max.Y, v) + depth,
-                        Vector3.Normalize(back * side * 0.5f + Vector3.UnitY), new Vector3(0.75f), // up-facing normals catch more light than the real crown
+                        Vector3.Normalize(back * side * 0.5f + Vector3.UnitY), new Vector3(StartTint),
                         new Vector2(view * 0.5f + 0.004f + 0.492f * u, 1 - v), new Vector2(v, 0)));
                 int[] quad = side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
                 indices.AddRange(quad.Select(q => start + q));
             }
         }
-        return new PlantMesh(vertices.ToArray(), indices.ToArray(), new Image(size * 2, size, pixels, pixelated), false);
+        var mesh = new PlantMesh(vertices.ToArray(), indices.ToArray(), new Image(size * 2, size, pixels, pixelated), false);
+        // Two flat pictures catch light differently from a real crown, by an amount that depends on the plant.
+        // The correction goes into the texture: exported vertex colours can't be brighter than 1.
+        // One factor for all channels, so white petals and bark stay white.
+        float tint = Rasterizer.Brightness(replaces) / MathF.Max(Rasterizer.Brightness(mesh), 1e-4f) * StartTint;
+        var tinted = new byte[256];
+        for (int i = 0; i < 256; i++) tinted[i] = (byte)(Geo.LinearToSrgb(Geo.SrgbToLinear(i / 255f) * tint) * 255 + 0.5f);
+        for (int i = 0; i < pixels.Length; i++) if (i % 4 != 3) pixels[i] = tinted[pixels[i]];
+        for (int i = 0; i < mesh.Vertices.Length; i++) mesh.Vertices[i] = mesh.Vertices[i] with { Color = Vector3.One };
+        return mesh;
     }
+
+    private const float StartTint = 0.5f; // low enough that nothing clips while measuring
 
     /// <summary>Gives empty pixels the average plant colour, so mipmaps don't draw a dark outline.</summary>
     private static void Bleed(Image image)
