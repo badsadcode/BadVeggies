@@ -15,7 +15,7 @@ public static class LeafTexture
     private static readonly ConcurrentDictionary<(Motif, bool), Image> Cache = new();
 
     /// <summary>What the left half shows. The first three match <see cref="LeafShape"/>.</summary>
-    public enum Motif { Round, Pointed, Needle, Blades, Frond }
+    public enum Motif { Round, Pointed, Needle, Blades, Frond, Bough }
 
     public static Image Get(Motif motif, bool pixelated) => Cache.GetOrAdd((motif, pixelated), key => Draw(key.Item1, key.Item2));
 
@@ -25,7 +25,8 @@ public static class LeafTexture
         int size = pixelated ? PixelatedHeight : Height;
         var pixels = new byte[size * 2 * size * 4];
         var leaves = Layout(shape, pixelated ? 1.08f : 1.3f); // retro cards are big enough for square corners to show
-        for (int y = 0; y < size; y++)
+        Parallel.For(0, size, y =>
+        {
             for (int x = 0; x < size; x++)
             {
                 float alpha = 0, light = 0;
@@ -38,6 +39,7 @@ public static class LeafTexture
                 // Transparent pixels keep a leaf-like grey: no dark fringes after filtering.
                 Put(x, y, alpha > 0 ? light / alpha : 0.8f, alpha / (samples * samples));
             }
+        });
         var rng = new Rng(77);
         var streak = new float[Height];
         for (int x = 0; x < Height; x++) streak[x] = rng.Range(0.8f, 1);
@@ -186,6 +188,32 @@ public static class LeafTexture
             leaves.Add(new(new Vector2(0, 1), new Vector2(0, -1), 2, 0.05f, 0.7f));
             return leaves;
         }
+        if (shape == Motif.Bough)
+        {
+            // A whole conifer branch, trunk end at the bottom, filling a kite that is widest at BoughWidest.
+            // Twigs rake forward from the spine, each with needles on both sides.
+            const int twigs = 26;
+            for (int i = 0; i <= twigs; i++)
+            {
+                float t = i / (float)twigs, side = i == twigs ? 0 : i % 2 == 0 ? 1 : -1;
+                var from = new Vector2(0, 0.97f - 1.6f * t);
+                var dir = Vector2.Normalize(new Vector2(side, -0.75f));
+                // As long as the kite allows in this direction.
+                float room = 0;
+                while (room < 2 && InKite(from + dir * (room + 0.02f))) room += 0.02f;
+                float length = room * rng.Range(0.86f, 0.98f);
+                int needles = Math.Max((int)(length * 26), 5);
+                for (int k = 0; k < needles; k++)
+                {
+                    float along = k / (float)needles, tilt = (k % 2 == 0 ? 1 : -1) * rng.Range(0.45f, 0.75f);
+                    var needle = new Vector2(dir.X * MathF.Cos(tilt) - dir.Y * MathF.Sin(tilt), dir.X * MathF.Sin(tilt) + dir.Y * MathF.Cos(tilt));
+                    leaves.Add(new(from + dir * (length * along * 0.85f), needle, rng.Range(0.17f, 0.24f) * (1 - 0.35f * along), 0.024f, rng.Range(0.6f, 0.85f) + 0.15f * along));
+                }
+                leaves.Add(new(from, dir, length, 0.018f, 0.5f));
+            }
+            leaves.Add(new(new Vector2(0, 1), new Vector2(0, -1), 1.75f, 0.03f, 0.42f));
+            return leaves;
+        }
         int count = shape == Motif.Round ? 52 : 64;
         for (int i = 0; i < count; i++)
         {
@@ -198,6 +226,15 @@ public static class LeafTexture
             leaves.Add(new(dir * float.Lerp(0.98f * reach - length, 0, t * t), dir, length, length * (shape == Motif.Round ? 0.34f : 0.24f), rng.Range(0.66f, 0.86f) + 0.14f * t));
         }
         return leaves;
+    }
+
+    /// <summary>Where a bough is widest, from trunk end (0) to tip (1).</summary>
+    public const float BoughWidest = 0.42f;
+
+    private static bool InKite(Vector2 p)
+    {
+        float along = (1 - p.Y) / 2;
+        return MathF.Abs(p.X) < (along < BoughWidest ? along / BoughWidest : (1 - along) / (1 - BoughWidest));
     }
 
     /// <summary>Brightness of the topmost leaf at p, or 0 where there is none.</summary>

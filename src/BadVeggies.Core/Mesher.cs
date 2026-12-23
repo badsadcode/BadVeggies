@@ -562,6 +562,11 @@ public sealed class Mesher
 
     private void AddTiers(int budget)
     {
+        if (!_style.Solid && !_style.Pixelated && _r.LeafShape == LeafShape.Needle)
+        {
+            if (!AddBoughs(budget)) AddSkirts(budget);
+            return;
+        }
         bool solid = _style.Solid;
         int solidBudget = solid ? budget : (int)(budget * 0.3f);
         if (!solid && !CanAffordCards(solidBudget)) { AddSkirts(budget); return; }
@@ -598,6 +603,125 @@ public sealed class Mesher
         if (!solid) AddTierCards(tiers, (budget - count * sides * 2) / 2, bottom, top);
     }
 
+    /// <summary>
+    /// Near conifers: branches spiral up the trunk, denser around each tier, reaching as far as the tiers that other
+    /// styles and levels draw. Each is a kite folded along its spine like a shallow roof, so it shows from the side too.
+    /// Returns false if the budget is too small to cover the crown.
+    /// </summary>
+    private bool AddBoughs(int budget)
+    {
+        const int coreSides = 6, coreRings = 3;
+        const float leastCover = 1.5f; // boughs may grow this much wider before the tree would look like another one
+        var tiers = Placement.Tiers(_r, _skeleton, _r.ClumpCount);
+        float bottom = tiers[0].Base.Y, top = tiers[^1].Apex.Y, height = top - bottom, widest = tiers.Max(t => t.Radius);
+        int left = budget - coreSides * 2 * coreRings;
+        float width = _r.LeafSize * 0.95f;
+        int wanted = Math.Clamp((int)(_r.Density * 15.5f * MathF.Sqrt(widest * widest + height * height) / width) * 2, 24, 1200);
+        // From far enough away the dark undersides can go.
+        bool under = left / 8 >= wanted / leastCover;
+        int count = Math.Min(wanted, left / (under ? 8 : 4));
+        if (height <= 0 || count < wanted / leastCover) return false;
+        width *= wanted / (float)count;
+
+        AddCore();
+        var boughs = new List<(ulong Key, float U, float Angle)>();
+        for (int i = 0; i < count; i++)
+        {
+            ulong key = Rng.Key(_r.Seed, 800_000 + i);
+            var rng = new Rng(key);
+            // The lower crown has more surface, so more boughs.
+            float u = 1 - MathF.Pow(1 - (i + 0.5f) / count, 0.68f), tier = u * tiers.Count;
+            tier = float.Lerp(tier, MathF.Floor(tier) + 0.3f, 0.5f * (1 - u));
+            boughs.Add((key, tier / tiers.Count, i * 2.39996323f + rng.Signed() * 0.35f));
+        }
+        _texture = LeafTexture.Get(LeafTexture.Motif.Bough, false);
+        foreach (var (key, u, angle) in boughs.OrderBy(b => b.U)) // the lowest reach out farthest
+        {
+            var rng = new Rng(key ^ 0xB006);
+            var o = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle));
+            var across = Vector3.Cross(Vector3.UnitY, o);
+            // The lowest hang below the first tier's rim, like the hem of the cones that far levels draw.
+            float y = bottom + height * (u - 0.06f * (1 - u)), reach = MathF.Max(Radius(y) * rng.Range(0.9f, 1.08f), widest * 0.16f);
+            // Old branches hang, young ones near the top reach for the light.
+            float drop = reach * (0.5f - 1.6f * MathF.Pow(u, 12)) * rng.Range(0.8f, 1.2f);
+            var tip = Axis(y) + o * reach;
+            var start = Axis(y + drop) with { Y = y + drop };
+            float half = MathF.Min(width * (0.6f + 0.4f * reach / widest), reach * 1.1f) * 0.5f * rng.Range(0.9f, 1.15f);
+            var middle = Vector3.Lerp(start, tip, LeafTexture.BoughWidest) + Vector3.UnitY * (reach * 0.09f);
+            var edge = across * half - Vector3.UnitY * (half * 0.8f);
+            var otherEdge = -across * half - Vector3.UnitY * (half * 0.8f);
+            float tint = Vary(key);
+            for (int face = 0; face < (under ? 2 : 1); face++)
+            {
+                bool above = face == 0;
+                int a = Corner(start, 0, 0), m = Corner(middle, 0, LeafTexture.BoughWidest), t = Corner(tip, 0, 1);
+                int l = Corner(middle + edge, 1, LeafTexture.BoughWidest), r = Corner(middle + otherEdge, -1, LeafTexture.BoughWidest);
+                Face(a, l, m); Face(a, m, r); Face(m, l, t); Face(m, t, r);
+
+                void Face(int i, int j, int k) { if (above) _mesh.Triangle(i, k, j); else _mesh.Triangle(i, j, k); }
+                int Corner(Vector3 p, float side, float along)
+                {
+                    var normal = above ? o * (0.35f + 0.65f * along) + Vector3.UnitY * 0.75f + across * side * 0.45f : o * 0.8f - Vector3.UnitY * 0.5f + across * side * 0.3f;
+                    // Light fades towards the trunk.
+                    float shade = tint * (0.5f + 0.6f * along) * (above ? 1 : 0.8f);
+                    return _mesh.Add(p, Vector3.Normalize(normal), CrownColor(p, bottom, top) * shade, new Vector2(0.25f + 0.246f * side, 0.996f - 0.992f * along), 0.25f + 0.75f * along);
+                }
+            }
+        }
+        return true;
+
+        // Outline of the crown: straight between tiers, closing at the top.
+        float Radius(float y)
+        {
+            for (int i = 0; i < tiers.Count; i++)
+            {
+                var (y1, r1) = i + 1 < tiers.Count ? (tiers[i + 1].Base.Y, tiers[i + 1].Radius) : (top, 0);
+                if (y <= y1) return float.Lerp(tiers[i].Radius, r1, Math.Clamp((y - tiers[i].Base.Y) / MathF.Max(y1 - tiers[i].Base.Y, 1e-4f), 0, 1));
+            }
+            return 0;
+        }
+
+        Vector3 Axis(float y)
+        {
+            var points = _skeleton.Stems[0].Points;
+            for (int i = 1; i < points.Length; i++)
+                if (points[i].Y >= y) return Vector3.Lerp(points[i - 1], points[i], Math.Clamp((y - points[i - 1].Y) / MathF.Max(points[i].Y - points[i - 1].Y, 1e-4f), 0, 1));
+            return points[^1];
+        }
+
+        // A dark spindle: no daylight through the middle, and it hides the far side's boughs from the pixel shader.
+        void AddCore()
+        {
+            var rings = new int[coreRings][];
+            for (int k = 0; k < coreRings; k++)
+            {
+                float u = k / (float)coreRings, y = bottom + height * (0.05f + 0.87f * u), r = Radius(y) * (k == 0 ? 0.17f : 0.27f - 0.12f * u);
+                rings[k] = new int[coreSides];
+                for (int s = 0; s < coreSides; s++)
+                {
+                    float a = MathF.Tau * (s + k * 0.5f) / coreSides;
+                    var o = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
+                    var p = Axis(y) with { Y = y } + o * r;
+                    rings[k][s] = _mesh.Add(p, Vector3.Normalize(o + Vector3.UnitY * 0.4f), CrownColor(p, bottom, top) * 0.3f, SolidUv, 0.1f);
+                }
+            }
+            float end = bottom + height * 0.88f;
+            int tip = _mesh.Add(Axis(end) with { Y = end }, Vector3.UnitY, CrownColor(Axis(end), bottom, top) * 0.35f, SolidUv);
+            int below = _mesh.Add(Axis(bottom) + Vector3.UnitY * height * 0.05f, -Vector3.UnitY, _foliageColor * 0.2f, SolidUv);
+            for (int s = 0; s < coreSides; s++)
+            {
+                int n = (s + 1) % coreSides;
+                _mesh.Triangle(rings[0][s], rings[0][n], below);
+                _mesh.Triangle(rings[^1][n], rings[^1][s], tip);
+                for (int k = 0; k + 1 < coreRings; k++)
+                {
+                    _mesh.Triangle(rings[k][n], rings[k][s], rings[k + 1][s]);
+                    _mesh.Triangle(rings[k][n], rings[k + 1][s], rings[k + 1][n]);
+                }
+            }
+        }
+    }
+
     private float TierLeafSize => _r.LeafSize * (_style.Pixelated ? 1.5f : 1);
 
     /// <summary>Cards on one square metre of a tier.</summary>
@@ -626,9 +750,10 @@ public sealed class Mesher
         if (budget < 8) return;
 
         float reach = TierLeafSize * LeafTexture.SkirtSpan(_style.Pixelated);
-        _texture = LeafTexture.Skirt((LeafTexture.Motif)_r.LeafShape, _style.Pixelated, Math.Clamp((int)(TierCardDensity * reach * reach), 1, 60));
+        _texture = LeafTexture.Skirt(!_style.Pixelated && _r.LeafShape == LeafShape.Needle ? LeafTexture.Motif.Bough : (LeafTexture.Motif)_r.LeafShape, _style.Pixelated, Math.Clamp((int)(TierCardDensity * reach * reach), 1, 60));
         var tiers = Placement.Tiers(_r, _skeleton, count);
         float bottom = tiers[0].Base.Y, top = tiers[^1].Apex.Y;
+        float hem = _style.Pixelated ? 1 : 0.9f; // boughs leave gaps that a closed cone doesn't
         foreach (var (at, apex, radius, key) in tiers.AsEnumerable().Reverse()) // the top tiers hide the ones below
         {
             var rng = new Rng(key);
@@ -643,7 +768,7 @@ public sealed class Mesher
             {
                 float a = turn + MathF.Tau * s / sides;
                 var o = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
-                var edge = at + o * (radius * rng.Range(0.94f, 1.06f)) + Vector3.UnitY * (radius * rng.Range(-0.08f, 0.04f));
+                var edge = at + o * (radius * hem * rng.Range(0.94f, 1.06f)) + Vector3.UnitY * (radius * rng.Range(-0.08f, 0.04f));
                 var p = apex + (edge - apex) * length;
                 var normal = Vector3.Normalize(o + Vector3.UnitY * 0.7f);
                 rim[s] = _mesh.Add(p, normal, CrownColor(p, bottom, top) * brightness, SkirtUv(left + (s % 2) * width, 0), 0.6f);

@@ -162,6 +162,19 @@ public class PlantTests
         }
     }
 
+    /// <summary>Pines once spent a third of their triangles and looked like stacked plates up close.</summary>
+    [Fact]
+    public void NearPinesSpendTheirBudgetOnBranches()
+    {
+        var recipe = Recipe("Pine", PlantStyle.Stylized);
+        for (ulong seed = 1; seed <= 4; seed++)
+        {
+            recipe.Seed = seed;
+            int triangles = Mesh(recipe, recipe.TriangleBudget).TriangleCount;
+            Assert.True(triangles > recipe.TriangleBudget * 0.75f, $"seed {seed}: {triangles} of {recipe.TriangleBudget}");
+        }
+    }
+
     /// <summary>Distant round crowns once turned into smooth balloons, and lost whole clumps on the way.</summary>
     [Theory]
     [InlineData("Oak")]

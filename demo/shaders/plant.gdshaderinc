@@ -109,7 +109,8 @@ void fragment() {
 #endif
 	ALBEDO = color;
 	ROUGHNESS = mix(0.9, 0.62, leaf);
-	SPECULAR = 0.18;
+	// Needles and leaves hide each other from the sky, so at a flat angle they must not mirror it like a floor would.
+	SPECULAR = mix(0.18, 0.05, leaf);
 	SSS_STRENGTH = 0.0;
 }
 
@@ -121,5 +122,7 @@ void light() {
 	float through = pow(max(dot(-LIGHT, VIEW), 0.0), 3.0) * 1.4 + max(-facing, 0.0) * 0.35;
 	vec3 glow = vec3(1.15, 1.05, 0.45) * through * translucency * leaf;
 	DIFFUSE_LIGHT += (vec3(wrap) + glow) * shade * LIGHT_COLOR / PI;
-	SPECULAR_LIGHT += ggx(NORMAL, VIEW, LIGHT, ROUGHNESS) * shade * LIGHT_COLOR * SPECULAR_AMOUNT * 0.6;
+	// A flat card seen at a shallow angle would flash white; real needles scatter that and keep their colour.
+	vec3 sheen = mix(vec3(1.0), min(ALBEDO * 2.5, vec3(1.0)) * clamp(facing, 0.0, 1.0), leaf);
+	SPECULAR_LIGHT += ggx(NORMAL, VIEW, LIGHT, ROUGHNESS) * shade * LIGHT_COLOR * SPECULAR_AMOUNT * 0.6 * sheen;
 }
