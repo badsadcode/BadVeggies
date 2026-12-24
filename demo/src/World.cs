@@ -29,6 +29,8 @@ public sealed partial class World : Node3D
 	private readonly Pickings _pickings = new();
 	private PickTour? _pickTour;
 	private HouseTour? _houseTour;
+	private Wildlife _wildlife = null!;
+	private AnimalTour? _animalTour;
 	private Settlement _settlement = null!;
 	private readonly Label _basket = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, GrowHorizontal = Control.GrowDirection.Begin, GrowVertical = Control.GrowDirection.Begin };
 	private volatile string _progress = "";
@@ -67,7 +69,7 @@ public sealed partial class World : Node3D
 			var island = await Task.Run(() => Island.LoadOrCreate(cache, Seed, (step, done) => _progress = $"{step}  {done:P0}"));
 			_progress = "Painting the ground";
 			var (layers, clouds, detail, waves) = await Task.Run(() => (Textures.GroundLayers(), Textures.CloudMap(), Textures.CloudDetail(), Textures.Waves()));
-			Assemble(island, layers.Albedo, layers.Normal, clouds, detail, waves);
+			Assemble(island, Textures.Layers(layers.Albedo), Textures.Layers(layers.Normal), clouds, Textures.Volume(detail), waves);
 		}
 		catch (Exception e)
 		{
@@ -117,6 +119,10 @@ public sealed partial class World : Node3D
 			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		if (Capture.Option("--houses") is { } houses && Capture.Option("--shots") is { } rooms)
 			_houseTour = new HouseTour(rooms, houses, float.Parse(Capture.Option("--hour") ?? "15", System.Globalization.CultureInfo.InvariantCulture));
+		_wildlife = new Wildlife(scenario, new Footing(island, village, planting, rocks), Seed, Quality * 2.6f);
+		_explorer.Crowd = _wildlife.PushOut;
+		_wildlife.Away = Capture.Option("--animals") == "none"; // to measure what they cost
+		if (Capture.Option("--animals") is { } animals and not "none" && Capture.Option("--shots") is { } zoo) _animalTour = new AnimalTour(zoo, animals);
 		_settlement = village;
 		_island = island;
 	}
@@ -138,6 +144,7 @@ public sealed partial class World : Node3D
 		_homes.Update(viewer, step);
 		bool loading = _curtain.Visible;
 		foreach (var field in _fields) field.Update(viewer, loading ? 400 : 24);
+		_wildlife.Update(viewer, _explorer.Flying, loading ? 0 : step);
 		bool settled = _fields.All(f => f.Settled);
 		if (loading)
 		{
@@ -150,6 +157,7 @@ public sealed partial class World : Node3D
 			_text.Visible = false;
 			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[3..], _lumber, settled); return; }
 			if (_pickTour != null) { _basket.Text = _picker.Basket; _pickTour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _farm, _picker, _lumber, _pickings, settled); return; }
+			if (_animalTour != null) { _animalTour.Step(GetViewport(), _explorer, _atmosphere, _island, _wildlife, settled); return; }
 			if (_houseTour != null) { _houseTour.Step(GetViewport(), _explorer, _atmosphere, _island, _settlement, _homes, settled); return; }
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
@@ -172,7 +180,7 @@ public sealed partial class World : Node3D
 	{
 		var view = GetViewport().GetViewportRid();
 		return $"{Engine.GetFramesPerSecond():0} fps   GPU {RenderingServer.ViewportGetMeasuredRenderTimeGpu(view):0.0} ms   {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame)} draws   "
-			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
+			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
 	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
@@ -214,5 +222,6 @@ public sealed partial class World : Node3D
 	public override void _ExitTree()
 	{
 		foreach (var field in _fields) field.Dispose();
+		_wildlife?.Dispose();
 	}
 }

@@ -21,6 +21,8 @@ public sealed partial class Explorer : Camera3D
 
     public bool Flying { get; set; }
     public bool Gliding { get; set; }
+    /// <summary>Moves somebody out of whoever stands in the way.</summary>
+    public Func<Vector3, Vector3> Crowd { get; set; } = feet => feet;
     /// <summary>Metres between the camera and whatever is below it.</summary>
     public float Altitude => Position.Y - Floor;
     private float Floor => Math.Max(_island.HeightAt(Position.X, Position.Z), Island.SeaLevel - 0.9f);
@@ -90,7 +92,7 @@ public sealed partial class Explorer : Camera3D
         var start = feet;
         for (int i = 0; i < steps; i++)
         {
-            var next = _homes.PushOut(_village.KeepOut(feet + move / steps));
+            var next = _homes.PushOut(_village.KeepOut(Crowd(feet + move / steps)));
             // Wade in up to the chest, no further.
             if (_island.HeightAt(next.X, next.Z) < -1.1f && _island.HeightAt(next.X, next.Z) < _island.HeightAt(feet.X, feet.Z)) { ground = Vector3.Zero; break; }
             feet = next;

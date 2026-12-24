@@ -40,7 +40,8 @@ public static class Textures
     }
 
     /// <summary>Billowy 3D noise that eats away at the edges of clouds.</summary>
-    public static ImageTexture3D CloudDetail()
+    /// <returns>Slices for <see cref="Volume"/>.</returns>
+    public static Image[] CloudDetail()
     {
         const int n = 64;
         var slices = new Image[n];
@@ -55,9 +56,7 @@ public static class Textures
                 }
             slices[z] = Image.CreateFromData(n, n, false, Image.Format.L8, data);
         });
-        var texture = new ImageTexture3D();
-        texture.Create(Image.Format.L8, n, n, n, false, [.. slices]);
-        return texture;
+        return slices;
 
         static float Billow(int x, int y, int z, int cells)
         {
@@ -77,19 +76,30 @@ public static class Textures
     }
 
     /// <summary>Ground materials: 0 grass, 1 forest floor, 2 rock, 3 gravel and sand.</summary>
-    public static (Texture2DArray Albedo, Texture2DArray Normal) GroundLayers()
+    /// <returns>Images for <see cref="Layers"/>.</returns>
+    public static (Image[] Albedo, Image[] Normal) GroundLayers()
     {
         Func<Canvas>[] painters = [Grass, ForestFloor, Rock, Gravel];
         var results = new (Image, Image)[painters.Length];
         Parallel.For(0, painters.Length, i => results[i] = painters[i]().Finish());
-        return (Array(results.Select(r => r.Item1)), Array(results.Select(r => r.Item2)));
+        return ([.. results.Select(r => r.Item1)], [.. results.Select(r => r.Item2)]);
+    }
 
-        static Texture2DArray Array(IEnumerable<Image> images)
-        {
-            var array = new Texture2DArray();
-            array.CreateFromImages([.. images]);
-            return array;
-        }
+    // Images can be painted on any thread. Sending them to the graphics card from another than the main one now and then
+    // hangs the game while it loads, so that is left to whoever calls these two.
+
+    public static Texture2DArray Layers(Image[] images)
+    {
+        var array = new Texture2DArray();
+        array.CreateFromImages([.. images]);
+        return array;
+    }
+
+    public static ImageTexture3D Volume(Image[] slices)
+    {
+        var texture = new ImageTexture3D();
+        texture.Create(slices[0].GetFormat(), slices[0].GetWidth(), slices[0].GetHeight(), slices.Length, false, [.. slices]);
+        return texture;
     }
 
     private static Canvas Grass()

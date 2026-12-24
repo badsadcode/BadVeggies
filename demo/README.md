@@ -87,6 +87,29 @@ Every building but the windmill can be walked into: homes, barns, tavern, smithy
 
 From more than 34 m a house looks shut even if you left the door open. Trees and crops can be reached through walls. Stained glass glows, but throws no light into the room.
 
+## The animals
+
+![Cows by the tavern, sheep at the windmill, elephants and giraffes in the savanna, an Asian elephant in the rainforest, zebras](../docs/images/world-animals.jpg)
+
+About 5,400 animals of 69 kinds live here, each where it belongs: bison, boar, deer and wolves around the inlet, elk and bears
+among the redwoods, elephants, giraffes and lions in the savanna, ibex in the mountains, crocodiles, ducks and gulls at the water.
+The village keeps cows, sheep, horses, goats, pigs, hens, geese, two dogs and three cats.
+They are [BadWildlife](https://github.com/badsadcode/BadWildlife) exports, and again only files are used.
+
+They graze, wander, look around and keep to their herd. Come close and they stop chewing and stare; closer still and one bolts, and
+the others follow. Standing still or walking gets you nearer than running. Elephants, lions and bears barely care. Birds
+take off, circle and land again, ducks paddle, crocodiles head for the water, and the dogs come to say hello. Nobody attacks anybody.
+
+- **Drawing.** A skeleton for every animal would be too expensive. `AnimalModel.cs` works out every movement once, as a texture of bone positions, and the shader bends the mesh with it. All animals of a kind and level are one draw. With 45 to 160 of them in view, the difference in GPU time was lost in the noise.
+- **Behaviour.** `Animal.cs` has all of it, in about half a microsecond per animal and frame. `Footing.cs` knows trees, rocks, fences, walls and water, so they walk around things.
+- **Who lives where** is in `Habitats.cs`. Herds exist within 460 m of you and are the same when you come back, but start again from where they first stood.
+
+Birds may fly through a treetop, a chopped tree still gets walked around until you have been away, and the tall savanna grass hides whatever is small.
+
+To change an animal, edit its recipe in `animals/recipes` and run `make-animals.ps1`; it needs the BadWildlife repository next to this one.
+`-- --shots folder --animals census` counts everybody and looks for animals stuck in trees or walls, `--animals wild` photographs every kind at home,
+and `--animals none` leaves them out, to measure what they cost.
+
 ## Crops and vines
 
 ![Potatoes, grain and corn, grapes beside the wheat, creeper on a barn and ivy on birches](../docs/images/world-fields.jpg)
