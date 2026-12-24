@@ -42,11 +42,13 @@ public sealed partial class Mesher
         {
             FoliageKind.Clumps => budget >= recipe.ClumpCount * 45,
             FoliageKind.Tiers => budget >= 150,
+            FoliageKind.Bodies => budget >= recipe.StemCount * 120,
             _ => false,
         };
         _budget = Math.Max(_outlined ? budget / 2 : budget, MinimumBudget);
         _near = budget > recipe.TriangleBudget * 0.6f;
-        _textured = !_style.Solid && (recipe.Foliage is FoliageKind.Clumps or FoliageKind.Tiers or FoliageKind.Fronds or FoliageKind.Vine || PlantParameters.IsBare(recipe));
+        _textured = !_style.Solid && (recipe.Foliage is FoliageKind.Clumps or FoliageKind.Tiers or FoliageKind.Fronds || recipe.Foliage == FoliageKind.Vine && recipe.Vine != VineForm.Water
+            || PlantParameters.IsBare(recipe) && (recipe.Stiff == 0 || _style.Realistic) || _style.Realistic && recipe.Foliage is FoliageKind.Pads or FoliageKind.Bodies);
         _stemColor = Geo.Color(recipe.StemColor);
         _stemTop = recipe.StemTopColor == "" ? _stemColor : Geo.Color(recipe.StemTopColor);
         _foliageColor = Geo.Color(recipe.FoliageColor);
@@ -91,11 +93,11 @@ public sealed partial class Mesher
         // Crown cards face outwards and stay single-sided: the ones on the far side get culled
         // before they cost any pixels, and none show an inverted, dark back at the outline.
         m._doubleSided = recipe.StemForm == StemForm.Ribbon || recipe.Foliage is FoliageKind.Leaves or FoliageKind.Fronds || recipe.FlowerSize > 0
-            || recipe.Vine == VineForm.Hanging || recipe.Vine != VineForm.None && m._style.Solid;
+            || recipe.Foliage == FoliageKind.Pads || recipe.Vine is VineForm.Hanging or VineForm.Water || recipe.Vine != VineForm.None && m._style.Solid;
         m.Run();
         if (m._outlined) m._mesh.AddOutline(recipe.Height * recipe.OutlineWidth);
-        var mesh = m._mesh.Build(m._texture, m._doubleSided, m._style.Flat) with { NormalMap = m._normalMap };
-        return recipe.Vine == VineForm.None ? mesh : Settle(mesh, recipe);
+        var mesh = m._mesh.Build(m._texture, m._doubleSided, m._style.Flat, top: recipe.Foliage == FoliageKind.Pads ? recipe.Height : 1e-4f) with { NormalMap = m._normalMap };
+        return recipe.Vine is VineForm.None or VineForm.Water ? mesh : Settle(mesh, recipe);
     }
 
     private void Run()
@@ -113,16 +115,19 @@ public sealed partial class Mesher
             FoliageKind.Tiers => 0.15f,
             FoliageKind.Leaves => 0.35f,
             FoliageKind.Vine => 0.25f,
+            FoliageKind.Pads => 0.2f,
+            FoliageKind.Bodies => 0.25f,
             FoliageKind.Fronds => _r.BranchLevels > 0 ? 0.4f : 0.25f,
             _ => _r.FlowerSize > 0 ? 0.6f : 1f,
         };
-        if (_textured && PlantParameters.IsBare(_r)) UseTexture(LeafTexture.Motif.Round); // for the bark
+        if (PadPlacement.IsMat(_r)) { AddMat(_budget); return; }
+        if (_textured && (PlantParameters.IsBare(_r) || _r.Foliage == FoliageKind.Bodies)) UseTexture(LeafTexture.Motif.Round); // for the bark
         var kept = AddWood(Math.Max(3, (int)((_budget - fruit) * woodShare)));
         int wood = _mesh.TriangleCount;
         // Fruit in the crown has to wait until it is known which clumps this level has.
         bool inCrown = _r.FruitPlace == FruitPlace.Crown && _r.Foliage == FoliageKind.Clumps;
         if (fruit > 0 && !inCrown) AddFruits(kept, Math.Min(fruit, _budget - wood));
-        if (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None)) AddFlowers(kept);
+        if (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None or FoliageKind.Pads)) AddFlowers(kept.Where(s => PadPlacement.Blooms(_r, s)).ToList());
         int left = _budget - _mesh.TriangleCount - (inCrown ? fruit : 0);
         switch (_r.Foliage)
         {
@@ -131,6 +136,8 @@ public sealed partial class Mesher
             case FoliageKind.Leaves: AddLeaves(kept, left); break;
             case FoliageKind.Fronds: AddRosettes(left); break;
             case FoliageKind.Vine: AddVineLeaves(left); break;
+            case FoliageKind.Pads: AddPads(kept, left); break;
+            case FoliageKind.Bodies: AddBodies(left); break;
         }
         if (fruit > 0 && inCrown && _crown.Count > 0) AddFruits(kept, Math.Min(fruit, _budget - _mesh.TriangleCount));
         // Crowns hide most of the wood, so they go first.
@@ -284,7 +291,8 @@ public sealed partial class Mesher
         void Lid(int ring, Vector3 center, Vector3 facing)
         {
             bool bottom = Vector3.Dot(facing, stem.DirectionAt(0.5f)) < 0;
-            var wood = Vector3.Lerp(_stemColor, FreshWood, 0.6f) * brightness;
+            // The mouth of a sponge is dark inside.
+            var wood = (_r.Stiff > 0 ? _stemColor * 0.42f : Vector3.Lerp(_stemColor, FreshWood, 0.6f)) * brightness;
             int first = -1;
             for (int s = 0; s < sides; s++)
             {
@@ -615,14 +623,17 @@ public sealed partial class Mesher
     {
         var points = _skeleton.Stems.SelectMany(s => s.Points).ToList();
         // Ears should stand in the picture, not float above it.
-        float height = MathF.Max(points.Max(p => p.Y), 0.01f) * (_r.FruitSize > 0 ? 1.2f : 1), reach = points.Max(p => new Vector2(p.X, p.Z).Length()) * 0.85f + _r.StemRadius;
+        float height = MathF.Max(points.Max(p => p.Y), 0.01f) * (_r.FruitSize > 0 ? 1.2f : 1), lean = _skeleton.Stems.Average(s => s.Points[^1].X - s.Points[0].X);
+        // Blades in a current all lean the same way, so the picture leans with them.
+        if (_r.Current == 0) lean = 0;
+        float reach = points.Max(p => new Vector2(p.X - lean * p.Y / height, p.Z).Length()) * 0.85f + _r.StemRadius;
         int planes = Math.Clamp((_budget - _mesh.TriangleCount) / 4, 1, 2);
         _texture = LeafTexture.Get(LeafTexture.Motif.Blades, true);
         _doubleSided = false;
         for (int i = 0; i < planes; i++)
         {
             float a = _r.Seed % 7 + MathF.PI * i / planes;
-            AddTwoSided(Vector3.UnitY * height / 2, new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * reach, Vector3.UnitY * height / 2,
+            AddTwoSided(new Vector3(lean, height, 0) / 2, new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * reach, new Vector3(lean, height, 0) / 2,
                 p => Vector3.Lerp(_foliageColor * 0.6f, _foliageTop, p.Y / height));
         }
     }
@@ -972,24 +983,27 @@ public sealed partial class Mesher
     }
 
     /// <summary>A folded diamond, 2 triangles. Real geometry instead of a cutout card: no wasted pixels at all.</summary>
-    private void AddLeaf(Vector3 start, Vector3 dir, float length, float width, Vector3 baseColor, Vector3 tipColor, float sag, float fold = 0.35f)
+    /// <param name="level">Turns the shading normals sideways. Engines flip them on the back, so what looks up is black from below.</param>
+    private void AddLeaf(Vector3 start, Vector3 dir, float length, float width, Vector3 baseColor, Vector3 tipColor, float sag, float fold = 0.35f, float level = 0)
     {
         var across = Geo.SafeNormalize(Vector3.Cross(dir, Vector3.UnitY), Vector3.UnitX);
         var up = Vector3.Cross(across, dir);
         var mid = start + dir * (length * 0.45f);
-        int root = _mesh.Add(start, up, baseColor, SolidAt, 0.3f);
-        int right = _mesh.Add(mid + across * width + up * width * fold, Vector3.Normalize(up - across * 0.35f), tipColor, SolidAt, 0.5f);
-        int tip = _mesh.Add(start + dir * length - Vector3.UnitY * length * sag, Vector3.Normalize(up + dir * 0.3f), tipColor, SolidAt, 0.8f);
-        int left = _mesh.Add(mid - across * width + up * width * fold, Vector3.Normalize(up + across * 0.35f), tipColor, SolidAt, 0.5f);
+        int root = _mesh.Add(start, Soft(up), baseColor, SolidAt, 0.3f);
+        int right = _mesh.Add(mid + across * width + up * width * fold, Soft(up - across * 0.35f), tipColor, SolidAt, 0.5f);
+        int tip = _mesh.Add(start + dir * length - Vector3.UnitY * length * sag, Soft(up + dir * 0.3f), tipColor, SolidAt, 0.8f);
+        int left = _mesh.Add(mid - across * width + up * width * fold, Soft(up + across * 0.35f), tipColor, SolidAt, 0.5f);
         _mesh.Triangle(root, right, tip);
         _mesh.Triangle(root, tip, left);
+
+        Vector3 Soft(Vector3 n) => Vector3.Normalize(n with { Y = n.Y * (1 - level) });
     }
 
     private void AddFlowers(List<Stem> stems)
     {
         var tips = stems.Where(s => s.Level == _r.BranchLevels).ToList();
         if (tips.Count == 0) return;
-        int each = (_budget - _mesh.TriangleCount) * 2 / 3 / tips.Count;
+        int each = (_budget - _mesh.TriangleCount) * (_r.Foliage == FoliageKind.Pads ? 1 : 2) / (_r.Foliage == FoliageKind.Pads ? 2 : 3) / tips.Count;
         const int center = 5;
         int petals = Math.Min(_style.Chunky ? Math.Max(3, _r.PetalCount * 2 / 3) : _r.PetalCount, (each - center) / 2);
         bool heartless = petals < 4;
@@ -1011,8 +1025,8 @@ public sealed partial class Mesher
             for (int i = 0; i < petals; i++)
             {
                 float a = MathF.Tau * i / petals;
-                var o = Vector3.Normalize(n * MathF.Cos(a) + b * MathF.Sin(a) + facing * 0.25f);
-                AddLeaf(at, o, radius, radius * MathF.Min(2.2f / petals, 0.6f), heartless ? _heartColor : color * 0.8f, color, 0.1f, 0.1f);
+                var o = Vector3.Normalize(n * MathF.Cos(a) + b * MathF.Sin(a) + facing * (0.25f + _r.FlowerCup * (i % 2 == 0 ? 0.5f : 1.7f)));
+                AddLeaf(at, o, radius * (i % 2 == 0 ? 1 : 1 - 0.2f * _r.FlowerCup), radius * MathF.Min((2.2f + 1.6f * _r.FlowerCup) / petals, 0.6f), heartless ? _heartColor : color * 0.8f, color, 0.1f, 0.1f, 0.85f * _r.FlowerCup);
             }
             if (heartless) continue;
             int top = _mesh.Add(at + facing * radius * 0.3f, facing, _heartColor, SolidAt, 0.5f);

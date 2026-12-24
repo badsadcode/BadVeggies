@@ -15,7 +15,7 @@ public static class LeafTexture
     private static readonly ConcurrentDictionary<(Motif, bool), Image> Cache = new();
 
     /// <summary>What the left half shows.</summary>
-    public enum Motif { Round, Pointed, Needle, Blades, Frond, Bough, Lobed, Palmate, Compound }
+    public enum Motif { Round, Pointed, Needle, Blades, Frond, Bough, Lobed, Palmate, Compound, Mat, Pad }
 
     /// <summary>Only the realistic style tells all leaf shapes apart; the others use the nearest simple one.</summary>
     public static Motif Of(LeafShape shape, bool realistic) => shape switch
@@ -44,7 +44,7 @@ public static class LeafTexture
                 for (int s = 0; s < samples * samples; s++)
                 {
                     var p = new Vector2((x + (s % samples + 0.5f) / samples) / size, (y + (s / samples + 0.5f) / samples) / size) * 2 - Vector2.One;
-                    float hit = Sample(leaves, shape, p);
+                    float hit = shape == Motif.Mat ? MatSample(p, pixelated ? 9 : 21, out _, out _) : Sample(leaves, shape, p);
                     if (hit > 0) { alpha++; light += hit; }
                 }
                 // Transparent pixels keep a leaf-like grey: no dark fringes after filtering.
@@ -166,10 +166,35 @@ public static class LeafTexture
 
     internal readonly record struct Leaf(Vector2 Origin, Vector2 Dir, float Length, float Width, float Light);
 
+    /// <summary>A patch of duckweed: hundreds of tiny round leaves in a circle with a ragged shore. 0 where there is water.</summary>
+    /// <param name="tilt">Direction from the middle of the leaf, for a normal map.</param>
+    internal static float MatSample(Vector2 p, int across, out Vector2 tilt, out float hue)
+    {
+        (tilt, hue) = (default, 0);
+        var g = (p + Vector2.One) / 2 * across;
+        float best = 0, nearest = 1;
+        for (int j = (int)g.Y - 1; j <= (int)g.Y + 1; j++)
+            for (int i = (int)g.X - 1; i <= (int)g.X + 1; i++)
+            {
+                var rng = new Rng(Rng.Key(0xD0C, j * 977 + i));
+                var at = new Vector2(i + rng.Range(0.2f, 0.8f), j + rng.Range(0.2f, 0.8f));
+                float size = rng.Range(0.5f, 0.72f), away = (at / across * 2 - Vector2.One).Length(), missing = rng.Value(), light = rng.Range(0.7f, 1), tone = rng.Signed();
+                // Thinner towards the shore, and never cut off by it.
+                if (away + size * 2 / across > 0.985f || missing < 0.05f + 0.55f * MathF.Pow(away, 6)) continue;
+                var d = (g - at) / size;
+                float r = d.Length();
+                if (r >= 1 || r > nearest) continue;
+                (nearest, tilt, hue) = (r, d, tone);
+                best = light * (1 - 0.25f * r * r);
+            }
+        return best;
+    }
+
     internal static List<Leaf> Layout(Motif shape, float corners)
     {
         var rng = new Rng(1234 + (ulong)shape);
         var leaves = new List<Leaf>();
+        if (shape is Motif.Mat or Motif.Pad) return leaves;
         if (shape == Motif.Needle)
         {
             // A drooping spray: a spine down the card with needles raking off both sides.

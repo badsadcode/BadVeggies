@@ -24,7 +24,7 @@ public sealed class ParameterPanel : StackPanel
             if (group.Key == "Shape") Children.Add(SeedRow(session));
             if (group.Key == "Colour") foreach (var row in ColorRows(session)) Children.Add(row);
             if (group.Key == "Shape")
-                Children.Add(ChoiceRow(session, "Climbs on", r => (int)r.Vine - 1, (r, i) => r.Vine = (VineForm)(i + 1), ["Wall", "Pillar", "Ground", "Hangs down"], r => r.Vine != VineForm.None));
+                Children.Add(ChoiceRow(session, "Climbs on", r => (int)r.Vine - 1, (r, i) => r.Vine = (VineForm)(i + 1), ["Wall", "Pillar", "Ground", "Hangs down", "Nothing, in water"], r => r.Vine != VineForm.None));
             if (group.Key == "Fruit")
             {
                 Children.Add(ChoiceRow(session, "Shape", r => (int)r.FruitShape, (r, i) => r.FruitShape = (FruitShape)i, Enum.GetNames<FruitShape>(), PlantParameters.HasFruit));

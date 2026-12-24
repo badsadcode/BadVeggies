@@ -5,8 +5,9 @@ namespace BadVeggies.Core;
 /// <summary>
 /// What a climbing plant holds on to. Wall: a flat wall whose face is at z = 0, the plant is in front of it (+Z).
 /// Pole: a trunk or pillar around the Y axis. Ground: creeps outwards from the middle. Hanging: from the plant's height down.
+/// Water: rises from the bottom and streams with the current.
 /// </summary>
-public enum VineForm { None, Wall, Pole, Ground, Hanging }
+public enum VineForm { None, Wall, Pole, Ground, Hanging, Water }
 
 /// <summary>Strands that wander over a surface instead of standing on their own. Leaves lie on that surface too.</summary>
 internal static class Vine
@@ -21,6 +22,12 @@ internal static class Vine
             var rng = new Rng(key);
             float across = r.StemCount == 1 ? 0 : (i + 0.5f + rng.Signed() * 0.35f) / r.StemCount * 2 - 1;
             float length = r.Height * (1 - rng.Value() * r.HeightVariation), lean = float.DegreesToRadians(r.Lean);
+            if (r.Vine == VineForm.Water)
+            {
+                float a = i * 2.39996323f + rng.Signed() * 0.4f, away = r.StemCount == 1 ? 0 : MathF.Sqrt((i + 0.5f) / r.StemCount) * r.BaseSpread;
+                Rise(r, rng, key, 0, i, new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * away, Vector3.UnitY, length, r.StemRadius, stems);
+                continue;
+            }
             // On the flat map of the surface: x across, y along the main direction of growth.
             var (start, heading) = r.Vine switch
             {
@@ -66,6 +73,40 @@ internal static class Vine
         }
     }
 
+    /// <summary>A strand in open water: up at first, then wherever the current takes it.</summary>
+    private static void Rise(PlantRecipe r, Rng rng, ulong key, int level, int root, Vector3 at, Vector3 dir, float length, float radius, List<Stem> stems)
+    {
+        var points = new Vector3[Steps + 1];
+        var radii = new float[Steps + 1];
+        var drift = Vector3.Zero;
+        float lean = float.DegreesToRadians(r.Lean) / Steps;
+        var away = Geo.SafeNormalize(at with { Y = 0 }, Vector3.UnitZ);
+        for (int i = 0; i <= Steps; i++)
+        {
+            float t = i / (float)Steps;
+            radii[i] = radius * (1 - r.Taper * t);
+            points[i] = at;
+            drift = drift * 0.6f + new Vector3(rng.Signed(), rng.Signed() * 0.3f, rng.Signed()) * (r.Gnarl * 0.35f);
+            // Floats up on its own, so even a strong current never presses it flat onto the bottom.
+            dir = Vector3.Normalize(dir + drift + away * lean + Vector3.UnitX * (r.Current * 0.5f) + Vector3.UnitY * 0.07f);
+            at += dir * (length / Steps);
+            at.Y = MathF.Max(at.Y, radius);
+        }
+        var stem = new Stem { Level = level, Root = root, Key = key, Points = points, Radii = radii, Length = length };
+        stems.Add(stem);
+        if (level >= Math.Min(r.BranchLevels, 2)) return;
+        for (int i = 0; i < r.BranchCount; i++)
+        {
+            ulong childKey = Rng.Key(key, 1000 + i);
+            var c = new Rng(childKey);
+            float t = float.Lerp(r.BranchStart, 0.9f, (i + 0.5f + c.Signed() * 0.3f) / r.BranchCount), a = i * 2.39996323f + root, angle = float.DegreesToRadians(r.BranchAngle);
+            var way = stem.DirectionAt(t);
+            var (n, b) = Geo.Frame(way);
+            var side = Vector3.Normalize(way * MathF.Cos(angle) + (n * MathF.Cos(a) + b * MathF.Sin(a)) * MathF.Sin(angle));
+            Rise(r, c, childKey, level + 1, root, stem.PointAt(t), side, length * r.BranchLength * c.Range(0.7f, 1.1f), stem.RadiusAt(t) * 0.7f, stems);
+        }
+    }
+
     private static Vector3 OnSurface(PlantRecipe r, Vector2 at, float radius, float depth)
     {
         switch (r.Vine)
@@ -84,7 +125,7 @@ internal static class Vine
     {
         VineForm.Pole => Geo.SafeNormalize(p with { Y = 0 }, Vector3.UnitX),
         VineForm.Ground => Vector3.UnitY,
-        VineForm.Hanging => Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, new Rng(key ^ 0x51DE).Range(0, MathF.Tau))),
+        VineForm.Hanging or VineForm.Water => Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, new Rng(key ^ 0x51DE).Range(0, MathF.Tau))),
         _ => Vector3.UnitZ,
     };
 
@@ -107,6 +148,18 @@ internal static class Vine
                 // Strands on the ground all start in the middle: evenly along them would be a heap there.
                 if (r.Vine == VineForm.Ground && stem.Level == 0) t = MathF.Pow(t, 0.7f);
                 var p = stem.PointAt(t);
+                if (r.Vine == VineForm.Water)
+                {
+                    // Blades leave the strand all around it, and give way to the current even more easily.
+                    t = float.Lerp(r.BranchStart, 1, t);
+                    p = stem.PointAt(t);
+                    var way = stem.DirectionAt(t);
+                    var (n, b) = Geo.Frame(way);
+                    float a = i * 2.39996323f, length = r.LeafSize * rng.Range(0.75f, 1.15f) * (0.65f + 0.35f * MathF.Sin(MathF.PI * MathF.Pow(t, 0.7f)));
+                    var o = Vector3.Normalize((n * MathF.Cos(a) + b * MathF.Sin(a)) * 0.9f + way * 0.55f + Vector3.UnitX * (r.Current * 1.3f));
+                    spots.Add(new(p + o * (length / 2), Geo.Frame(o).N, o, length, t, key));
+                    continue;
+                }
                 var outward = Outward(r, p, key);
                 var along = stem.DirectionAt(t);
                 var side = Vector3.Cross(along, outward) * (i % 2 == 0 ? 1 : -1);

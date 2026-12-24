@@ -18,8 +18,10 @@ public sealed record Plant(PlantRecipe Recipe, IReadOnlyList<PlantLod> Lods)
         var full = Mesher.Build(recipe, skeleton, recipe.TriangleBudget);
         float size = Extent(full);
         var lods = new List<PlantLod> { new("LOD0", full, size * LodDistances[0], false) };
-        // Crossed pictures would stick out of a wall or a trunk, so these end in a last, very light level.
-        bool flat = recipe.Vine is VineForm.Wall or VineForm.Pole or VineForm.Ground;
+        // Crossed pictures would stick out of a wall or a trunk, or stand up from lily leaves, so these end in a last, very light level.
+        var (low, high) = full.Bounds();
+        bool flat = recipe.Vine is VineForm.Wall or VineForm.Pole or VineForm.Ground
+            || recipe.Foliage == FoliageKind.Pads && high.Y - low.Y < 0.4f * MathF.Max(high.X - low.X, high.Z - low.Z);
         // Shares of what LOD0 really used, not of the budget, so every step is a real saving.
         foreach (var (share, distance) in new[] { (0.4f, LodDistances[1]), (0.2f, LodDistances[2]) }.Concat(flat ? [(0.08f, LodDistances[2] * 2)] : []))
         {
@@ -32,8 +34,8 @@ public sealed record Plant(PlantRecipe Recipe, IReadOnlyList<PlantLod> Lods)
         // Another texture has to buy more than a triangle or two.
         if (billboard?.TriangleCount * 1.5f < lods[^1].Mesh.TriangleCount) lods.Add(new("Billboard", billboard!, 0, true));
         lods[^1] = lods[^1] with { MaxDistance = float.PositiveInfinity };
-        // Logs and stumps don't sway.
-        if (PlantParameters.IsBare(recipe) && (recipe.Fallen > 0 || recipe.Snap > 0.8f)) lods = lods.Select(l => l with { Mesh = Chopper.Still(l.Mesh) }).ToList();
+        // Logs, stumps and corals don't sway.
+        if (recipe.Stiff > 0 || PlantParameters.IsBare(recipe) && (recipe.Fallen > 0 || recipe.Snap > 0.8f)) lods = lods.Select(l => l with { Mesh = Chopper.Still(l.Mesh) }).ToList();
         return new Plant(recipe, lods);
     }
 

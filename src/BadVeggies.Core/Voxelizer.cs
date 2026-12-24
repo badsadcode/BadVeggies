@@ -30,7 +30,7 @@ internal sealed class Voxelizer
         _cells = new byte[_nx * _ny * _nz];
         (_foliageBottom, _foliageTop) = recipe.Foliage switch
         {
-            FoliageKind.Clumps when skeleton.Clumps.Count > 0 =>
+            FoliageKind.Clumps or FoliageKind.Bodies when skeleton.Clumps.Count > 0 =>
                 (skeleton.Clumps.Min(c => c.Center.Y - c.Radius * c.Flatten), skeleton.Clumps.Max(c => c.Center.Y + c.Radius * c.Flatten)),
             FoliageKind.Tiers => (recipe.Height * recipe.BranchStart, max.Y),
             _ => (0, max.Y),
@@ -57,25 +57,45 @@ internal sealed class Voxelizer
         }
         var box = new MeshBuilder();
         Box(box, min with { Y = 0 }, max, Geo.Color(r.FoliageColor));
-        return box.Build(null, false, false, linearWind: true);
+        return box.Build(null, false, false, linearWind: true, top: r.Foliage == FoliageKind.Pads ? r.Height : 1e-4f);
     }
 
-    /// <summary>Grass would need far too many blocks, so every blade is a single upright one.</summary>
+    /// <summary>Grass would need far too many blocks, so every blade is a single upright one. In a current it gets steps.</summary>
     private static PlantMesh Blades(PlantRecipe r, Skeleton skeleton, int budget)
     {
-        bool ears = PlantParameters.HasFruit(r) && r.FruitPlace == FruitPlace.Tip && budget >= 22;
-        int kept = Math.Clamp(budget / (ears ? 22 : 10), 1, Math.Max(1, r.StemCount / 2));
+        bool ears = PlantParameters.HasFruit(r) && r.FruitPlace == FruitPlace.Tip, tops = (ears || r.FlowerSize > 0) && budget >= 22;
+        var stems = skeleton.Stems.Where(s => s.Level == 0).ToList();
+        var bearing = tops ? stems.Where(s => PadPlacement.Blooms(r, s)).ToList() : [];
+        var plain = stems.Except(bearing).ToList();
+        int steps = r.Current > 0 && budget >= 60 ? 3 : 1, most = Math.Max(1, r.StemCount / 2);
+        float share = bearing.Count / (float)stems.Count;
+        int kept = Math.Clamp((int)(budget / (10 * steps + 12 * share)), 1, most);
+        int withTop = tops ? Math.Clamp((int)MathF.Round(kept * share), 1, bearing.Count) : 0;
+        while (kept > withTop && kept * 10 * steps + withTop * 12 > budget) kept--;
+        var chosen = bearing.Where((_, i) => Placement.Keep(i, withTop, bearing.Count)).Concat(plain.Where((_, i) => Placement.Keep(i, Math.Min(kept - withTop, plain.Count), plain.Count)));
         float half = MathF.Min(r.StemRadius * 0.9f * MathF.Sqrt(r.StemCount / (float)kept), r.Height * 0.25f);
         Vector3 low = Geo.Color(r.FoliageColor), high = Geo.Color(r.FoliageTopColor);
         var mesh = new MeshBuilder();
-        foreach (var stem in skeleton.Stems.Where(s => s.Level == 0 && Placement.Keep(s.Root, kept, r.StemCount)))
+        int n = 0;
+        foreach (var stem in chosen)
         {
             var at = stem.PointAt(0.45f); // leaning blades become spread-out ones
-            float height = stem.Points.Max(p => p.Y), shade = 0.55f + 0.45f * height / r.Height;
-            Box(mesh, new Vector3(at.X - half, 0, at.Z - half), new Vector3(at.X + half, height, at.Z + half), Vector3.Lerp(low, high, shade * shade), bottom: false);
-            if (!ears) continue;
-            float wide = MathF.Max(r.FruitSize / 2, half * 1.5f), tall = r.FruitSize * r.FruitLength;
-            Box(mesh, new Vector3(at.X - wide, height, at.Z - wide), new Vector3(at.X + wide, height + tall, at.Z + wide), Geo.Color(r.FruitColor) * shade);
+            float height = stem.Points.Max(p => p.Y), shade = 0.55f + 0.45f * height / r.Height, from = 0;
+            for (int i = 1; i <= steps; i++)
+            {
+                if (steps > 1)
+                {
+                    // Every step still has to rest on the one below.
+                    var next = stem.PointAt((i - 0.5f) / steps);
+                    at = i == 1 ? next : at + Vector3.Clamp(next - at, new Vector3(-1.5f * half), new Vector3(1.5f * half));
+                }
+                float to = i == steps ? height : stem.PointAt(i / (float)steps).Y;
+                Box(mesh, new Vector3(at.X - half, from, at.Z - half), new Vector3(at.X + half, to, at.Z + half), Vector3.Lerp(low, high, shade * shade * (0.5f + 0.5f * i / steps)), bottom: false);
+                from = to;
+            }
+            if (n++ >= withTop) continue;
+            float wide = MathF.Max((ears ? r.FruitSize : r.FlowerSize * 0.7f) / 2, half * 1.5f), tall = ears ? r.FruitSize * r.FruitLength : r.FlowerSize * 0.45f;
+            Box(mesh, new Vector3(at.X - wide, height, at.Z - wide), new Vector3(at.X + wide, height + tall, at.Z + wide), Geo.Color(ears ? r.FruitColor : r.FlowerColor) * shade);
         }
         return mesh.Build(null, false, false, linearWind: true);
     }
@@ -86,6 +106,7 @@ internal sealed class Voxelizer
         var max = new Vector3(float.MinValue);
         foreach (var s in skeleton.Stems)
             foreach (var p in s.Points) Include(p, r.StemRadius + (r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine ? r.LeafSize : 0) + r.FlowerSize / 2);
+        if (r.Foliage == FoliageKind.Pads) foreach (var pad in PadPlacement.Floating(r).Concat(PadPlacement.Raised(r, skeleton.Stems))) Include(pad.Center, pad.Radius);
         foreach (var c in skeleton.Clumps) Include(c.Center, c.Radius * MathF.Max(1, c.Flatten));
         if (r.Foliage == FoliageKind.Tiers)
             foreach (var t in Placement.Tiers(r, skeleton, r.ClumpCount)) { Include(t.Base, t.Radius); Include(t.Apex, 0); }
@@ -103,6 +124,16 @@ internal sealed class Voxelizer
         if (_r.Foliage == FoliageKind.Tiers) FillTiers();
         if (_r.Foliage == FoliageKind.Vine)
             foreach (var leaf in Vine.Leaves(_r, _skeleton)) Ball(leaf.Position, new Vector3(leaf.Size * 0.35f), Leaf);
+        if (_r.Foliage == FoliageKind.Pads)
+        {
+            // Below a block across they would only be crumbs.
+            var pads = PadPlacement.Floating(_r);
+            int count = PadPlacement.IsMat(_r) ? Math.Min(pads.Count, 24) : pads.Count;
+            float least = PadPlacement.IsMat(_r) ? _r.BaseSpread * 0.16f : 0;
+            foreach (var pad in pads.Take(count).Concat(PadPlacement.IsMat(_r) ? [] : PadPlacement.Raised(_r, _skeleton.Stems)))
+                Ball(pad.Center, new Vector3(MathF.Max(pad.Radius, least), 0, MathF.Max(pad.Radius, least)), Leaf);
+            if (PadPlacement.IsMat(_r)) return;
+        }
         foreach (var clump in _skeleton.Clumps)
             Ball(clump.Center, new Vector3(clump.Radius, clump.Radius * clump.Flatten, clump.Radius), Leaf);
 
@@ -143,7 +174,8 @@ internal sealed class Voxelizer
                     int cells = (int)(leaf.Length / _cell);
                     for (int i = 1; i <= cells; i++) Set(leaf.Start + leaf.Direction * (i * _cell), Leaf);
                 }
-            if (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None))
+            if (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None or FoliageKind.Pads) && PadPlacement.Blooms(_r, stem)
+                && (_r.Foliage != FoliageKind.Pads || _r.FlowerSize > _cell * 0.6f)) // one far flower would cover the whole patch
             {
                 var at = stem.Points[^1];
                 Ball(at, new Vector3(MathF.Max(_r.FlowerSize / 2, _cell * 1.05f), 0, MathF.Max(_r.FlowerSize / 2, _cell * 1.05f)), Petal);

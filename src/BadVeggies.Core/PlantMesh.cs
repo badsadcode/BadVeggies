@@ -68,9 +68,9 @@ internal sealed class MeshBuilder
             Triangle(_indices[i] + vertices, _indices[i + 2] + vertices, _indices[i + 1] + vertices);
     }
 
-    public PlantMesh Build(Image? texture, bool doubleSided, bool flatShaded, bool linearWind = false)
+    /// <param name="top">Height that bends all the way; at least that of the mesh itself. Matters for mats, where everything is low.</param>
+    public PlantMesh Build(Image? texture, bool doubleSided, bool flatShaded, bool linearWind = false, float top = 1e-4f)
     {
-        float top = 1e-4f;
         foreach (var v in _vertices) top = MathF.Max(top, v.Position.Y);
         // Bend depends on position only, so touching parts always move together.
         var vertices = _vertices.Select(v => v with

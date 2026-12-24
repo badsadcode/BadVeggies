@@ -83,6 +83,9 @@ public sealed class Skeleton
             if (r.StemForm == StemForm.Tube) s.AddStilts(r, s.Stems[trunk]);
         }
         if (r.Foliage == FoliageKind.Clumps) s.PlaceClumps(r);
+        if (r.Foliage == FoliageKind.Bodies)
+            foreach (var stem in s.Stems.Where(o => o.Level == r.BranchLevels))
+                s.Clumps.Add(new Clump(stem.Points[^1], r.ClumpSize * new Rng(stem.Key ^ 0xB0D).Range(0.75f, 1.15f), r.ClumpFlatten, stem.Key));
         if (r.Fallen > 0 && PlantParameters.IsBare(r)) s.Fell();
         return s;
     }
@@ -92,6 +95,7 @@ public sealed class Skeleton
     {
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
+        if (r.Foliage == FoliageKind.Pads && r.LeafCount > 0) { Include(Vector3.Zero, r.BaseSpread + r.LeafSize / 2); max.Y = 0; }
         float leaves = r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine ? r.LeafSize * 0.7f : r.Foliage == FoliageKind.Tiers ? r.Height * r.BranchLength : 0;
         foreach (var s in Stems) foreach (var p in s.Points) Include(p, leaves);
         foreach (var c in Clumps) Include(c.Center, c.Radius);
@@ -114,9 +118,10 @@ public sealed class Skeleton
             if (level == 0) radii[i] += radius * (r.RootFlare * MathF.Pow(1 - t, 14) + r.Bulge * MathF.Sin(MathF.PI * MathF.Pow(t, 0.7f)));
             if (i == segments) break;
             var wobble = new Vector3(rng.Signed(), rng.Signed() * 0.5f, rng.Signed()) * (r.Gnarl * 0.45f);
+            wobble.Z *= 1 - r.Planar;
             // Positive droop bends down, more so towards the tip; branches otherwise reach for light.
             float pull = -r.Droop * t * 0.45f + (level > 0 ? 0.1f : 0);
-            if (i > 0) dir = Vector3.Normalize(dir + wobble + Vector3.UnitY * pull);
+            if (i > 0) dir = Vector3.Normalize(dir + wobble + Vector3.UnitY * pull + Vector3.UnitX * (r.Current * t * 0.6f));
             points[i + 1] = points[i] + dir * step;
         }
         bool bare = PlantParameters.IsBare(r), broken = bare && level == 0 && r.Snap > 0;
@@ -161,6 +166,7 @@ public sealed class Skeleton
             float azimuth = i * GoldenAngle + c.Signed() * 0.4f;
             float angle = float.DegreesToRadians(r.BranchAngle) * (1.15f - 0.5f * u);
             var side = n * MathF.Cos(azimuth) + b * MathF.Sin(azimuth);
+            if (r.Planar > 0) side = Geo.SafeNormalize(Vector3.Lerp(side, Geo.SafeNormalize(Vector3.Cross(parentDir, Vector3.UnitZ), Vector3.UnitX) * (i % 2 == 0 ? 1 : -1), r.Planar), side);
             var childDir = Vector3.Normalize(parentDir * MathF.Cos(angle) + side * MathF.Sin(angle));
             float childLength = length * r.BranchLength * (level == 0 ? CrownWidth(r.Crown, u) : 0.85f) * c.Range(0.85f, 1.15f);
             if (r.Crown == CrownShape.Flat)

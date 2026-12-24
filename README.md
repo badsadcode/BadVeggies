@@ -1,6 +1,6 @@
 # BadVeggies
 
-Game-ready plants that don't eat your frame budget. Trees, bushes, crops, vegetables, fruit, vines and flowers from one
+Game-ready plants that don't eat your frame budget. Trees, bushes, crops, vegetables, fruit, vines, flowers and water plants from one
 seeded generator, in different art styles, exported as plain glTF (`.glb`).
 
 ![The BadVeggies editor with a stylized oak](docs/images/app.png)
@@ -91,6 +91,9 @@ redwoods, cherry blossom, mangrove swamp, rainforest, savanna, outback, desert, 
 | Vegetables | Carrot, Beetroot, Radish, Onion, Leek, Cabbage, Red Cabbage, Lettuce, Cauliflower, Broccoli, Tomato, Pepper, Chili, Eggplant, Cucumber, Peas, Pumpkin, Zucchini |
 | Fruit | Apple, Pear, Plum, Cherry, Peach, Orange, Lemon and Olive Tree, Grapevine, Pineapple, Watermelon, Melon |
 | Berries | Strawberry, Raspberry, Blackberry, Blueberry, Red Currant, Black Currant, Gooseberry, Elderberry, Sea Buckthorn, Hawthorn, Dog Rose, Holly |
+| Ponds and lakes | Water Lily, Pink Water Lily, Giant Water Lily, Lotus, Frogbit, Duckweed, Water Hyacinth, Cattail, Yellow Iris, Bulrush, Arrowhead |
+| Rivers | Water Crowfoot, River Pondweed, Milfoil, Tape Grass, Water Moss, Watercress |
+| Ocean | Giant Kelp, Bull Kelp, Seagrass, Eelgrass, Sea Lettuce, Bladderwrack, Sargassum, Red Algae, Sea Anemone, Staghorn, Fire, Pillar, Brain and Table Coral, Sea Fan, Tube Sponge, Barrel Sponge |
 | Dead wood | Dead Oak, Dead Pine, Dried Tree, Snag, Stump, Fallen Trunk, Log, Birch Log, Dead Palm, Dry Bush |
 
 Every one is a preset for the same growth system: open it, move any slider, and it is a new species.
@@ -119,6 +122,19 @@ Vines hold on to something your game provides. Origins are made for that:
 The surface is flat or round: vines don't follow bumps or corners. The first three end in a very light LOD3 instead of
 a billboard, whose crossed pictures would stick out of the wall. Only hanging vines sway.
 
+### Water plants
+
+![Water plants](docs/images/water.png)
+
+| Plant | Where to put it |
+|---|---|
+| Lilies, lotus, frogbit, duckweed | the origin is the water's surface; stalks don't reach down to the bottom |
+| Everything else | the origin is the bottom, or the bank |
+
+"Current" bends weeds and grasses towards +X: turn the plant to match your river. The shape is baked in; the sway on top
+comes from the same vertex data as wind. Corals and sponges have none, so they stand still. Duckweed is a six-triangle
+sheet in the styles with leaf textures. Low plants on the water get a light LOD3 instead of a billboard.
+
 ## Styles
 
 ![Oak, pine, bush and grass in all six styles](docs/images/styles.png)
@@ -138,7 +154,7 @@ a billboard, whose crossed pictures would stick out of the wall. Only hanging vi
 |---|---|
 | Add a slider | a row in `PlantParameters.All`; the UI, randomizer and locks pick it up |
 | Switch conifers between branches and layers | `ConiferForm` in the recipe, "Conifer shape" in the app |
-| Add a species | a preset in a region in `Species.cs`, `Species.World.cs` or `Species.Crops.cs`; no code |
+| Add a species | a preset in a region in `Species.cs`, `Species.World.cs`, `Species.Crops.cs` or `Species.Water.cs`; no code |
 | Add an art style | `PlantStyle` and a row in `StyleTraits`; voxels have their own `Voxelizer` |
 | Change export | `GlbWriter`, `PlantExporter` |
 | Change the 3D view | `BadVeggies.Rendering` (GL calls, shared with the benchmark), `PlantViewport` (camera, input) |

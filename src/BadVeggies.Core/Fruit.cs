@@ -58,11 +58,11 @@ internal static class FruitPlacement
                         var (n, b) = Geo.Frame(stem.DirectionAt(t));
                         var outward = n * MathF.Cos(a) + b * MathF.Sin(a);
                         if (r.Vine != VineForm.None) outward = Vine.Outward(r, stem.PointAt(t), key);
-                        Add(stem.PointAt(t) + outward * (stem.RadiusAt(t) + (r.Vine == VineForm.None ? 0 : r.LeafSize * 0.42f)), Hang(outward, rng), key, 1);
+                        Add(stem.PointAt(t) + outward * (stem.RadiusAt(t) + (r.Vine == VineForm.None ? 0 : r.LeafSize * (r.Vine == VineForm.Water ? 0.12f : 0.42f))), Hang(outward, rng), key, 1);
                     }
                 break;
             case FruitPlace.Tip:
-                foreach (var stem in stems.Where(s => s.Level == skeleton.Stems.Max(o => o.Level)))
+                foreach (var stem in stems.Where(s => s.Level == skeleton.Stems.Max(o => o.Level) && PadPlacement.Blooms(r, s)))
                 {
                     ulong key = Rng.Key(stem.Key, 930_000);
                     var axis = Geo.SafeNormalize(stem.DirectionAt(1) - Vector3.UnitY * (MathF.Max(r.FruitHang, 0) * 1.6f), Vector3.UnitX);

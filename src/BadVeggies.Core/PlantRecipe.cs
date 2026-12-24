@@ -9,14 +9,15 @@ public enum StemForm { Tube, Ribbon }
 public enum CrownShape { Round, Cone, Column, Umbrella, Flat }
 /// <summary>Fronds: a rosette of long leaves on every branch tip, or on the stem if there are no branches. Palms, yuccas, aloes.</summary>
 /// <summary>Vine: leaves lying on the surface a climbing plant holds on to, see <see cref="VineForm"/>.</summary>
-public enum FoliageKind { None, Clumps, Tiers, Leaves, Fronds, Vine }
+/// <summary>Pads: round leaves on the water at y = 0, and on stems above it. Bodies: smooth solids on the stems, for corals.</summary>
+public enum FoliageKind { None, Clumps, Tiers, Leaves, Fronds, Vine, Pads, Bodies }
 /// <summary>Branches: separate drooping boughs. Layers: stacked cones covered in leaf cards, simpler and cheaper.</summary>
 public enum ConiferForm { Branches, Layers }
 public enum LeafArrangement { Paired, Spiral }
 /// <summary>Lobed: oak. Palmate: maple, vine. Compound: rowan, rose. Those three only differ in the realistic style.</summary>
 public enum LeafShape { Round, Pointed, Needle, Lobed, Palmate, Compound }
 /// <summary>Only the realistic style has room for the difference.</summary>
-public enum BarkKind { Ridged, Plated, Smooth, Birch, Ringed }
+public enum BarkKind { Ridged, Plated, Smooth, Birch, Ringed, Polyps, Maze }
 
 /// <summary>
 /// Everything that defines a plant. Same recipe, same plant. Kept flat on purpose:
@@ -52,6 +53,14 @@ public sealed class PlantRecipe
     /// <summary>Of the trunk or pillar it wraps.</summary>
     public float VineRadius { get; set; } = 0.25f;
 
+    // Water
+    /// <summary>How far a plant bends downstream, towards +X.</summary>
+    public float Current { get; set; }
+    /// <summary>1: stone or shell, moves in no wind or current.</summary>
+    public int Stiff { get; set; }
+    /// <summary>Height of the rim around floating leaves, in multiples of their radius.</summary>
+    public float PadRim { get; set; }
+
     // Dead wood. Only for plants without foliage, see PlantParameters.IsBare.
     /// <summary>Share of the trunk that is missing: 0.4 is a snag, 0.9 a stump.</summary>
     public float Snap { get; set; }
@@ -70,6 +79,8 @@ public sealed class PlantRecipe
     public float BranchAngle { get; set; } = 55;
     public float BranchLength { get; set; } = 0.5f;
     public CrownShape Crown { get; set; }
+    /// <summary>1: all branches in one plane, across Z. A sea fan.</summary>
+    public float Planar { get; set; }
 
     // Foliage
     public FoliageKind Foliage { get; set; }
@@ -95,6 +106,10 @@ public sealed class PlantRecipe
     /// <summary>Width of the middle, as a share of the flower's.</summary>
     public float HeartSize { get; set; } = 0.28f;
 
+    /// <summary>0 opens flat, 1 is a cup of two rows of petals.</summary>
+    public float FlowerCup { get; set; }
+    /// <summary>How many stems end in a flower or an ear. 0: all of them.</summary>
+    public int BloomCount { get; set; }
     /// <summary>0 looks up, 1 to the side.</summary>
     public float FlowerTilt { get; set; }
 

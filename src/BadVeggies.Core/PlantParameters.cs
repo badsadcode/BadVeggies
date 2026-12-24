@@ -17,12 +17,16 @@ public static class PlantParameters
     /// <summary>Vines follow a surface, so nothing that shapes a standing stem applies to them.</summary>
     private static bool OwnStem(PlantRecipe r) => r.Vine == VineForm.None;
 
+    /// <summary>Whether a current can bend it: grasses, and strands that grow under water.</summary>
+    private static bool InWater(PlantRecipe r) => r.Vine == VineForm.Water || r.StemForm == StemForm.Ribbon;
+
     public static bool HasFruit(PlantRecipe r) => r.FruitSize > 0 && !IsBare(r);
-    public static bool HasFlowers(PlantRecipe r) => r.FlowerSize > 0 && r.Foliage is (FoliageKind.Leaves or FoliageKind.None);
+    public static bool HasFlowers(PlantRecipe r) => r.FlowerSize > 0 && CanFlower(r);
+    private static bool CanFlower(PlantRecipe r) => r.Foliage is FoliageKind.Leaves or FoliageKind.None or FoliageKind.Pads;
     private static bool Stilts(PlantRecipe r) => r.StemForm == StemForm.Tube && r.StiltRoots > 0;
     private static bool Branches(PlantRecipe r) => r.BranchLevels > 0;
     private static bool Clumps(PlantRecipe r) => r.Foliage is FoliageKind.Clumps or FoliageKind.Tiers;
-    private static bool Leaves(PlantRecipe r) => r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine;
+    private static bool Leaves(PlantRecipe r) => r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine or FoliageKind.Pads;
     private static bool Cards(PlantRecipe r) => Clumps(r) && r.Style is (PlantStyle.Stylized or PlantStyle.Realistic)
         || r.Foliage == FoliageKind.Tiers && r.Style == PlantStyle.Retro;
 
@@ -54,14 +58,14 @@ public static class PlantParameters
         new("branchLength", "Crown width", "Branches", 0.05f, 1, 0.01f, r => r.BranchLength, (r, v) => r.BranchLength = v, r => Branches(r) || r.Foliage == FoliageKind.Tiers),
 
         new("clumps", "Clumps", "Foliage", 1, 40, 1, r => r.ClumpCount, (r, v) => r.ClumpCount = (int)v, Clumps),
-        new("clumpSize", "Clump size", "Foliage", 0.05f, 8, 0.01f, r => r.ClumpSize, (r, v) => r.ClumpSize = v, r => r.Foliage == FoliageKind.Clumps),
-        new("flatten", "Clump height", "Foliage", 0.3f, 1.3f, 0.01f, r => r.ClumpFlatten, (r, v) => r.ClumpFlatten = v, Clumps),
+        new("clumpSize", "Clump size", "Foliage", 0.05f, 8, 0.01f, r => r.ClumpSize, (r, v) => r.ClumpSize = v, r => r.Foliage is FoliageKind.Clumps or FoliageKind.Bodies),
+        new("flatten", "Clump height", "Foliage", 0.05f, 1.5f, 0.01f, r => r.ClumpFlatten, (r, v) => r.ClumpFlatten = v, r => Clumps(r) || r.Foliage == FoliageKind.Bodies),
         new("density", "Leaf density", "Foliage", 0.05f, 1, 0.01f, r => r.Density, (r, v) => r.Density = v, Cards),
         new("leafSize", "Leaf size", "Foliage", 0.01f, 6, 0.01f, r => r.LeafSize, (r, v) => r.LeafSize = v, r => Cards(r) || Leaves(r)),
         new("leafCount", "Leaves per stem", "Foliage", 1, 80, 1, r => r.LeafCount, (r, v) => r.LeafCount = (int)v, Leaves),
 
-        new("flowerSize", "Flower size", "Flowers", 0, 1, 0.01f, r => r.FlowerSize, (r, v) => r.FlowerSize = v, r => r.Foliage is FoliageKind.Leaves or FoliageKind.None),
-        new("petals", "Petals", "Flowers", 3, 16, 1, r => r.PetalCount, (r, v) => r.PetalCount = (int)v, r => r.FlowerSize > 0 && r.Foliage is (FoliageKind.Leaves or FoliageKind.None)),
+        new("flowerSize", "Flower size", "Flowers", 0, 1, 0.01f, r => r.FlowerSize, (r, v) => r.FlowerSize = v, CanFlower),
+        new("petals", "Petals", "Flowers", 3, 16, 1, r => r.PetalCount, (r, v) => r.PetalCount = (int)v, HasFlowers),
 
         new("colorVar", "Colour variation", "Colour", 0, 0.5f, 0.01f, r => r.ColorVariation, (r, v) => r.ColorVariation = v, Always),
 
@@ -73,7 +77,7 @@ public static class PlantParameters
         new("stiltHeight", "Root height", "Roots", 0.02f, 0.6f, 0.01f, r => r.StiltHeight, (r, v) => r.StiltHeight = v, Stilts),
         new("stiltSpread", "Root spread", "Roots", 0.02f, 0.6f, 0.01f, r => r.StiltSpread, (r, v) => r.StiltSpread = v, Stilts),
         new("weep", "Weep", "Foliage", 0, 3, 0.01f, r => r.Weep, (r, v) => r.Weep = v, r => r.Foliage == FoliageKind.Clumps),
-        new("frondWidth", "Frond width", "Foliage", 0.02f, 0.8f, 0.01f, r => r.FrondWidth, (r, v) => r.FrondWidth = v, r => r.Foliage == FoliageKind.Fronds),
+        new("frondWidth", "Frond width", "Foliage", 0.02f, 0.8f, 0.01f, r => r.FrondWidth, (r, v) => r.FrondWidth = v, r => r.Foliage == FoliageKind.Fronds || r.Vine == VineForm.Water),
         new("frondDroop", "Frond droop", "Foliage", 0, 2, 0.01f, r => r.FrondDroop, (r, v) => r.FrondDroop = v, r => r.Foliage == FoliageKind.Fronds),
         new("vineRadius", "Pillar radius", "Shape", 0.03f, 3, 0.01f, r => r.VineRadius, (r, v) => r.VineRadius = v, r => r.Vine == VineForm.Pole),
         new("heart", "Flower heart", "Flowers", 0.1f, 0.8f, 0.01f, r => r.HeartSize, (r, v) => r.HeartSize = v, HasFlowers),
@@ -85,6 +89,12 @@ public static class PlantParameters
         new("fruitCap", "Cap leaves", "Fruit", -3, 3, 0.05f, r => r.FruitCap, (r, v) => r.FruitCap = v, HasFruit),
         new("fruitRibs", "Ribs", "Fruit", 0, 1, 0.01f, r => r.FruitRibs, (r, v) => r.FruitRibs = v, r => HasFruit(r) && r.FruitShape != FruitShape.Cluster),
         new("fruitShown", "Out of the soil", "Fruit", 0.05f, 1, 0.01f, r => r.FruitShown, (r, v) => r.FruitShown = v, r => HasFruit(r) && r.FruitPlace == FruitPlace.Root),
+        new("current", "Current", "Water", 0, 1, 0.01f, r => r.Current, (r, v) => r.Current = v, InWater),
+        new("padRim", "Leaf rim", "Water", 0, 0.3f, 0.01f, r => r.PadRim, (r, v) => r.PadRim = v, r => r.Foliage == FoliageKind.Pads),
+        new("stiff", "Rigid", "Water", 0, 1, 1, r => r.Stiff, (r, v) => r.Stiff = (int)v, r => r.Stiff > 0 || r.Foliage == FoliageKind.Bodies || IsBare(r)),
+        new("planar", "Flat fan", "Branches", 0, 1, 0.01f, r => r.Planar, (r, v) => r.Planar = v, Branches),
+        new("flowerCup", "Flower cup", "Flowers", 0, 1, 0.01f, r => r.FlowerCup, (r, v) => r.FlowerCup = v, HasFlowers),
+        new("blooms", "Blooming stems", "Flowers", 0, 80, 1, r => r.BloomCount, (r, v) => r.BloomCount = (int)v, r => r.StemCount > 1 && (HasFlowers(r) || HasFruit(r) && r.FruitPlace == FruitPlace.Tip)),
     ];
 
     /// <summary>
@@ -99,7 +109,7 @@ public static class PlantParameters
         foreach (var p in All)
         {
             float amount = rng.Signed(); // always drawn, so a lock never changes the other parameters
-            if (!p.AppliesTo(source) || p.Key is "levels" or "voxels" or "outline" || locked?.Contains(p.Key) == true) continue;
+            if (!p.AppliesTo(source) || p.Key is "levels" or "voxels" or "outline" or "stiff" || locked?.Contains(p.Key) == true) continue;
             float value = p.Get(source);
             // Relative, so grass blades don't suddenly become a metre thick.
             float reach = p.Min < 0 ? (p.Max - p.Min) * (p.Group == "Fruit" ? 0.05f : 0.3f) : value;

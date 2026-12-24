@@ -18,6 +18,13 @@ public sealed partial class Mesher
             float size = s.Size * grow, tint = Vary(s.Key);
             // Larger cards tilt deeper: keep them out of the wall.
             var at = s.Position + Vine.Outward(_r, s.Position, s.Key) * (_style.Solid ? 0 : (size - s.Size) * 0.2f);
+            if (_r.Vine == VineForm.Water)
+            {
+                // Smooth ribbons in every style: a cutout would mostly be water.
+                var blade = Color(s.Position) * tint;
+                AddWaterBlade(s.Position - s.Tip * (s.Size * 0.5f), s.Tip, size, size * _r.FrondWidth * 0.5f, blade * 0.75f, blade, Math.Clamp(budget / (keep * 2), 1, 3), s.Key);
+                continue;
+            }
             if (_style.Solid)
             {
                 var leaf = Color(at) * tint;
@@ -38,6 +45,32 @@ public sealed partial class Mesher
             float t = _r.Vine == VineForm.Ground ? new Vector2(p.X, p.Z).Length() / MathF.Max(max.X, 1e-3f) : (p.Y - min.Y) / MathF.Max(max.Y - min.Y, 1e-3f);
             return Vector3.Lerp(_foliageColor, _foliageTop, Math.Clamp(t, 0, 1));
         }
+    }
+
+    /// <summary>A long wavy leaf that hangs in the water on its edge, so light reaches both of its sides.</summary>
+    /// <param name="pairs">Points between root and tip on either edge; each pair costs two triangles.</param>
+    private void AddWaterBlade(Vector3 start, Vector3 dir, float length, float width, Vector3 baseColor, Vector3 tipColor, int pairs, ulong key)
+    {
+        var rng = new Rng(key ^ 0xB1ADE);
+        var side = Geo.SafeNormalize(Vector3.Cross(dir, Vector3.UnitY), Vector3.UnitX);
+        var across = Vector3.Normalize(Vector3.Cross(side, dir) + side * rng.Range(-0.6f, 0.6f));
+        var face = Vector3.Normalize(Vector3.Cross(across, dir));
+        float wave = rng.Range(0, MathF.Tau);
+        int left = _mesh.Add(start, Facing(0), baseColor, SolidAt, 0.3f), right = left;
+        for (int i = 1; i <= pairs; i++)
+        {
+            float t = i / (pairs + 1f), half = width * (pairs == 1 ? 1 : MathF.Pow(MathF.Sin(MathF.PI * MathF.Pow(t, 0.8f)), 0.6f));
+            var at = At(t);
+            var color = Vector3.Lerp(baseColor, tipColor, t);
+            int l = _mesh.Add(at - across * half, Facing(-0.35f), color, SolidAt, 0.3f + 0.5f * t), r = _mesh.Add(at + across * half, Facing(0.35f), color, SolidAt, 0.3f + 0.5f * t);
+            _mesh.Triangle(left, r, l);
+            if (left != right) _mesh.Triangle(left, right, r);
+            (left, right) = (l, r);
+        }
+        _mesh.Triangle(left, right, _mesh.Add(At(1), Facing(0), tipColor, SolidAt, 0.8f));
+
+        Vector3 At(float t) => start + dir * (length * t) + face * (length * 0.06f * (MathF.Sin(wave + t * 5) - MathF.Sin(wave)));
+        Vector3 Facing(float bulge) => Vector3.Normalize(new Vector3(face.X, face.Y * 0.4f, face.Z) + across * bulge);
     }
 
     /// <summary>A wall doesn't sway, so only the leaves flutter. What hangs swings at its lower end.</summary>

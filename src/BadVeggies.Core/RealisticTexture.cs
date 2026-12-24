@@ -48,7 +48,8 @@ internal static class RealisticTexture
     private static void DrawLeaves(LeafTexture.Motif motif, byte[] albedo, byte[] normal)
     {
         const int samples = 2;
-        var leaves = Layout(motif);
+        bool whole = motif is LeafTexture.Motif.Mat or LeafTexture.Motif.Pad;
+        var leaves = whole ? [] : Layout(motif);
         // Rows of tiles, so that every pixel only looks at the leaves near it.
         const int tiles = 16;
         var near = new List<Leaf>[tiles * tiles];
@@ -73,7 +74,7 @@ internal static class RealisticTexture
                 for (int s = 0; s < samples * samples; s++)
                 {
                     var p = new Vector2((x + (s % samples + 0.5f) / samples) / Size, (y + (s / samples + 0.5f) / samples) / Size) * 2 - Vector2.One;
-                    if (!Sample(mine, p, out var c, out var n)) continue;
+                    if (!(whole ? Floating(motif, p, out var c, out var n) : Sample(mine, p, out c, out n))) continue;
                     color += c; facing += n; hits++;
                 }
                 int o = (y * Size * 2 + x) * 4;
@@ -81,6 +82,32 @@ internal static class RealisticTexture
                 PutNormal(normal, o, hits > 0 ? facing / hits : Vector3.UnitZ);
             }
         });
+    }
+
+    /// <summary>Leaves seen from straight above: a sheet of duckweed, or one lily leaf that fills the square.</summary>
+    private static bool Floating(LeafTexture.Motif motif, Vector2 p, out Vector3 color, out Vector3 normal)
+    {
+        if (motif == LeafTexture.Motif.Mat)
+        {
+            float light = LeafTexture.MatSample(p, 34, out var d, out float hue);
+            normal = new Vector3(d.X * 0.5f, -d.Y * 0.5f, 1);
+            color = Vector3.Lerp(Vector3.One, hue < 0 ? new Vector3(1.05f, 1, 0.7f) : new Vector3(0.8f, 0.92f, 0.85f), MathF.Abs(hue)) * light;
+            return light > 0;
+        }
+        // Veins fan out from the stalk and fork on the way.
+        float r = p.Length(), a = MathF.Atan2(p.Y, p.X) / MathF.Tau + 0.5f;
+        float vein = 0, slope = 0;
+        foreach (var (count, from) in new[] { (13, 0f), (26, 0.45f), (52, 0.75f) })
+        {
+            float x = (a * count + 0.06f * MathF.Sin(r * 9 + count)) % 1 - 0.5f, wide = 0.028f * count / MathF.Max(r, 0.08f) / 6.3f;
+            float line = MathF.Exp(-x * x / (wide * wide)) * Step(from, from + 0.12f, r);
+            if (line > vein) (vein, slope) = (line, x / wide * line);
+        }
+        float patches = Fractal(p.X * 0.5f + 0.5f, p.Y * 0.5f + 0.5f, 6, 6, 4, 61);
+        var around = r > 1e-4f ? new Vector2(-p.Y, p.X) / r : Vector2.Zero;
+        normal = new Vector3(around.X * slope * 0.5f, -around.Y * slope * 0.5f, 1);
+        color = Vector3.Lerp(new Vector3(0.9f, 0.92f, 0.88f), new Vector3(1.06f, 1.04f, 0.8f), vein * 0.8f) * (0.72f + 0.35f * patches - 0.12f * MathF.Pow(MathF.Min(r, 1), 6));
+        return true;
     }
 
     private static List<Leaf> Layout(LeafTexture.Motif motif)
@@ -308,6 +335,20 @@ internal static class RealisticTexture
                 float dash = Fractal(u, v, 7, 56, 1, 13), scar = Fractal(u, v, 5, 7, 3, 17);
                 float dark = MathF.Max(Step(0.7f, 0.78f, dash), Step(0.66f, 0.74f, scar));
                 return (0.2f - 0.12f * dark + 0.06f * grain, Vector3.Lerp(new Vector3(0.97f, 0.95f, 0.92f) * (0.84f + 0.1f * patches + 0.08f * grain), new Vector3(0.2f, 0.18f, 0.17f), dark));
+            }
+            case BarkKind.Polyps:
+            {
+                // A little cup for every animal.
+                var (inner, id) = Cells(u, v, 22, 25);
+                float cup = Step(0.05f, 0.5f, inner), mouth = Step(0.75f, 0.95f, inner);
+                return (0.35f * cup - 0.2f * mouth + 0.05f * grain, new Vector3(0.96f, 0.94f, 0.92f) * (0.62f + 0.32f * cup - 0.18f * mouth + 0.08f * id));
+            }
+            case BarkKind.Maze:
+            {
+                // Where smooth noise crosses its middle: lines that wind about and never end.
+                float bend = Fractal(u, v, 5, 5, 2, 71) - 0.5f, line = MathF.Abs(Noise(u + bend * 0.05f, v + bend * 0.05f, 13, 15, 73) * 2 - 1);
+                float ridge = Step(0.05f, 0.4f, line);
+                return (0.6f * ridge + 0.06f * grain, Vector3.Lerp(new Vector3(0.45f, 0.5f, 0.42f), new Vector3(0.98f, 0.95f, 0.9f), ridge) * (0.82f + 0.2f * grain));
             }
             case BarkKind.Ringed:
             {

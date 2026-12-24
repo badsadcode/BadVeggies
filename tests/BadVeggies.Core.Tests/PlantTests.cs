@@ -184,7 +184,7 @@ public class PlantTests
     [Fact]
     public void VinesStayOnTheSurfaceTheyHoldOnTo()
     {
-        var vines = Species.All.Where(r => r.Vine != VineForm.None).ToList();
+        var vines = Species.All.Where(r => r.Vine is not (VineForm.None or VineForm.Water)).ToList();
         Assert.NotEmpty(vines);
         foreach (var preset in vines)
             foreach (var style in Enum.GetValues<PlantStyle>().Where(s => s != PlantStyle.Voxel)) // cubes are as thick as they are
@@ -212,6 +212,71 @@ public class PlantTests
         var mesh = Mesh(recipe, recipe.TriangleBudget);
         Assert.True(mesh.Vertices.Where(v => v.Position.Y > recipe.Height * 0.95f).All(v => v.Wind.X < 0.02f));
         Assert.True(mesh.Vertices.MinBy(v => v.Position.Y).Wind.X > 0.8f);
+    }
+
+    /// <summary>The origin is the water's surface, so a lily fits any depth. Nothing may hang below or drift in the wind.</summary>
+    [Fact]
+    public void FloatingLeavesLieOnTheWater()
+    {
+        foreach (var preset in Species.All.Where(r => r.Foliage == FoliageKind.Pads))
+            foreach (var style in Enum.GetValues<PlantStyle>())
+            {
+                var recipe = preset.Clone().Restyle(style);
+                foreach (var lod in Plant.Generate(recipe).Lods)
+                {
+                    float block = style == PlantStyle.Voxel ? recipe.BaseSpread * 0.5f : 0;
+                    Assert.True(lod.Mesh.Vertices.Min(v => v.Position.Y) > -0.03f * recipe.BaseSpread - block - 0.01f, $"{preset.Name} {style} {lod.Label} hangs below the water");
+                    if (style != PlantStyle.Voxel) Assert.All(lod.Mesh.Vertices.Where(v => v.Position.Y < 0.02f * recipe.Height), v => Assert.True(v.Wind.X < 0.05f));
+                }
+            }
+    }
+
+    /// <summary>Lily leaves have to be lit from above, not from below.</summary>
+    [Fact]
+    public void FloatingLeavesFaceTheSky()
+    {
+        var recipe = Recipe("Frogbit", PlantStyle.Stylized);
+        recipe.FlowerSize = 0;
+        recipe.StemCount = 1;
+        var mesh = Mesh(recipe, recipe.TriangleBudget);
+        int up = 0, down = 0;
+        for (int i = 0; i < mesh.Indices.Length; i += 3)
+        {
+            Vector3 a = mesh.Vertices[mesh.Indices[i]].Position, b = mesh.Vertices[mesh.Indices[i + 1]].Position, c = mesh.Vertices[mesh.Indices[i + 2]].Position;
+            var n = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+            if (n.Y > 0.9f) up++; else if (n.Y < -0.9f) down++;
+        }
+        Assert.True(up > 50 && down == 0, $"{up} up, {down} down");
+    }
+
+    [Theory]
+    [InlineData("Giant Kelp")]
+    [InlineData("Water Crowfoot")]
+    public void WaterWeedsHoldOnAtTheBottomAndFollowTheCurrent(string species)
+    {
+        var recipe = Recipe(species, PlantStyle.Stylized);
+        var mesh = Mesh(recipe, recipe.TriangleBudget);
+        Assert.All(mesh.Vertices, v => Assert.True(v.Position.Y > -recipe.LeafSize));
+        Assert.All(mesh.Vertices.Where(v => v.Position.Y < 0.02f * recipe.Height), v => Assert.True(v.Wind.X < 0.05f));
+        Assert.True(mesh.Vertices.MaxBy(v => v.Position.Y).Wind.X > 0.9f);
+        float Drift(float current)
+        {
+            var r = recipe.Clone();
+            r.Current = current;
+            return Mesh(r, r.TriangleBudget).Vertices.Average(v => v.Position.X);
+        }
+        Assert.True(Drift(0.8f) > Drift(0) + 0.2f * recipe.Height);
+    }
+
+    [Fact]
+    public void CoralsStandStill()
+    {
+        var corals = Species.All.Where(r => r.Stiff > 0).ToList();
+        Assert.True(corals.Count >= 8);
+        foreach (var preset in corals)
+            foreach (var style in Enum.GetValues<PlantStyle>())
+                foreach (var lod in Plant.Generate(preset.Clone().Restyle(style)).Lods)
+                    Assert.All(lod.Mesh.Vertices, v => Assert.Equal(Vector2.Zero, v.Wind));
     }
 
     [Fact]
