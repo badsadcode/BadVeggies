@@ -8,6 +8,8 @@ uniform sampler2D waves : filter_linear_mipmap_anisotropic, repeat_enable; // sl
 uniform vec3 absorption = vec3(0.42, 0.11, 0.085);
 uniform vec3 scatter : source_color = vec3(0.02, 0.09, 0.10);
 
+uniform sampler2D height_map : filter_nearest, repeat_disable;
+uniform float world_width = 8192.0;
 uniform vec3 water_light; // colour of the deep, seen from below
 
 varying vec3 world;
@@ -60,7 +62,9 @@ void fragment() {
 	ALBEDO = scatter * (1.0 - pass);
 
 	// Foam where it gets shallow.
-	float level = (INV_VIEW_MATRIX * vec4(bed, 1.0)).y;
+	// Only the bed counts: a frog under the surface is no beach.
+	vec3 ground = (INV_VIEW_MATRIX * vec4(bed, 1.0)).xyz;
+	float level = min(ground.y, land_height(height_map, world_width, ground.xz));
 	float shallow = 1.0 - smoothstep(0.0, 0.75, -level);
 	float lap = texture(waves, world.xz / 5.0 + wind_time * 0.03).b + 0.35 * sin(level * 9.0 + wind_time * 1.1);
 	float foam = shallow * smoothstep(0.52, 0.8, lap * (0.6 + shallow * 0.6));

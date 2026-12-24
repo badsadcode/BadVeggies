@@ -20,7 +20,7 @@ public sealed record AnimalLevel(ArrayMesh Mesh, float From, float To);
 public sealed class AnimalModel
 {
     /// <summary>Everything the demo plays. Attacks and deaths are in the files, but nobody here fights.</summary>
-    private static readonly string[] Played = ["Idle", "Walk", "Trot", "Run", "Eat", "Look", "Fly", "Glide", "TakeOff", "Land", "Swim", "Crow", "Trumpet"];
+    private static readonly string[] Played = ["Idle", "Walk", "Trot", "Run", "Eat", "Look", "Fly", "Glide", "TakeOff", "Land", "Swim", "Crow", "Trumpet", "Croak", "Roost"];
 
     public required string Name { get; init; }
     public required IReadOnlyList<AnimalLevel> Levels { get; init; }
@@ -119,7 +119,7 @@ public sealed class AnimalModel
                 foreach (var part in root.GetProperty("meshes")[node.GetProperty("mesh").GetInt32()].GetProperty("primitives").EnumerateArray())
                 {
                     AddSurface(mesh, part);
-                    if (levels.Count == 0) (box, range) = (mesh.GetAabb(), Math.Clamp(Math.Max(mesh.GetAabb().Size.Y, mesh.GetAabb().Size.Z) * 220, 70, 460));
+                    if (levels.Count == 0) (box, range) = (mesh.GetAabb(), Math.Clamp(mesh.GetAabb().Size[(int)mesh.GetAabb().GetLongestAxisIndex()] * 220, clips.ContainsKey("Fly") ? 70 : 25, 460));
                     bool cutout = root.GetProperty("materials")[part.GetProperty("material").GetInt32()].TryGetProperty("alphaMode", out _);
                     var material = new ShaderMaterial { Shader = ShaderFor(cutout && fur != null) };
                     material.SetShaderParameter("poses", poses);

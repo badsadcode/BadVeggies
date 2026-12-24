@@ -187,6 +187,31 @@ public sealed partial class Homes : Node3D
 
     private IEnumerable<Home> Around(Vector3 p) => _homes.Where(h => new Vector2(p.X - h.At.Origin.X, p.Z - h.At.Origin.Z).Length() < 12);
 
+    /// <summary>For each barn and the chapel, places under one of its beams, the middle of the colony first.</summary>
+    public List<List<Vector3>> Lofts()
+    {
+        var lofts = new List<List<Vector3>>();
+        foreach (var home in _homes.Where(h => h.Model.StartsWith("Barn") || h.Model == "Chapel"))
+        {
+            var beams = new List<Vector3>();
+            foreach (var room in home.Inside.Rooms)
+                for (float x = 0.4f - room.Half.X; x < room.Half.X - 0.3f; x += 0.06f)
+                    for (float z = 0.4f - room.Half.Y; z < room.Half.Y - 0.3f; z += 0.06f)
+                    {
+                        float Ceiling(float dx, float dz) => home.Inside.Solids.Ceiling(new Vector3(room.Middle.X + x + dx, room.Middle.Y + 2.4f, room.Middle.Z + z + dz));
+                        float up = Ceiling(0, 0);
+                        // The roof slopes, beams don't.
+                        if (float.IsFinite(up) && Level(0.05f, 0) && Level(-0.05f, 0) && Level(0, 0.05f) && Level(0, -0.05f)) beams.Add(new Vector3(room.Middle.X + x, up, room.Middle.Z + z));
+
+                        bool Level(float dx, float dz) => Math.Abs(Ceiling(dx, dz) - up) < 0.01f;
+                    }
+            if (beams.Count == 0) continue;
+            var middle = beams[beams.Count / 3];
+            lofts.Add([.. beams.Where(b => Math.Abs(b.Y - middle.Y) < 0.05f).OrderBy(b => b.DistanceSquaredTo(middle)).Take(60).Select(b => home.At * b)]);
+        }
+        return lofts;
+    }
+
     /// <summary>The share of daylight and the firelight at a point in a room, or null under the open sky.</summary>
     public (float Day, float Fire)? LightAt(Vector3 p)
     {

@@ -157,6 +157,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
     }
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), bool> _felled = [];
+    public bool Felled((int, int) spot) => _felled.ContainsKey(spot);
 
     /// <summary>From now on nothing grows there. Whoever draws the spot already has to be told, see <see cref="PlantField.Hide"/>.</summary>
     /// Whatever hangs on the tree goes with it.

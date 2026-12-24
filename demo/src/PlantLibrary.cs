@@ -14,6 +14,8 @@ public sealed record Species(string Name, IReadOnlyList<Level> Levels, float Ran
     public bool Giant { get; init; }
     /// <summary>Places under its crown that something could hang from.</summary>
     public IReadOnlyList<Vector3> Perches { get; init; } = [];
+    /// <summary>Undersides of its branches, and how much the wind bends each.</summary>
+    public IReadOnlyList<(Vector3 At, float Bend)> Branches { get; init; } = [];
     /// <summary>What there is to pick, if anything.</summary>
     public Harvest? Harvest { get; init; }
     /// <summary>What it falls apart into. Null if an axe is no use.</summary>
@@ -117,7 +119,7 @@ public static class PlantLibrary
             from = to;
         }
         if (levels.Count == 0) throw new FileNotFoundException($"No plant called '{name}' in res://plants. Run make-plants.ps1.");
-        return new Species(name, levels, range, height, width) { Giant = giant, Harvest = harvest, Chopped = ground ? null : LoadChopped(name), Perches = ground || float.IsFinite(range) ? [] : Perches(levels[0].Mesh, height, width) };
+        return new Species(name, levels, range, height, width) { Giant = giant, Harvest = harvest, Chopped = ground ? null : LoadChopped(name), Perches = ground || float.IsFinite(range) ? [] : Perches(levels[0].Mesh, height, width), Branches = ground || float.IsFinite(range) ? [] : Branches(levels[0].Mesh, height, width) };
     }
 
     /// <summary>Average colours of the fruit and of the leaves, to paint one over with the other in the far picture.</summary>
@@ -133,6 +135,19 @@ public static class PlantLibrary
             var some = colours.Where((_, i) => which(i)).ToList();
             return some.Count == 0 ? Colors.Black : new Color(some.Average(c => c.R), some.Average(c => c.G), some.Average(c => c.B));
         }
+    }
+
+    private static List<(Vector3, float)> Branches(Mesh mesh, float height, float width)
+    {
+        var arrays = mesh.SurfaceGetArrays(0);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        var wind = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+        float side = width / 9;
+        return [.. Enumerable.Range(0, points.Length)
+            .Where(i => wind[i].Y < 0.02f && normals[i].Y < -0.45f && points[i].Y > height * 0.2f && new Vector2(points[i].X, points[i].Z).Length() > width * 0.07f)
+            .GroupBy(i => (Mathf.FloorToInt(points[i].X / side), Mathf.FloorToInt(points[i].Z / side)))
+            .Select(g => g.MinBy(i => points[i].Y)).OrderBy(i => points[i].Y).Take(16).Select(i => (points[i], wind[i].X))];
     }
 
     private static List<Vector3> Perches(Mesh mesh, float height, float width)

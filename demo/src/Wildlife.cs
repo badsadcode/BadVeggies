@@ -17,15 +17,24 @@ public sealed class Wildlife : IDisposable
     private readonly Rid _scenario;
     private readonly uint _seed;
     private Vector3 _last = Vector3.Inf, _seen;
-    private float _pace;
+    private readonly Func<Vector3, float?> _light;
+    private float _pace, _hour = 12;
 
     /// <param name="stretch">Multiplies the exported switch distances.</param>
-    public Wildlife(Rid scenario, Footing ground, uint seed, float stretch)
+    /// <param name="lofts">Where bats may sleep in the village.</param>
+    /// <param name="light">Share of daylight at a point in a house, null outside.</param>
+    public Wildlife(Rid scenario, Footing ground, uint seed, float stretch, List<List<Vector3>> lofts, Func<Vector3, float?> light)
     {
+        _light = light;
         (_scenario, _ground, _seed) = (scenario, ground, seed);
         foreach (var finish in Habitats.Everyone.AsParallel().Select(name => AnimalModel.Read(name, stretch)).ToList()) { var model = finish(); _models[model.Name] = model; }
         int n = 0;
         foreach (var (mix, x, z, radius) in Habitats.Village) _village.Add(Gather(new Troop(mix), new Vector2(x, z), radius, true, n++, -1000));
+        for (int i = 0; i < lofts.Count; i += 2)
+        {
+            var middle = lofts[i].Aggregate((a, b) => a + b) / lofts[i].Count;
+            _village.Add(Gather(new Troop(Habitats.Lofts[i / 2 % Habitats.Lofts.Length]), new Vector2(middle.X, middle.Z), 10, false, i, -2000, [.. lofts[i].Select(p => new Perch(p, null))]));
+        }
     }
 
     public IReadOnlyDictionary<string, AnimalModel> Models => _models;
@@ -38,20 +47,26 @@ public sealed class Wildlife : IDisposable
     public int Shown { get; private set; }
     /// <summary>For pictures: nobody moves by themselves.</summary>
     public bool Frozen { get; set; }
+    /// <summary>For pictures: nobody notices the viewer.</summary>
+    public bool Unseen { get; set; }
     /// <summary>Nobody is there at all.</summary>
     public bool Away { get; set; }
 
     /// <param name="flying">Somebody high up isn't heard as much.</param>
-    public void Update(Vector3 viewer, bool flying, float delta)
+    public void Update(Vector3 viewer, bool flying, float hour, float delta)
     {
         if (Away) return;
+        _hour = hour;
         if (new Vector2(viewer.X - _last.X, viewer.Z - _last.Z).Length() > 12) { _last = viewer; Settle(viewer); }
         if (!Frozen && delta > 0)
         {
             float pace = new Vector2(viewer.X - _seen.X, viewer.Z - _seen.Z).Length() / delta;
             if (pace < 90) _pace = Mathf.Lerp(_pace, pace, 1 - MathF.Exp(-4 * delta)); // faster is a jump to somewhere else
-            var threat = new Threat(viewer + Vector3.Down * (flying ? 0 : 1.75f), Math.Clamp(_pace / 4.2f, 0.4f, 1.8f) * (flying ? 0.6f : 1));
+            var threat = new Threat(viewer + Vector3.Down * (flying ? 0 : 1.75f) + Vector3.Up * (Unseen ? 9000 : 0), Math.Clamp(_pace / 4.2f, 0.4f, 1.8f) * (flying ? 0.6f : 1), hour);
             foreach (var herd in Herds) Step(herd, threat, viewer, delta);
+            // Only bats go indoors.
+            foreach (var bat in _village.SelectMany(h => h.Members))
+                if (bat.Manner.Nocturnal) bat.Shade = bat.Position.DistanceSquaredTo(viewer) < 80 * 80 ? _light(bat.Position + Vector3.Down * 0.2f) ?? 1 : 1;
         }
         _seen = viewer;
         Draw(viewer);
@@ -117,7 +132,9 @@ public sealed class Wildlife : IDisposable
             var manner = Habitats.Of(troop.Members.First().Name, false);
             if (shore && h > 0.25f != (h < 0) && !manner.Floats && !manner.Swims) continue;
             if (!_ground.Free(manner, at.X, at.Y, 0.3f)) continue;
-            herds.Add(Gather(troop, at, manner.Nature == Nature.Crawler ? 9 : 14, false, x, z));
+            var perches = manner.Nocturnal ? _ground.Perches(at.X, at.Y, 26) : null;
+            if (perches is { Count: < 3 }) continue;
+            herds.Add(Gather(troop, at, manner.Nature == Nature.Crawler ? 9 : 14, false, x, z, perches));
         }
         return herds;
     }
@@ -130,7 +147,7 @@ public sealed class Wildlife : IDisposable
     }
 
     /// <summary>Puts a troop somewhere.</summary>
-    public Herd Gather(Troop troop, Vector2 at, float radius, bool village, int x, int z)
+    public Herd Gather(Troop troop, Vector2 at, float radius, bool village, int x, int z, List<Perch>? perches = null)
     {
         var herd = new Herd(at, radius) { Restless = 20 + Noise.Random(x, z, _seed + 201) * 40 };
         int seed = (int)Noise.Hash(x, z, _seed + 202);
@@ -150,6 +167,16 @@ public sealed class Wildlife : IDisposable
                     break;
                 }
                 var animal = new Animal(_models[name], manner, _ground, herd, spot, dice.Next());
+                if (perches != null)
+                {
+                    // Close together, but not on each other's toes.
+                    float apart = animal.Model.Box.Size.Z * 0.9f;
+                    var free = perches.Where(p => herd.Members.All(m => m.Perch is not { } taken || taken.Still.DistanceTo(p.Still) > apart)).ToList();
+                    if (free.Count == 0) { herd.Members.Remove(animal); break; }
+                    animal.Hang(free[Math.Min(dice.Next(3), free.Count - 1)]);
+                    if (_hour is > 19 or < 5) animal.Soar();
+                    continue;
+                }
                 if (manner.Flies && !village && dice.NextSingle() < (name == "eagle" ? 0.8f : name == "seagull" ? 0.45f : 0.1f)) animal.Soar();
             }
         }

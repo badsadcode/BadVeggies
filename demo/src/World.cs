@@ -95,6 +95,7 @@ public sealed partial class World : Node3D
 
 		var water = _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
 		water.SetShaderParameter("waves", ImageTexture.CreateFromImage(waves));
+		water.SetShaderParameter("height_map", _terrain.HeightMap);
 		AddChild(_water = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(48000, 48000), SubdivideWidth = 24, SubdivideDepth = 24 }, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
 		var planting = _planting = new Planting(island, village, Seed, Quality);
@@ -119,7 +120,7 @@ public sealed partial class World : Node3D
 			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		if (Capture.Option("--houses") is { } houses && Capture.Option("--shots") is { } rooms)
 			_houseTour = new HouseTour(rooms, houses, float.Parse(Capture.Option("--hour") ?? "15", System.Globalization.CultureInfo.InvariantCulture));
-		_wildlife = new Wildlife(scenario, new Footing(island, village, planting, rocks), Seed, Quality * 2.6f);
+		_wildlife = new Wildlife(scenario, new Footing(island, village, planting, rocks), Seed, Quality * 2.6f, _homes.Lofts(), p => _homes.LightAt(p)?.Day);
 		_explorer.Crowd = _wildlife.PushOut;
 		_wildlife.Away = Capture.Option("--animals") == "none"; // to measure what they cost
 		if (Capture.Option("--animals") is { } animals and not "none" && Capture.Option("--shots") is { } zoo) _animalTour = new AnimalTour(zoo, animals);
@@ -144,7 +145,7 @@ public sealed partial class World : Node3D
 		_homes.Update(viewer, step);
 		bool loading = _curtain.Visible;
 		foreach (var field in _fields) field.Update(viewer, loading ? 400 : 24);
-		_wildlife.Update(viewer, _explorer.Flying, loading ? 0 : step);
+		_wildlife.Update(viewer, _explorer.Flying, _atmosphere.Hour, loading ? 0 : step);
 		bool settled = _fields.All(f => f.Settled);
 		if (loading)
 		{

@@ -1,7 +1,7 @@
 // Every animal. Its bones come from a texture that holds all of its movements, so thousands of them need no skeletons.
 // CUSTOM0 has the four bones of a vertex and CUSTOM1 their weights. INSTANCE_CUSTOM is, in this order: how far through the
 // movement it is (0..1), the same for the movement before, both movements as now + 16 * before, and a tint from 0 to 63
-// plus how much of the new movement shows already.
+// plus how much of the new movement shows already. The third also has 256 * how dark it is there, 0 to 15.
 //   FUR   tufts of hair, cut out of a texture
 #include "common.gdshaderinc"
 
@@ -14,7 +14,7 @@ uniform sampler2D fur : source_color, filter_linear_mipmap_anisotropic, repeat_e
 #endif
 
 varying vec3 world;
-varying flat vec2 self;     // tint, dither (-1..0 fading in, 0..1 fading out, 2 = solid)
+varying flat vec3 self;     // tint, dither (-1..0 fading in, 0..1 fading out, 2 = solid), share of daylight
 
 mat4 row_of(int row, ivec4 bones, vec4 weights) {
 	mat4 sum = mat4(vec4(0.0), vec4(0.0), vec4(0.0), vec4(0.0));
@@ -43,13 +43,14 @@ void vertex() {
 
 	ivec4 bones = ivec4(CUSTOM0 * 255.0 + 0.5);
 	vec4 weights = CUSTOM1 / max(dot(CUSTOM1, vec4(1.0)), 0.001);
-	float now = mod(INSTANCE_CUSTOM.z, 16.0), before = floor(INSTANCE_CUSTOM.z / 16.0), shows = fract(INSTANCE_CUSTOM.w);
+	float now = mod(INSTANCE_CUSTOM.z, 16.0), before = mod(floor(INSTANCE_CUSTOM.z / 16.0), 16.0), shows = fract(INSTANCE_CUSTOM.w);
 	mat4 pose = moment(now, INSTANCE_CUSTOM.x, bones, weights);
 	if (shows < 0.99) pose = moment(before, INSTANCE_CUSTOM.y, bones, weights) * (1.0 - shows) + pose * shows;
 	VERTEX = (vec4(VERTEX, 1.0) * pose).xyz;
 	NORMAL = normalize((vec4(NORMAL, 0.0) * pose).xyz);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	self = vec2(floor(INSTANCE_CUSTOM.w) / 63.0, dither);
+	float lit = 1.0 - floor(INSTANCE_CUSTOM.z / 256.0) / 15.0;
+	self = vec3(floor(INSTANCE_CUSTOM.w) / 63.0, dither, lit * lit);
 }
 
 void fragment() {
@@ -66,12 +67,13 @@ void fragment() {
 #endif
 	// No two coats are the same shade.
 	ALBEDO = color * mix(vec3(0.86, 0.85, 0.84), vec3(1.12, 1.09, 1.04), self.x);
+	AO = self.z;
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.25;
 }
 
 void light() {
-	float shade = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_shadow(world) : 1.0);
+	float shade = self.z * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_shadow(world) : 1.0);
 	float facing = dot(NORMAL, LIGHT);
 	// Light creeps a little around a coat.
 	float wrap = max((facing + 0.15) / 1.15, 0.0);

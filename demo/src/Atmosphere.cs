@@ -27,6 +27,7 @@ public sealed partial class Atmosphere : Node3D
     public Atmosphere(Image cloudMap, ImageTexture3D cloudDetail)
     {
         _cloudMap = ImageTexture.CreateFromImage(cloudMap);
+        Wind.Load(cloudMap);
         RenderingServer.GlobalShaderParameterSet("cloud_map", _cloudMap);
         _sky.SetShaderParameter("cloud_detail", cloudDetail);
         Environment = new Godot.Environment
@@ -95,7 +96,7 @@ public sealed partial class Atmosphere : Node3D
         _sun.LookAtFromPosition(Vector3.Zero, -direction, Vector3.Up);
 
         RenderingServer.GlobalShaderParameterSet("sun_direction", direction);
-        RenderingServer.GlobalShaderParameterSet("wind_time", (float)(_time % 3600));
+        RenderingServer.GlobalShaderParameterSet("wind_time", Wind.Time = (float)(_time % 3600));
         RenderingServer.GlobalShaderParameterSet("cloud_offset", _clouds);
         RenderingServer.GlobalShaderParameterSet("cloud_cover", CloudCover);
         _sky.SetShaderParameter("sun_color", through * SunStrength * 0.62f);

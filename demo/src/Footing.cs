@@ -3,6 +3,15 @@ using Godot;
 
 namespace BadVeggies.World;
 
+/// <summary>Something to hang from.</summary>
+/// <param name="Still">Where it is when there is no wind.</param>
+/// <param name="Tree">Its spot in the planting grid, or null for a roof.</param>
+public sealed record Perch(Vector3 Still, (int, int)? Tree, Vector3 Root = default, float Height = 0, float Bend = 0)
+{
+    /// <summary>Where it is now.</summary>
+    public Vector3 At => Tree == null ? Still : Still + Wind.Push(Root, Height, Bend);
+}
+
 /// <summary>Where animals can set their feet: heights, water, slopes, and everything they would bump into.</summary>
 public sealed class Footing(Island island, Settlement village, Planting planting, IReadOnlyList<Species> rocks)
 {
@@ -43,6 +52,13 @@ public sealed class Footing(Island island, Settlement village, Planting planting
             }
         return null;
     }
+
+    /// <summary>Branches to hang from, the lowest first, and the tree each belongs to.</summary>
+    public List<Perch> Perches(float x, float z, float reach) =>
+        [.. planting.Around(new Vector3(x, 0, z), reach).SelectMany(t => t.Species.Branches.Select(b => new Perch(t.Transform * b.At, t.Spot, t.Transform.Origin, t.Species.Height * t.Transform.Basis.Column1.Length(), b.Bend)))
+            .Where(p => p.Still.Y - island.HeightAt(p.Still.X, p.Still.Z) > 2.3f).OrderBy(p => p.Still.Y - island.HeightAt(p.Still.X, p.Still.Z))];
+
+    public bool Holds(Perch perch) => perch.Tree is not { } spot || !planting.Felled(spot);
 
     /// <summary>Forgets what is far away.</summary>
     public void Forget(Vector3 viewer, float beyond)

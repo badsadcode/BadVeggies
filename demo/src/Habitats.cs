@@ -12,6 +12,12 @@ public sealed record Manner(float Shy, Nature Nature = Nature.Grazer)
     public bool Floats { get; init; }
     /// <summary>Swims with its body, like a crocodile.</summary>
     public bool Swims { get; init; }
+    /// <summary>Hangs from a branch or a rafter by day and is out all night.</summary>
+    public bool Nocturnal { get; init; }
+    /// <summary>Metres above the ground at which it flies.</summary>
+    public float Height { get; init; } = 24;
+    /// <summary>How sharply it turns in the air, radians a second.</summary>
+    public float Agility { get; init; } = 1.3f;
     /// <summary>Lives in the village and stays there.</summary>
     public bool Tame { get; init; }
     /// <summary>Comes to say hello.</summary>
@@ -38,14 +44,14 @@ public static class Habitats
     /// <summary>On dry land, by region.</summary>
     public static readonly Dictionary<Biome, Troop[]> Land = new()
     {
-        [Biome.Poland] = [new("roe_deer:2-4", 3), new("deer hind:3-6 fawn:1-2", 2), new("boar:2-3 piglet:0-4", 2), new("bison:3-6"), new("fox"), new("rabbit:2-4", 2), new("wolf:2-4", 0.7f), new("moose", 0.7f), new("crow:4-8", 1.5f), new("grass_snake", 0.4f)],
-        [Biome.Redwoods] = [new("elk elk_cow:3-5", 2), new("white_tailed_deer doe:2-4 fawn:0-2", 3), new("bear", 1.2f), new("lynx", 0.8f), new("eagle:1-2"), new("turkey:3-6", 1.5f), new("rabbit:1-3"), new("wolf:2-4", 0.6f)],
-        [Biome.Orient] = [new("sika_deer sika_hind:3-6", 3), new("muntjac:1-2", 2), new("tiger", 0.7f), new("pigeon:4-7"), new("crow:3-5")],
-        [Biome.Rainforest] = [new("asian_elephant:2-4", 1.2f), new("axis_deer:4-7", 2), new("tiger", 0.8f), new("iguana:1-3"), new("boa", 0.8f), new("python", 0.6f)],
+        [Biome.Poland] = [new("roe_deer:2-4", 3), new("deer hind:3-6 fawn:1-2", 2), new("boar:2-3 piglet:0-4", 2), new("bison:3-6"), new("fox"), new("rabbit:2-4", 2), new("wolf:2-4", 0.7f), new("moose", 0.7f), new("crow:4-8", 1.5f), new("grass_snake", 0.4f), new("toad:1-3", 0.8f), new("pipistrelle:3-6", 0.9f)],
+        [Biome.Redwoods] = [new("elk elk_cow:3-5", 2), new("white_tailed_deer doe:2-4 fawn:0-2", 3), new("bear", 1.2f), new("lynx", 0.8f), new("eagle:1-2"), new("turkey:3-6", 1.5f), new("rabbit:1-3"), new("wolf:2-4", 0.6f), new("toad:1-3", 0.6f), new("long_eared_bat:3-6", 0.9f)],
+        [Biome.Orient] = [new("sika_deer sika_hind:3-6", 3), new("muntjac:1-2", 2), new("tiger", 0.7f), new("pigeon:4-7"), new("crow:3-5"), new("tree_frog:2-4", 0.8f), new("horseshoe_bat:3-7")],
+        [Biome.Rainforest] = [new("asian_elephant:2-4", 1.2f), new("axis_deer:4-7", 2), new("tiger", 0.8f), new("iguana:1-3"), new("boa", 0.8f), new("python", 0.6f), new("poison_dart_frog:2-5"), new("tree_frog:2-4", 0.7f), new("horned_frog:1-2", 0.7f), new("fruit_bat:6-12", 1.8f), new("vampire_bat:3-6", 0.8f), new("white_bat:3-6", 0.8f)],
         [Biome.Savanna] = [new("zebra:4-8 foal:0-2", 3), new("giraffe:2-4", 2), new("elephant:2-4 elephant_calf:0-2", 1.5f), new("lion lioness:2-4", 1.2f), new("buffalo:4-7", 1.5f), new("rhino:1-2")],
         [Biome.Desert] = [new("camel:2-5", 2), new("rattlesnake"), new("horned_viper"), new("iguana:1-2"), new("bearded_dragon:1-2"), new("donkey:2-4")],
-        [Biome.Outback] = [new("frilled_lizard:1-2", 1.5f), new("bearded_dragon:1-3", 1.5f), new("thorny_devil:1-2", 1.5f), new("camel:2-5", 1.5f), new("horse:3-6", 1.5f), new("python")],
-        [Biome.Wetlands] = [new("white_tailed_deer doe:1-3"), new("grass_snake"), new("goose:3-6"), new("crow:2-4")],
+        [Biome.Outback] = [new("frilled_lizard:1-2", 1.5f), new("bearded_dragon:1-3", 1.5f), new("thorny_devil:1-2", 1.5f), new("camel:2-5", 1.5f), new("horse:3-6", 1.5f), new("python"), new("fruit_bat:6-12", 1.5f)],
+        [Biome.Wetlands] = [new("white_tailed_deer doe:1-3"), new("grass_snake"), new("goose:3-6"), new("crow:2-4"), new("frog:3-6", 1.5f), new("bullfrog:1-3")],
     };
 
     /// <summary>High up it matters less which part of the world it is.</summary>
@@ -55,14 +61,14 @@ public static class Habitats
     /// <summary>At the water and on it.</summary>
     public static readonly Dictionary<Biome, Troop[]> Shore = new()
     {
-        [Biome.Poland] = [new("duck:2-5 duckling:0-5", 3), new("seagull:3-7", 2), new("goose:2-5")],
-        [Biome.Redwoods] = [new("duck:2-5"), new("goose:3-6"), new("seagull:3-7", 2)],
+        [Biome.Poland] = [new("duck:2-5 duckling:0-5", 3), new("seagull:3-7", 2), new("goose:2-5"), new("frog:3-7", 2.5f)],
+        [Biome.Redwoods] = [new("duck:2-5"), new("goose:3-6"), new("seagull:3-7", 2), new("bullfrog:2-4", 1.5f)],
         [Biome.Orient] = [new("duck:2-5 duckling:0-4", 2), new("seagull:3-6")],
         [Biome.Rainforest] = [new("caiman:1-3", 2), new("seagull:3-6")],
         [Biome.Savanna] = [new("crocodile:1-3", 2), new("seagull:3-6")],
         [Biome.Desert] = [new("seagull:3-6")],
         [Biome.Outback] = [new("crocodile:1-2"), new("seagull:3-6")],
-        [Biome.Wetlands] = [new("alligator:1-3", 3), new("duck:3-6 duckling:0-5", 2), new("goose:2-5")],
+        [Biome.Wetlands] = [new("alligator:1-3", 3), new("duck:3-6 duckling:0-5", 2), new("goose:2-5"), new("bullfrog:2-5", 1.5f), new("frog:3-7", 1.5f)],
     };
 
     /// <summary>The villagers' animals. X and Z are metres on the island, Radius how far they stray.</summary>
@@ -72,6 +78,9 @@ public static class Habitats
         ("pig:4", 578, 767, 7), ("donkey:2", 622, 786, 8), ("chicken:6 rooster chick:5", 629, 691, 7), ("chicken:5 rooster", 562, 808, 7),
         ("chicken:4 rooster chick:4", 650, 660, 6), ("goose:5", 606, 779, 7), ("dog", 652, 712, 14), ("dog", 604, 752, 12), ("cat", 641, 677, 10), ("cat", 645, 744, 8), ("cat", 690, 660, 10), ("pigeon:6", 606, 716, 5),
     ];
+
+    /// <summary>Who sleeps under the roofs of barns and the chapel, one colony after the other.</summary>
+    public static readonly string[] Lofts = ["pipistrelle:5", "long_eared_bat:4", "pipistrelle:7"];
 
     public static Manner Of(string name, bool village) => (name switch
     {
@@ -87,7 +96,7 @@ public static class Habitats
         "wolf" or "lynx" => new(18, Nature.Hunter),
         "fox" => new(16, Nature.Hunter),
         "crow" or "pigeon" => new(9, Nature.Bird) { Flies = true },
-        "eagle" => new(24, Nature.Bird) { Flies = true, Climbs = 1.5f },
+        "eagle" => new(24, Nature.Bird) { Flies = true, Climbs = 1.5f, Height = 42 },
         "seagull" => new(9, Nature.Bird) { Flies = true, Floats = true },
         "duck" or "goose" => new(9, Nature.Bird) { Flies = true, Floats = true },
         "duckling" => new(6, Nature.Bird) { Floats = true },
@@ -96,6 +105,10 @@ public static class Habitats
         "alligator" or "caiman" or "crocodile" => new(4, Nature.Crawler) { Swims = true },
         "grass_snake" => new(4, Nature.Crawler) { Swims = true },
         "boa" or "python" or "rattlesnake" or "horned_viper" => new(2.5f, Nature.Crawler),
+        "frog" or "bullfrog" or "tree_frog" => new(1.3f, Nature.Crawler) { Swims = true },
+        "toad" or "poison_dart_frog" or "horned_frog" => new(1, Nature.Crawler),
+        "fruit_bat" => new(4, Nature.Hunter) { Flies = true, Nocturnal = true, Height = 20, Agility = 1.6f },
+        "vampire_bat" or "pipistrelle" or "long_eared_bat" or "horseshoe_bat" or "white_bat" => new(2, Nature.Hunter) { Flies = true, Nocturnal = true, Height = 9, Agility = 4 },
         "iguana" or "bearded_dragon" or "frilled_lizard" or "thorny_devil" => new(3.5f, Nature.Crawler),
         "dog" => new(0, Nature.Hunter) { Friendly = true },
         "cat" => new(1.5f, Nature.Hunter),
@@ -106,5 +119,5 @@ public static class Habitats
         : name is "horse" or "donkey" ? manner with { Shy = 18 } : manner;
 
     public static IEnumerable<string> Everyone => Land.Values.Concat(Shore.Values).Append(Mountain).SelectMany(t => t).Select(t => t.Mix)
-        .Concat(Village.Select(v => v.Mix)).SelectMany(m => new Troop(m).Members).Select(m => m.Name).Distinct();
+        .Concat(Village.Select(v => v.Mix)).Concat(Lofts).SelectMany(m => new Troop(m).Members).Select(m => m.Name).Distinct();
 }

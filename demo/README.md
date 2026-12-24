@@ -91,7 +91,7 @@ From more than 34 m a house looks shut even if you left the door open. Trees and
 
 ![Cows by the tavern, sheep at the windmill, elephants and giraffes in the savanna, an Asian elephant in the rainforest, zebras](../docs/images/world-animals.jpg)
 
-About 5,400 animals of 69 kinds live here, each where it belongs: bison, boar, deer and wolves around the inlet, elk and bears
+About 5,700 animals of 81 kinds live here, each where it belongs: bison, boar, deer and wolves around the inlet, elk and bears
 among the redwoods, elephants, giraffes and lions in the savanna, ibex in the mountains, crocodiles, ducks and gulls at the water.
 The village keeps cows, sheep, horses, goats, pigs, hens, geese, two dogs and three cats.
 They are [BadWildlife](https://github.com/badsadcode/BadWildlife) exports, and again only files are used.
@@ -104,10 +104,16 @@ take off, circle and land again, ducks paddle, crocodiles head for the water, an
 - **Behaviour.** `Animal.cs` has all of it, in about half a microsecond per animal and frame. `Footing.cs` knows trees, rocks, fences, walls and water, so they walk around things.
 - **Who lives where** is in `Habitats.cs`. Herds exist within 460 m of you and are the same when you come back, but start again from where they first stood.
 
-Birds may fly through a treetop, a chopped tree still gets walked around until you have been away, and the tall savanna grass hides whatever is small.
+![A bullfrog drifting, a toad in the grass, a fruit bat out at dusk, bats asleep on branches, and a colony under the chapel's beams](../docs/images/world-frogs-bats.jpg)
+
+Frogs sit by the water and drift in it with their legs out, toads and dart frogs keep to the undergrowth. Bats sleep by day, upside down,
+in trees and under the beams of the chapel and some barns. They leave around sunset and come home one by one at dawn. Chop their tree and they move to another.
+`Wind.cs` repeats the wind of the plant shader, so that a bat stays on its branch when it sways. They are as small as real ones, so look closely.
+
+Bats leave a barn straight through the roof. Birds and bats may fly through a treetop, a chopped tree still gets walked around until you have been away, and the tall savanna grass hides whatever is small.
 
 To change an animal, edit its recipe in `animals/recipes` and run `make-animals.ps1`; it needs the BadWildlife repository next to this one.
-`-- --shots folder --animals census` counts everybody and looks for animals stuck in trees or walls, `--animals wild` photographs every kind at home,
+`-- --shots folder --animals census` counts everybody and looks for animals stuck in trees or walls, `--animals wild` photographs every kind at home (`--hour 20` for the night shift),
 and `--animals none` leaves them out, to measure what they cost.
 
 ## Crops and vines

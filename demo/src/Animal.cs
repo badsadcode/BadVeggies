@@ -5,7 +5,8 @@ namespace BadVeggies.World;
 /// <summary>Whoever the animals have to watch out for.</summary>
 /// <param name="Feet">On the ground, or in the air when flying.</param>
 /// <param name="Loud">1 for walking, less for standing still, more for running.</param>
-public readonly record struct Threat(Vector3 Feet, float Loud);
+/// <param name="Hour">Of the day.</param>
+public readonly record struct Threat(Vector3 Feet, float Loud, float Hour);
 
 /// <summary>Animals of a feather. They stay around a centre, which wanders, and run when one of them does.</summary>
 public sealed class Herd(Vector2 home, float radius)
@@ -21,7 +22,7 @@ public sealed class Herd(Vector2 home, float radius)
 /// <summary>One animal: what it is up to, where it goes, and which moment of which movement to draw.</summary>
 public sealed class Animal
 {
-    public enum Mood { Resting, Walking, Fleeing, Leaving, Flying, Landing }
+    public enum Mood { Resting, Walking, Fleeing, Leaving, Flying, Landing, Roosting }
 
     private readonly AnimalModel _model;
     private readonly Footing _ground;
@@ -31,6 +32,7 @@ public sealed class Animal
     private float _speed, _wish, _heading, _want, _pitch, _roll, _think, _patience, _scare = -1, _stamina, _air, _vertical, _orbit;
     private Vector2 _goal;
     private Vector3 _spot, _from;
+    private Perch? _perch;
     private bool _goingHome;
     private AnimalClip _now, _before;
     private float _phase, _phaseBefore, _shows = 1, _fade = 0.3f;
@@ -63,12 +65,38 @@ public sealed class Animal
     public float Heading => _heading;
     public float Speed => _speed;
     public string Clip => _model.Clips.First(c => c.Value == _now).Key;
+    /// <summary>How much of the daylight reaches it, for whoever is under a roof.</summary>
+    public float Shade { get; set; } = 1;
     public bool Airborne => State is Mood.Leaving or Mood.Flying or Mood.Landing;
     private Vector2 Flat => new(Position.X, Position.Z);
     private Vector2 Forward => new(MathF.Sin(_heading), MathF.Cos(_heading));
     /// <summary>Metres of it under water when it swims or paddles.</summary>
     private float Draught => (Manner.Swims ? _model.Box.End.Y * 0.72f : _model.Hips * 0.8f) * Scale;
     private bool Wet => (Manner.Swims || Manner.Floats) && _ground.Height(Position.X, Position.Z) < Island.SeaLevel - Draught;
+
+    /// <summary>A frog in the water lies there with its legs out until it feels like another kick.</summary>
+    private bool Drifts => Wet && _model.Clips.ContainsKey("Croak");
+
+    /// <summary>Asleep, upside down.</summary>
+    public void Hang(Perch perch)
+    {
+        (_perch, State, Position) = (perch, Mood.Roosting, perch.At);
+        (_speed, _vertical, _pitch, _roll) = (0, 0, 0, 0);
+        _patience = Between(0, 14); // they don't all wake at once
+        Play("Roost", 0.35f);
+    }
+
+    public Perch? Perch => _perch;
+
+    /// <summary>Lets go of the branch.</summary>
+    private void Drop(float heading)
+    {
+        (State, _heading, _speed, _vertical, _goingHome) = (Mood.Flying, heading, 1.5f, -2, false);
+        (_air, _patience) = (Between(8, 16), 3);
+        Play("Fly", 0.18f);
+    }
+
+    private static bool Night(float hour) => hour is > 18.7f or < 5.4f;
 
     /// <summary>Starts in the air, for birds that are always up there.</summary>
     public void Soar()
@@ -92,9 +120,10 @@ public sealed class Animal
             case Mood.Leaving: TakeOff(delta); break;
             case Mood.Flying: Fly(delta, threat); break;
             case Mood.Landing: Land(delta); break;
+            case Mood.Roosting: Position = _perch!.At; break; // the wind moves it
             default: Walk(delta); break;
         }
-        float stride = _now.Speed > 0 && !Airborne ? Math.Clamp(_speed / (_now.Speed * Scale), 0.35f, 1.6f) : 1;
+        float stride = State == Mood.Resting && Drifts && Clip == "Swim" ? 0 : _now.Speed > 0 && !Airborne ? Math.Clamp(_speed / (_now.Speed * Scale), 0.35f, 1.6f) : 1;
         _phase = Advance(_now, _phase, stride);
         _phaseBefore = Advance(_before, _phaseBefore, stride);
         _shows = Math.Min(_shows + delta / _fade, 1);
@@ -113,6 +142,11 @@ public sealed class Animal
         if (Airborne) return;
         float shy = Manner.Shy * threat.Loud, away = threat.Feet.DistanceTo(Position) - _half;
         if (State != Mood.Fleeing && _scare < 0 && away < shy) { Alarm(); return; }
+        if (State == Mood.Roosting)
+        {
+            if (!_ground.Holds(_perch!) || Night(threat.Hour) && _patience < 0) Drop(Between(-MathF.PI, MathF.PI));
+            return;
+        }
 
         if (State == Mood.Fleeing)
         {
@@ -183,8 +217,10 @@ public sealed class Animal
         (State, _wish) = (Mood.Resting, 0);
         float eager = Manner.Nature switch { Nature.Grazer => 0.6f, Nature.Bird => 0.5f, _ => 0 }, pick = _dice.NextSingle();
         string clip = Wet ? "Idle" : pick < eager ? "Eat" : pick < eager + 0.18f ? "Look" : _model.Clips.ContainsKey("Trumpet") && pick > 0.94f ? "Trumpet" : _model.Clips.ContainsKey("Crow") && pick > 0.8f ? "Crow" : "Idle";
+        if (Drifts) clip = "Swim";
+        else if (_model.Clips.ContainsKey("Croak") && pick > 0.55f) clip = "Croak";
         Play(clip, clip == "Eat" || _now == _model.Clips["Eat"] ? 0.5f : 0.35f);
-        _patience = _now.Duration * (clip is "Eat" or "Idle" ? _dice.Next(1, 4) : 1);
+        _patience = clip == "Swim" ? Between(3, 9) : _now.Duration * (clip is "Eat" or "Idle" ? _dice.Next(1, 4) : 1);
     }
 
     private void Watch(in Threat threat)
@@ -213,6 +249,7 @@ public sealed class Animal
     {
         if (Airborne) return;
         var away = Flat - new Vector2(threat.Feet.X, threat.Feet.Z);
+        if (State == Mood.Roosting) { Drop(MathF.Atan2(away.X, away.Y) + Between(-1, 1)); return; }
         if (Manner.Flies) { Leave(MathF.Atan2(away.X, away.Y) + Between(-0.5f, 0.5f)); return; }
         (State, _patience, _stamina) = (Mood.Fleeing, Between(4, 7), Between(7, 11));
         _think = 0;
@@ -309,7 +346,7 @@ public sealed class Animal
             }
             Play(gait, 0.25f, true);
         }
-        else if (_now.Speed > 0) Play("Idle", 0.3f);
+        else if (_now.Speed > 0 && !Drifts) Play("Idle", 0.3f);
     }
 
     /// <summary>The shortest way out of something.</summary>
@@ -362,10 +399,19 @@ public sealed class Animal
     private void Fly(float delta, in Threat threat)
     {
         _air -= delta;
+        if (Manner.Nocturnal && Night(threat.Hour)) _air = Math.Max(_air, _tint * 0.2f); // and home one by one at dawn
         float cruise = _model.Clips["Fly"].Speed;
         Vector2 to;
         float height, sink = 0;
-        if (_goingHome)
+        if (_goingHome && _perch != null)
+        {
+            _spot = _perch.At;
+            to = new Vector2(_spot.X, _spot.Z) - Flat;
+            height = _spot.Y - 0.5f;
+            if (threat.Feet.DistanceTo(_spot) < Manner.Shy * threat.Loud * 1.3f || !_ground.Holds(_perch)) (_goingHome, _air) = (false, 6);
+            else if (to.Length() < 1.6f && Math.Abs(Position.Y - _spot.Y) < 1.6f) { (State, _from, _patience) = (Mood.Landing, Position, 0.5f); Play("Roost", 0.4f); return; }
+        }
+        else if (_goingHome)
         {
             to = new Vector2(_spot.X, _spot.Z) - Flat;
             // The last metres are one smooth curve that ends as the feet come down.
@@ -383,21 +429,24 @@ public sealed class Animal
         }
         else
         {
-            _orbit += delta * cruise / 42;
-            float wide = 26 + 14 * MathF.Sin(_orbit * 0.37f + _tint);
+            _orbit += delta * cruise / (Manner.Agility > 3 ? 21 : 42);
+            float wide = (26 + 14 * MathF.Sin(_orbit * 0.37f + _tint)) * (Manner.Agility > 3 ? 0.5f : 1);
             to = _herd.Centre + new Vector2(MathF.Sin(_orbit), MathF.Cos(_orbit)) * wide - Flat;
             // Before it lands it comes down to where it can see the ground.
             height = Cruise() - (_air < 0 ? Above - 8 : 0);
-            if (_air < 0 && Position.Y < height + 4) FindSpot(threat);
+            if (_perch != null) height = Cruise();
+            if (_air < 0 && (_perch != null || Position.Y < height + 4)) FindSpot(threat);
         }
-        float bearing = MathF.Atan2(to.X, to.Y), turn = Math.Clamp(Mathf.AngleDifference(_heading, bearing) * 1.6f, -1.3f, 1.3f);
+        float bearing = MathF.Atan2(to.X, to.Y), turn = Math.Clamp(Mathf.AngleDifference(_heading, bearing) * 1.6f, -Manner.Agility, Manner.Agility);
+        // Whatever hunts moths zigzags after them.
+        if (Manner.Agility > 3 && !_goingHome) turn += 2.2f * MathF.Sin(_orbit * 9 + _tint) * MathF.Sin(_orbit * 5.3f);
         _heading += turn * delta;
-        _speed = Mathf.MoveToward(_speed, cruise * (turn == 0 ? 1 : 1 - Math.Abs(turn) * 0.15f), 6 * delta);
+        _speed = Mathf.MoveToward(_speed, cruise * (turn == 0 ? 1 : 1 - Math.Min(Math.Abs(turn) / Manner.Agility, 1) * 0.2f), 6 * delta);
         _vertical = Mathf.Lerp(_vertical, Math.Clamp((height - Position.Y) * 0.8f - sink, _air < 0 ? -6 : -3, 5.5f), 1 - MathF.Exp(-2.5f * delta));
         var next = Position + new Vector3(Forward.X * _speed, _vertical, Forward.Y * _speed) * delta;
         Position = next with { Y = Math.Max(next.Y, Math.Max(_ground.Height(next.X, next.Z), Island.SeaLevel) + 0.3f) };
         float smooth = 1 - MathF.Exp(-4 * delta);
-        (_pitch, _roll) = (Mathf.Lerp(_pitch, MathF.Atan2(_vertical, _speed) * 0.7f, smooth), Mathf.Lerp(_roll, turn * 0.55f, smooth));
+        (_pitch, _roll) = (Mathf.Lerp(_pitch, MathF.Atan2(_vertical, _speed) * 0.7f, smooth), Mathf.Lerp(_roll, turn * 0.72f / Manner.Agility, smooth));
         if (_patience < 0)
         {
             bool lazy = _vertical < 0.7f && _dice.NextSingle() < (_model.Name == "eagle" ? 0.9f : _model.Name == "seagull" ? 0.6f : 0.25f);
@@ -411,13 +460,25 @@ public sealed class Animal
     private float Cruise()
     {
         var ahead = Flat + Forward * 25;
-        return Math.Max(Math.Max(_ground.Height(Position.X, Position.Z), _ground.Height(ahead.X, ahead.Y)), Island.SeaLevel) + Above + 5 * MathF.Sin(_orbit * 0.8f + _tint);
+        return Math.Max(Math.Max(_ground.Height(Position.X, Position.Z), _ground.Height(ahead.X, ahead.Y)), Island.SeaLevel) + Above * (1 + 0.2f * MathF.Sin(_orbit * 0.8f + _tint));
     }
 
-    private float Above => _model.Name == "eagle" ? 42 : 24;
+    private float Above => Manner.Height;
 
     private void FindSpot(in Threat threat)
     {
+        if (_perch != null)
+        {
+            // Its own branch, or somebody else's tree if that one is firewood by now.
+            if (!_ground.Holds(_perch))
+            {
+                var free = _ground.Perches(_herd.Home.X, _herd.Home.Y, 30).Where(p => _herd.Members.All(m => m._perch!.Still != p.Still)).ToList();
+                if (free.Count == 0) { _air = 20; return; }
+                _perch = free[_dice.Next(free.Count)];
+            }
+            (_spot, _goingHome) = (_perch.At, true);
+            return;
+        }
         for (int i = 0; i < 5; i++)
         {
             var at = _herd.Centre + new Vector2(Between(-1, 1), Between(-1, 1)) * _herd.Radius;
@@ -432,6 +493,15 @@ public sealed class Animal
 
     private void Land(float delta)
     {
+        if (_perch != null)
+        {
+            _spot = _perch.At;
+            float t = 1 - Math.Clamp(_patience / 0.5f, 0, 1), level = 1 - MathF.Exp(-8 * delta);
+            Position = _from.Lerp(_spot, t * t * (3 - 2 * t));
+            (_pitch, _roll) = (Mathf.Lerp(_pitch, 0, level), Mathf.Lerp(_roll, 0, level));
+            if (t >= 1) Hang(_perch);
+            return;
+        }
         float left = 1 - Math.Clamp(_phase * _now.Duration / Math.Max(_now.Contact, 0.1f), 0, 1);
         Position = _spot + (_from - _spot) * left * left;
         Position = Position with { Y = Math.Max(Position.Y, Surface(Position.X, Position.Z)) };
@@ -469,13 +539,13 @@ public sealed class Animal
     {
         var turn = Basis.FromEuler(new Vector3(-_pitch, _heading, _roll), EulerOrder.Yxz).Scaled(Vector3.One * Scale);
         for (int r = 0; r < 3; r++) (to[r * 4], to[r * 4 + 1], to[r * 4 + 2], to[r * 4 + 3]) = (turn.Column0[r], turn.Column1[r], turn.Column2[r], Position[r]);
-        (to[12], to[13], to[14], to[15]) = (_phase, _phaseBefore, _now.Index + 16 * _before.Index, _tint + _shows * 0.999f);
+        (to[12], to[13], to[14], to[15]) = (_phase, _phaseBefore, _now.Index + 16 * _before.Index + 256 * (15 - (int)MathF.Round(15 * MathF.Sqrt(Math.Clamp(Shade, 0, 1)))), _tint + _shows * 0.999f);
     }
 
     /// <summary>Moves somebody out of its body, which is a rounded box along its heading.</summary>
     public Vector3 PushOut(Vector3 feet, float shoulder)
     {
-        if (Airborne || Room < 0.2f || Math.Abs(feet.Y - Position.Y) > 2) return feet;
+        if (Airborne || State == Mood.Roosting || Room < 0.2f || Math.Abs(feet.Y - Position.Y) > 2) return feet;
         var f = Forward;
         float along = Math.Clamp((feet.X - Position.X) * f.X + (feet.Z - Position.Z) * f.Y, -(_half - Room), _half - Room);
         var away = new Vector2(feet.X, feet.Z) - Flat - f * along;
