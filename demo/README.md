@@ -13,7 +13,7 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
 | F | fly or walk; Q and E go down and up, the wheel sets the speed |
 | G | glide by itself |
-| 1 to 9 | viewpoints |
+| 1 to 9, 0 | viewpoints; 0 is the village |
 | [ ] and T | change the time of day, let it pass |
 | C, H, F12 | clouds, help, screenshot |
 
@@ -35,6 +35,24 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 Mountain forests, dead trees and fallen logs are in all of them. To plant something else, add its recipe, run
 `make-plants.ps1` and name it in `Flora.cs`. A recipe's `Name` has to match its file name.
 
+## The village
+
+![The village green, the chapel and the mountains behind the inlet](../docs/images/world-village.jpg)
+
+Fourteen homes with a chapel, a windmill and fields, on the east shore of the inlet. It is a
+[BadVillages](https://github.com/badsadcode/BadVillages) export, and as with the plants only files are used:
+
+1. `village/land.r32` is the island's ground there: 61 x 61 heights, 4 m apart, around x 640, z 720.
+2. BadVillages builds on it and hands the ground back in the same grid, with streets and plots graded in.
+3. `Settlement.cs` puts those heights into the island before anything reads them, so terrain, plants and your feet agree.
+4. A picture of roads and fields is laid over the grass, and a second map keeps the forest out.
+
+The village's trees are swapped for BadVeggies ones and can be chopped like any other. Buildings stop you when you walk;
+fences, carts and trees do not. Doors stay shut.
+
+`make-village.ps1` rebuilds it from `village/village.village.json`; change that recipe for another village.
+If the island itself changes, `land.r32` has to be cut anew, and the game says so at the start.
+
 ## Chopping
 
 ![A sequoia falling, a felled willow, a redwood stump and a felled kapok](../docs/images/world-chopping.jpg)
@@ -43,7 +61,7 @@ Every tree can be felled; thick ones take more hits. It falls away from you, the
 and three more hits turn it into logs. The pieces come from the plant's `_Chopped.glb`, so stump, trunk and logs match.
 Untouched trees cost nothing extra: they stay multimesh instances until the first hit.
 
-Falling trees pass through their neighbours, there is no sound, and everything has grown back at the next start.
+Falling trees pass through their neighbours and through houses, there is no sound, and everything has grown back at the next start.
 
 ## How it works
 
@@ -55,6 +73,7 @@ Falling trees pass through their neighbours, there is no sound, and everything h
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |
 | `PlantLibrary.cs` | Loads the `.glb` files. Switch distances come from each node's `maxDistance` property. |
 | `PlantField.cs`, `plant.gdshaderinc` | Cells of multimeshes. The shader picks the level for every single plant and dithers the switch. Wind uses `TEXCOORD_1`. |
+| `Settlement.cs`, `building.gdshader` | The village: where it stands, what it cleared, and one multimesh per model and level. |
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. |
 | `Textures.cs` | Ground materials painted from noise at startup. |

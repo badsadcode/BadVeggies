@@ -1,0 +1,170 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Godot;
+
+namespace BadVeggies.World;
+
+/// <summary>
+/// The village by the inlet, a BadVillages export: its models, where they stand, the ground it was graded into, a picture
+/// of its roads and fields, and a map of where nothing wild grows. Only files are shared; make-village.ps1 makes them.
+/// </summary>
+public sealed class Settlement
+{
+    /// <summary>The middle of the square of land that village/land.r32 was cut from.</summary>
+    public const float X = 640, Z = 720;
+    private const string Folder = "res://village/";
+
+    private readonly record struct Wall(Vector2 Centre, Vector2 Half, float Turn);
+
+    private readonly byte[] _clearing, _ground;
+    private readonly int _clearingSide, _groundSide;
+    private readonly List<Wall> _walls = [];
+
+    public float Size { get; }
+    public Texture2D Ground { get; }
+    public Texture2D Atlas { get; }
+    /// <summary>Every model with its transforms in the world, trees left out.</summary>
+    public IReadOnlyDictionary<string, List<Transform3D>> Objects { get; }
+    /// <summary>Trees and bushes the village wants. BadVeggies has nicer ones than BadVillages.</summary>
+    public IReadOnlyList<(string Kind, Transform3D At)> Trees { get; }
+
+    /// <summary>Loads the village and lets the island take over its ground. Has to happen before anything reads the heights.</summary>
+    public Settlement(Island island)
+    {
+        using var layout = JsonDocument.Parse(Godot.FileAccess.GetFileAsString(Folder + "village.layout.json"));
+        Size = layout.RootElement.GetProperty("size").GetSingle();
+        Ground = GD.Load<Texture2D>(Folder + "village_ground.png");
+        Atlas = GD.Load<Texture2D>(Folder + "slavic_atlas.png");
+        (_ground, _groundSide) = Pixels(Ground, Image.Format.Rgba8);
+        (_clearing, _clearingSide) = Pixels(GD.Load<Texture2D>(Folder + "village_clearing.png"), Image.Format.L8);
+
+        var objects = new Dictionary<string, List<Transform3D>>();
+        var trees = new List<(string, Transform3D)>();
+        foreach (var group in layout.RootElement.GetProperty("objects").EnumerateArray())
+        {
+            string model = group.GetProperty("model").GetString()!;
+            var places = group.GetProperty("at").EnumerateArray().Select(Place).ToList();
+            if (model.StartsWith("Tree") || model == "Bush") trees.AddRange(places.Select(p => (model, p)));
+            else objects[model] = places;
+        }
+        (Objects, Trees) = (objects, trees);
+        foreach (var building in layout.RootElement.GetProperty("buildings").EnumerateArray())
+        {
+            float[] w = [.. building.GetProperty("walls").EnumerateArray().Select(v => v.GetSingle())];
+            _walls.Add(new Wall(new Vector2(w[0] + X, w[1] + Z), new Vector2(w[2], w[3]), w[4]));
+        }
+        island.Settle(MemoryMarshal.Cast<byte, float>(Godot.FileAccess.GetFileAsBytes(Folder + "village.heights.r32")).ToArray(), X, Z, Cleared);
+
+        static Transform3D Place(JsonElement at)
+        {
+            float[] v = [.. at.EnumerateArray().Select(n => n.GetSingle())];
+            var turn = new Basis(new Quaternion(v[3], v[4], v[5], v[6]).Normalized());
+            return new Transform3D(turn.Column0 * v[7], turn.Column1 * v[8], turn.Column2 * v[9], new Vector3(v[0] + X, v[1], v[2] + Z));
+        }
+
+        static (byte[], int) Pixels(Texture2D texture, Image.Format format)
+        {
+            var image = texture.GetImage();
+            image.ClearMipmaps();
+            image.Convert(format);
+            return (image.GetData(), image.GetWidth());
+        }
+    }
+
+    /// <summary>0 in the wild, 1 where people live and work.</summary>
+    public float Cleared(float x, float z) => Pixel(_clearingSide, x, z) is { } p ? _clearing[p] / 255f : 0;
+
+    /// <summary>How little grass is left on roads, fields and around walls, 0 to 1.</summary>
+    public float Worn(float x, float z) => Pixel(_groundSide, x, z) is { } p ? _ground[p * 4 + 3] / 255f : 0;
+
+    /// <summary>Whether grain stands there: the ripe strips are the only thing in the picture that is this yellow.</summary>
+    public bool Grain(float x, float z) => Pixel(_groundSide, x, z) is { } p && _ground[p * 4 + 3] > 180 && _ground[p * 4] > 140 && _ground[p * 4] > _ground[p * 4 + 2] * 1.9f && _ground[p * 4 + 1] > _ground[p * 4] * 0.75f;
+
+    private int? Pixel(int side, float x, float z)
+    {
+        float u = (x - X) / Size + 0.5f, v = (z - Z) / Size + 0.5f;
+        return u is < 0 or >= 1 || v is < 0 or >= 1 ? null : (int)(v * side) * side + (int)(u * side);
+    }
+
+    /// <summary>Metres to the nearest building, 0 inside one.</summary>
+    public float ToWall(float x, float z) => _walls.Min(w => ((Local(w, x, z).Abs() - w.Half).Max(Vector2.Zero)).Length());
+
+    /// <summary>Moves someone who would step into a building back out through the nearest wall.</summary>
+    public Vector3 KeepOut(Vector3 position)
+    {
+        const float shoulder = 0.4f;
+        foreach (var wall in _walls)
+        {
+            var p = Local(wall, position.X, position.Z);
+            var inside = wall.Half + Vector2.One * shoulder - p.Abs();
+            if (inside.X <= 0 || inside.Y <= 0) continue;
+            if (inside.X < inside.Y) p.X += inside.X * (p.X < 0 ? -1 : 1); else p.Y += inside.Y * (p.Y < 0 ? -1 : 1);
+            var (sin, cos) = MathF.SinCos(wall.Turn);
+            position.X = wall.Centre.X + cos * p.X + sin * p.Y;
+            position.Z = wall.Centre.Y - sin * p.X + cos * p.Y;
+        }
+        return position;
+    }
+
+    private static Vector2 Local(in Wall wall, float x, float z)
+    {
+        var (sin, cos) = MathF.SinCos(wall.Turn);
+        float dx = x - wall.Centre.X, dz = z - wall.Centre.Y;
+        return new Vector2(cos * dx - sin * dz, sin * dx + cos * dz);
+    }
+}
+
+/// <summary>Draws the village: one multimesh per model and level. Like the forest's, its shader picks the level for every single copy.</summary>
+public sealed partial class SettlementView : Node3D
+{
+    private readonly Settlement _village;
+    private readonly List<(GeometryInstance3D Node, float From, float To)> _levels = [];
+    private readonly Node3D _sails = new();
+
+    /// <param name="stretch">Multiplies the exported switch distances, as for plants.</param>
+    public SettlementView(Settlement village, float stretch)
+    {
+        _village = village;
+        var shader = GD.Load<Shader>("res://shaders/building.gdshader");
+        foreach (var (model, places) in village.Objects)
+        {
+            float from = 0;
+            for (int level = 0; ResourceLoader.Exists($"res://village/{model}_LOD{level}.glb"); level++)
+            {
+                var root = GD.Load<PackedScene>($"res://village/{model}_LOD{level}.glb").Instantiate();
+                var source = root as MeshInstance3D ?? (MeshInstance3D)root.FindChildren("*", nameof(MeshInstance3D), true, false)[0];
+                float to = source.HasMeta("extras") && source.GetMeta("extras").AsGodotDictionary().TryGetValue("maxDistance", out var distance) ? distance.AsSingle() * stretch : 1e6f;
+                var material = new ShaderMaterial { Shader = shader };
+                material.SetShaderParameter("atlas", village.Atlas);
+                material.SetShaderParameter("shown_from", from);
+                material.SetShaderParameter("shown_to", to);
+                GeometryInstance3D node;
+                if (model == "WindmillSails")
+                {
+                    node = new MeshInstance3D { Mesh = source.Mesh };
+                    _sails.Transform = places[0];
+                    _sails.AddChild(node);
+                }
+                else
+                {
+                    var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = source.Mesh, InstanceCount = places.Count };
+                    for (int i = 0; i < places.Count; i++) many.SetInstanceTransform(i, places[i]);
+                    AddChild(node = new MultiMeshInstance3D { Multimesh = many });
+                }
+                node.MaterialOverride = material;
+                _levels.Add((node, from, to));
+                root.Free();
+                from = to;
+            }
+        }
+        AddChild(_sails);
+    }
+
+    public void Update(Vector3 viewer, float delta)
+    {
+        _sails.RotateObjectLocal(Vector3.Back, -0.5f * delta);
+        float half = _village.Size / 2, dx = Math.Abs(viewer.X - Settlement.X), dz = Math.Abs(viewer.Z - Settlement.Z);
+        float nearest = new Vector2(Math.Max(dx - half, 0), Math.Max(dz - half, 0)).Length(), farthest = new Vector3(dx + half, viewer.Y, dz + half).Length();
+        foreach (var (node, from, to) in _levels) node.Visible = nearest < to && farthest > from * 0.92f;
+    }
+}

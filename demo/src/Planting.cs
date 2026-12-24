@@ -11,7 +11,7 @@ public sealed record Standing(Species Species, Transform3D Transform, (int, int)
 /// Decides what grows where. Every answer depends only on the position, so cells can be built in any order, on any
 /// thread, and thrown away and rebuilt at will: nothing about hundreds of thousands of trees has to be stored.
 /// </summary>
-public sealed class Planting(Island island, uint seed, float quality)
+public sealed class Planting(Island island, Settlement village, uint seed, float quality)
 {
     public const float TreeCell = 64, GiantCell = 128, FarCell = 256, GroundCell = 32;
     public const float GroundRange = 130;
@@ -38,13 +38,14 @@ public sealed class Planting(Island island, uint seed, float quality)
         for (int j = z0; j < z1; j++)
             for (int i = x0; i < x1; i++)
             {
-                if (_felled.ContainsKey((i, j)) || SiteAt(i, j) is not { } site) continue;
-                if (PlantOn(site) is { } plant)
+                if (_felled.ContainsKey((i, j))) continue;
+                var place = SiteAt(i, j);
+                if (PlantAt(i, j, place) is { } plant)
                 {
                     if (plant.Bush ? layer == Layer.Near : layer == Layer.Far || plant.Species.Giant == (layer == Layer.Giants)) sorter.Add(plant.Species, plant.Transform);
                     continue;
                 }
-                if (layer != Layer.Near) continue;
+                if (layer != Layer.Near || place is not { } site) continue;
                 var (_, _, x, z, h, forest, size, sx, sz, slope, biome) = site;
                 var up = new Vector3(-sx, 1.5f, -sz).Normalized();
                 if (h is > 2 and < 560 && slope < 0.6f && Noise.Random(i, j, seed + 9) < 0.004f + 0.035f * Smooth(0.2f, 0.7f, forest))
@@ -67,14 +68,49 @@ public sealed class Planting(Island island, uint seed, float quality)
         float x = (i + Noise.Random(i, j, seed) * 0.85f) * TreeSpacing, z = (j + Noise.Random(i, j, seed + 1) * 0.85f) * TreeSpacing;
         if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) return null;
         float h = island.HeightAt(x, z);
-        if (h < -0.8f) return null;
+        if (h < -0.8f || village.Cleared(x, z) > Noise.Random(i, j, seed + 14) * 0.9f + 0.02f) return null;
         var biome = BiomeAt(x, z, i, j, 60);
         if (h < 1.5f && biome != Biome.Wetlands) return null;
         var (sx, sz) = island.SlopeAt(x, z);
         return new Site(i, j, x, z, h, island.Sample(island.Forest, x, z), Noise.Random(i, j, seed + 3), sx, sz, MathF.Sqrt(sx * sx + sz * sz), biome);
     }
 
-    /// <summary>The tree or bush on a spot, if any.</summary>
+    /// <summary>What stands on a spot: something the villagers planted, or whatever grows there by itself.</summary>
+    private Standing? PlantAt(int i, int j, in Site? site) => (_planted ??= PlantVillage()).TryGetValue((i, j), out var planted) ? planted : site is { } wild ? PlantOn(wild) : null;
+
+    private Dictionary<(int, int), Standing>? _planted;
+
+    /// <summary>Turns the trees of the village into ours, so they get a crown worth the name and can be chopped.</summary>
+    private Dictionary<(int, int), Standing> PlantVillage()
+    {
+        var species = _floras.Values.SelectMany(f => f.Low.Concat(f.Bushes)).DistinctBy(s => s.Name).ToDictionary(s => s.Name);
+        var result = new Dictionary<(int, int), Standing>();
+        foreach (var (kind, at) in village.Trees)
+        {
+            var (x, z) = (at.Origin.X, at.Origin.Z);
+            // Beyond the last fence the island's own forest takes over.
+            if (village.Cleared(x, z) < 0.5f || village.Worn(x, z) > 0.5f) continue;
+            var spot = (Mathf.FloorToInt(x / TreeSpacing), Mathf.FloorToInt(z / TreeSpacing));
+            float random = Noise.Random(spot.Item1, spot.Item2, seed + 15), scale = at.Basis.Column1.Length();
+            var tree = species[kind switch
+            {
+                "Bush" => "bush_a",
+                "TreeFruit" => "rowan",
+                "TreeBirch" => "birch_a",
+                "TreeConifer" => random < 0.5f ? "scots_pine" : "birch_a",
+                "TreePoplar" => "birch_gold",
+                _ => random < 0.6f ? "linden" : "oak_a",
+            }];
+            if (kind == "TreeFruit") scale *= 0.7f;
+            // Crowns may touch a roof but not grow through it.
+            if (village.ToWall(x, z) < tree.Width * scale * 0.42f) continue;
+            var place = new Transform3D(new Basis(Vector3.Up, random * 40).Scaled(Vector3.One * scale), new Vector3(x, island.HeightAt(x, z) - 0.15f, z));
+            result.TryAdd(spot, new Standing(tree, place, spot, kind == "Bush"));
+        }
+        return result;
+    }
+
+    /// <summary>The tree or bush that grows on a spot by itself, if any.</summary>
     private Standing? PlantOn(in Site site)
     {
         var (i, j, x, z, h, forest, size, _, _, slope, biome) = site;
@@ -107,7 +143,7 @@ public sealed class Planting(Island island, uint seed, float quality)
     {
         for (int j = Mathf.FloorToInt((point.Z - reach) / TreeSpacing) - 1; j <= (point.Z + reach) / TreeSpacing; j++)
             for (int i = Mathf.FloorToInt((point.X - reach) / TreeSpacing) - 1; i <= (point.X + reach) / TreeSpacing; i++)
-                if (!_felled.ContainsKey((i, j)) && SiteAt(i, j) is { } site && PlantOn(site) is { } plant
+                if (!_felled.ContainsKey((i, j)) && PlantAt(i, j, SiteAt(i, j)) is { } plant
                     && new Vector2(plant.Transform.Origin.X - point.X, plant.Transform.Origin.Z - point.Z).Length() <= reach) yield return plant;
     }
 
@@ -141,6 +177,11 @@ public sealed class Planting(Island island, uint seed, float quality)
                 float x = cx * GroundCell + (i + Noise.Random(gi, gj, seed + 20)) * GroundCell / n, z = cz * GroundCell + (j + Noise.Random(gi, gj, seed + 21)) * GroundCell / n;
                 if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
                 float h = island.HeightAt(x, z);
+                if (village.Worn(x, z) > 0.25f + 0.4f * Noise.Random(gi, gj, seed + 25))
+                {
+                    if (village.Grain(x, z)) sorter.Add(_floras[Biome.Savanna].Grass, x, h - 0.05f, z, Lerp(0.75f, 0.95f, Noise.Random(gi, gj, seed + 23)), gi * 2.4f + gj, Vector3.Up);
+                    continue;
+                }
                 if (h is < -0.5f or > 600) continue;
                 var biome = BiomeAt(x, z, gi, gj, 15);
                 if (h < 2.4f && biome != Biome.Wetlands) continue;
@@ -166,7 +207,7 @@ public sealed class Planting(Island island, uint seed, float quality)
                     float bloom = Smooth(0.08f, 0.4f, drift) * (1 - forest) * 0.3f, special = Smooth(0.12f, 0.35f, Fbm(x / 55, z / 55, seed + 68, 3)) * flora.SpecialShare * Smooth(3, 12, h);
                     if (kind > 1 - special) sorter.Add(Flora.Choose(flora.Special, size), x, h - 0.03f, z, Lerp(0.8f, 1.35f, size), size * 70, normal);
                     else if (kind < bloom && flora.Flowers.Count > 0) sorter.Add(Flora.Choose(flora.Flowers, Smooth(-0.35f, 0.35f, Fbm(x / 60, z / 60, seed + 65, 2) + (size - 0.5f) * 0.35f)), x, h - 0.03f, z, Lerp(0.8f, 1.3f, size), size * 70, normal);
-                    else sorter.Add(flora.Grass, x, h - 0.05f, z, Lerp(0.75f, 1.35f, size) * (1 + drift * 0.45f), size * 70, normal);
+                    else sorter.Add(flora.Grass, x, h - 0.05f, z, Lerp(0.75f, 1.35f, size) * (1 + drift * 0.45f) * (1 - 0.45f * village.Cleared(x, z)), size * 70, normal); // geese and scythes keep it short
                 }
             }
         return sorter.Finish(3);

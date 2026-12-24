@@ -23,7 +23,7 @@ public sealed partial class Terrain : Node3D
     /// <summary>One float per sample, for other shaders that have to touch the ground.</summary>
     public ImageTexture HeightMap { get; }
 
-    public Terrain(Island island, Texture2DArray albedo, Texture2DArray normal)
+    public Terrain(Island island, Settlement village, Texture2DArray albedo, Texture2DArray normal)
     {
         _island = island;
         _material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/terrain.gdshader") };
@@ -35,6 +35,8 @@ public sealed partial class Terrain : Node3D
         _material.SetShaderParameter("layer_normal", normal);
         _material.SetShaderParameter("world_width", Island.Width);
         _material.SetShaderParameter("lod_reach", Reach);
+        _material.SetShaderParameter("village_ground", village.Ground);
+        _material.SetShaderParameter("village_area", new Vector3(Settlement.X, Settlement.Z, village.Size));
         MeasureHeights();
     }
 

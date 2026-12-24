@@ -11,7 +11,7 @@ public sealed record Viewpoint(string Name, float X, float Z, float Above, float
 
 public static class Viewpoints
 {
-    /// <summary>The first nine have a number key; the rest are for taking pictures.</summary>
+    /// <summary>The first ten have a number key, the tenth is 0; the rest are for taking pictures.</summary>
     public static IReadOnlyList<Viewpoint> All { get; } =
     [
         new("sunset", 760, 1000, 1.75f, 105, 3, 19.3f),
@@ -23,6 +23,7 @@ public static class Viewpoints
         new("savanna", -1500, 1750, 6, 40, -2, 17),
         new("outback", 2450, 750, 6, 60, -3, 16),
         new("above", 1800, 2600, 420, 25, -16, 15),
+        new("village", 655, 735, 9, 55, -8, 18.8f),
         new("loch", 700, 1100, 45, 100, -4, 19.5f),
         new("meadow", 1500, 1500, 1.75f, 20, 0, 17.5f),
         new("forest", 1000, 640, 1.75f, -115, 8, 7.4f),

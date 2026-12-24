@@ -51,6 +51,24 @@ public sealed class Island
     public (float X, float Z) SlopeAt(float x, float z) =>
         ((HeightAt(x + Spacing, z) - HeightAt(x - Spacing, z)) / (2 * Spacing), (HeightAt(x, z + Spacing) - HeightAt(x, z - Spacing)) / (2 * Spacing));
 
+    /// <summary>Takes in ground that was graded elsewhere: a square with one height per sample, whose borders still match the island.</summary>
+    /// <param name="cleared">Where the forest has gone, 0 to 1.</param>
+    public void Settle(float[] heights, float x, float z, Func<float, float, float> cleared)
+    {
+        int side = (int)MathF.Round(MathF.Sqrt(heights.Length)), half = (side - 1) / 2;
+        int left = (int)MathF.Round((x + Width / 2) / Spacing) - half, top = (int)MathF.Round((z + Width / 2) / Spacing) - half;
+        for (int i = 0; i < side; i++)
+            foreach (int k in new[] { i, (side - 1) * side + i, i * side, i * side + side - 1 })
+                if (Math.Abs(heights[k] - Height[(top + k / side) * Size + left + k % side]) > 0.1f)
+                    throw new InvalidDataException("The village was graded for a different island. Cut a new village/land.r32 and run make-village.ps1.");
+        for (int k = 0; k < heights.Length; k++)
+        {
+            int i = left + k % side, j = top + k / side, p = j * Size + i;
+            Height[p] = heights[k];
+            Forest[p] *= 1 - cleared(i * Spacing - Width / 2, j * Spacing - Width / 2);
+        }
+    }
+
     // ---- Building
 
     private void Build(uint seed, Action<string, float> progress)

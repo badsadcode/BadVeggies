@@ -7,6 +7,8 @@ uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D control_map : filter_linear_mipmap_anisotropic, repeat_disable; // forest, flow, openness, climate
 uniform sampler2DArray layer_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // a = height
 uniform sampler2DArray layer_normal : filter_linear_mipmap_anisotropic, repeat_enable;              // xy, roughness, cavity
+uniform sampler2D village_ground : source_color, filter_linear_mipmap_anisotropic, repeat_disable; // a = how much grass is gone
+uniform vec3 village_area; // middle x and z, size
 uniform float world_width = 8192.0;
 uniform float lod_reach = 4.0; // a patch is used up to this many times its own size
 
@@ -68,6 +70,16 @@ void fragment() {
 	g = blend(g, litter, over(smoothstep(0.35, 0.9, forest + fine * 0.8), litter.height, g.height));
 	// Under a closed canopy less light arrives than the shadow map alone would say from afar.
 	g.albedo *= mix(1.0, 0.6, forest * smoothstep(250.0, 900.0, dist));
+
+	// Roads, yards and fields of the village: its colours on the grain of our gravel.
+	vec2 there = (world.xz - village_area.xy) / village_area.z + 0.5;
+	if (all(lessThan(abs(there - 0.5), vec2(0.499)))) {
+		vec4 paint = texture(village_ground, there);
+		Layer earth = ground(3.0, far);
+		earth.albedo = paint.rgb * 0.55 * (0.7 + 0.6 * earth.height);
+		earth.bump = mix(vec3(0.0, 1.0, 0.0), earth.bump, 0.5);
+		g = blend(g, earth, smoothstep(0.04, 0.9, paint.a + (earth.height - g.height) * 0.25 * step(0.04, paint.a)));
+	}
 
 	float altitude = world.y + patchy * 120.0 + fine * 30.0;
 	float alpine = smoothstep(330.0, 640.0, altitude);

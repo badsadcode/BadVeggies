@@ -7,12 +7,13 @@ public sealed partial class Explorer : Camera3D
 {
     private const float EyeHeight = 1.75f, WalkSpeed = 4.2f, Gravity = 18;
     private readonly Island _island;
+    private readonly Settlement _village;
     private Vector3 _velocity;
     private float _flySpeed = 40, _bob, _glide, _shake;
 
-    public Explorer(Island island)
+    public Explorer(Island island, Settlement village)
     {
-        _island = island;
+        (_island, _village) = (island, village);
         Near = 0.08f; Far = 24000; Fov = 65;
         RotationOrder = EulerOrder.Yxz;
     }
@@ -69,7 +70,7 @@ public sealed partial class Explorer : Camera3D
         var ground = new Vector3(_velocity.X, 0, _velocity.Z).Lerp(flat, 1 - MathF.Exp(-(grounded ? 10 : 2) * delta));
         float fall = _velocity.Y - Gravity * delta;
         if (grounded) fall = Input.IsPhysicalKeyPressed(Key.Space) ? 6.5f : Math.Max(fall, 0);
-        var next = Position + ground * delta;
+        var next = _village.KeepOut(Position + ground * delta);
         // Wade in up to the chest, no further.
         if (_island.HeightAt(next.X, next.Z) < -1.1f && _island.HeightAt(next.X, next.Z) < _island.HeightAt(Position.X, Position.Z)) { next = Position; ground = Vector3.Zero; }
         Position = next with { Y = Position.Y + fall * delta };
