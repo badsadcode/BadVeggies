@@ -14,12 +14,17 @@ public sealed class Settlement
     public const float X = 640, Z = 720;
     private const string Folder = "res://village/";
 
-    private readonly record struct Wall(Vector2 Centre, Vector2 Half, float Turn);
+    /// <param name="Kind">House, Barn, Chapel or PostMill.</param>
+    /// <param name="Turn">Around +Y; the door is on +Z before turning.</param>
+    public readonly record struct Wall(string Kind, Vector2 Centre, Vector2 Half, float Turn);
 
     private readonly byte[] _clearing, _ground;
     private readonly int _clearingSide, _groundSide;
     private readonly List<Wall> _walls = [];
 
+    public IReadOnlyList<Wall> Walls => _walls;
+    /// <summary>The ground seen from above, RGBA. Fields and beds are opaque.</summary>
+    public (byte[] Pixels, int Side) Picture => (_ground, _groundSide);
     public float Size { get; }
     public Texture2D Ground { get; }
     public Texture2D Atlas { get; }
@@ -51,7 +56,7 @@ public sealed class Settlement
         foreach (var building in layout.RootElement.GetProperty("buildings").EnumerateArray())
         {
             float[] w = [.. building.GetProperty("walls").EnumerateArray().Select(v => v.GetSingle())];
-            _walls.Add(new Wall(new Vector2(w[0] + X, w[1] + Z), new Vector2(w[2], w[3]), w[4]));
+            _walls.Add(new Wall(building.GetProperty("kind").GetString()!, new Vector2(w[0] + X, w[1] + Z), new Vector2(w[2], w[3]), w[4]));
         }
         island.Settle(MemoryMarshal.Cast<byte, float>(Godot.FileAccess.GetFileAsBytes(Folder + "village.heights.r32")).ToArray(), X, Z, Cleared);
 
@@ -76,9 +81,6 @@ public sealed class Settlement
 
     /// <summary>How little grass is left on roads, fields and around walls, 0 to 1.</summary>
     public float Worn(float x, float z) => Pixel(_groundSide, x, z) is { } p ? _ground[p * 4 + 3] / 255f : 0;
-
-    /// <summary>Whether grain stands there: the ripe strips are the only thing in the picture that is this yellow.</summary>
-    public bool Grain(float x, float z) => Pixel(_groundSide, x, z) is { } p && _ground[p * 4 + 3] > 180 && _ground[p * 4] > 140 && _ground[p * 4] > _ground[p * 4 + 2] * 1.9f && _ground[p * 4 + 1] > _ground[p * 4] * 0.75f;
 
     private int? Pixel(int side, float x, float z)
     {
@@ -128,6 +130,7 @@ public sealed partial class SettlementView : Node3D
         var shader = GD.Load<Shader>("res://shaders/building.gdshader");
         foreach (var (model, places) in village.Objects)
         {
+            if (model == "Crops") continue; // Farm plants real ones
             float from = 0;
             for (int level = 0; ResourceLoader.Exists($"res://village/{model}_LOD{level}.glb"); level++)
             {

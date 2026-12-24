@@ -12,6 +12,8 @@ public sealed record Species(string Name, IReadOnlyList<Level> Levels, float Ran
     public const float LargestScale = 1.35f;
     /// <summary>So tall that it has to stay a real mesh far beyond other trees.</summary>
     public bool Giant { get; init; }
+    /// <summary>Places under its crown that something could hang from.</summary>
+    public IReadOnlyList<Vector3> Perches { get; init; } = [];
     /// <summary>What it falls apart into. Null if an axe is no use.</summary>
     public ChoppedTree? Chopped { get; init; }
 }
@@ -99,7 +101,19 @@ public static class PlantLibrary
             from = to;
         }
         if (levels.Count == 0) throw new FileNotFoundException($"No plant called '{name}' in res://plants. Run make-plants.ps1.");
-        return new Species(name, levels, range, height, width) { Giant = giant, Chopped = ground ? null : LoadChopped(name) };
+        return new Species(name, levels, range, height, width) { Giant = giant, Chopped = ground ? null : LoadChopped(name), Perches = ground || float.IsFinite(range) ? [] : Perches(levels[0].Mesh, height, width) };
+    }
+
+    private static List<Vector3> Perches(Mesh mesh, float height, float width)
+    {
+        var arrays = mesh.SurfaceGetArrays(0);
+        var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var flutter = arrays[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+        // The lowest leaves all around the crown: anything hung further up would be lost in it. Leaves flutter, wood doesn't.
+        float side = width / 7;
+        return [.. points.Where((p, i) => flutter[i].Y > 0.2f && p.Y > height * 0.25f && new Vector2(p.X, p.Z).Length() > width * 0.12f)
+            .GroupBy(p => (Mathf.FloorToInt(p.X / side), Mathf.FloorToInt(p.Z / side))).Where(g => g.Count() > 5)
+            .Select(g => g.MinBy(p => p.Y)).OrderBy(p => p.Y).Take(16)];
     }
 
     private static ChoppedTree? LoadChopped(string name)

@@ -34,6 +34,10 @@ public static class Viewpoints
         new("lilies", -263, -60, 2.5f, 180, -12, 11),
         Reef,
         new("kelp", -60, -3130, -6, 215, 14, 12),
+        new("fields", 667.2f, 793.3f, 2.2f, -20, -4, 16),
+        new("vineyard", 717, 693.3f, 1.8f, -150, -8, 11),
+        new("garden", 594.7f, 743.5f, 1.9f, -60, -22, 11),
+        new("ivy", 761.7f, 807.9f, 1.7f, 30, 4, 11),
     ];
 }
 

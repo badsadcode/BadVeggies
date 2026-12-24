@@ -18,6 +18,13 @@ public sealed record Flora
     /// <summary>Small plants that cover patches of ground.</summary>
     public IReadOnlyList<Species> Special { get; init; } = [];
     public float SpecialShare { get; init; }
+    /// <summary>Spreads over the floor of a closed forest.</summary>
+    public Species? Creeper { get; init; }
+    /// <summary>Climbs trunks.</summary>
+    public Species? Climber { get; init; }
+    /// <summary>Hangs from branches, and how many of them on a tree at most.</summary>
+    public Species? Hanging { get; init; }
+    public int Hangings { get; init; }
     /// <summary>Grows along the beach.</summary>
     public Species? Shore { get; init; }
 
@@ -39,7 +46,8 @@ public sealed record Flora
         Species Once(string name, Func<Species> load) => known.TryGetValue(name, out var species) ? species : known[name] = load();
         Species[] Trees(string names) => [.. names.Split(' ').Select(n => Once(n, () => PlantLibrary.Tree(n, quality)))];
         // Undergrowth is drawn up to a limit, so it never burdens the far forest.
-        Species[] Under(string names) => [.. names.Split(' ').Select(n => Once(n + " under", () => PlantLibrary.Tree(n, quality * 1.5f, 320)))];
+        Species[] Under(string names) => [.. names.Split(' ').Select(n => Once(n + " under", () => PlantLibrary.Tree(n, quality * 1.5f, n is "bush_a" or "log" or "stump" ? 320 : 240)))];
+        Species Vine(string name, float wind) => Once(name, () => PlantLibrary.Tree(name, quality * 2, 170, wind));
         Species Small(string name, float tint, float range = 0.75f, float stretch = 3) => Once(name, () => PlantLibrary.GroundCover(name, quality * stretch, ground * range, tint));
 
         var grass = Small("grass", 0.9f, 1, 3.2f);
@@ -53,7 +61,8 @@ public sealed record Flora
             {
                 Low = Trees("rowan birch_a birch_gold birch_a oak_a oak_b linden oak_a beech beech scots_pine scots_pine"),
                 High = Trees("pine_a pine_b spruce pine_c spruce"),
-                Lone = Trees("oak_a linden pollard oak_b willow"), Bushes = Under("bush_a"),
+                Lone = Trees("oak_a linden pollard oak_b willow"), Bushes = Under("raspberry bush_a hawthorn bush_a elderberry blackberry bush_a dog_rose"),
+                Creeper = Small("ground_ivy", 0, 0.6f), Climber = Vine("ivy_trunk", 0.2f),
                 Dead = Trees("dead_oak snag dead_pine snag"), Fallen = woodland, Shore = null,
                 Grass = grass, Fern = fern, Flowers = [Small("cornflower", 0), Small("daisy", 0), Small("daisy", 0), Small("poppy", 0)],
                 Special = [Small("heather", 0)], SpecialShare = 0.3f,
@@ -62,7 +71,8 @@ public sealed record Flora
             {
                 Low = Trees("aspen maple aspen douglas_fir redwood_a sequoia redwood_b redwood_a"),
                 High = Trees("aspen douglas_fir spruce douglas_fir pine_c"),
-                Lone = Trees("maple douglas_fir"), Bushes = Under("bush_a"),
+                Lone = Trees("maple douglas_fir"), Bushes = Under("blueberry bush_a blackberry bush_a holly"),
+                Climber = Vine("ivy_trunk", 0.2f), Creeper = Small("ground_ivy", 0, 0.6f),
                 Dead = Trees("snag dead_pine"), Fallen = Under("fallen_trunk log fallen_trunk stump"),
                 Grass = grass, Fern = fern, Ferns = 2.2f, Warmth = 90, Flowers = [Small("daisy", 0)],
             },
@@ -80,6 +90,7 @@ public sealed record Flora
                 High = Trees("monkey_puzzle tree_fern monkey_puzzle"),
                 Lone = Trees("jacaranda kapok"), Bushes = Under("banana tree_fern banana pandanus tree_fern"), Bushiness = 1.5f, Shade = 0.3f,
                 Dead = Trees("snag"), Fallen = Under("fallen_trunk log"), Shore = Trees("coconut")[0],
+                Hanging = Vine("liana", 0.5f), Hangings = 7,
                 Grass = grass, Fern = fern, Ferns = 3, Warmth = 150,
             },
             [Biome.Savanna] = new()
@@ -110,7 +121,7 @@ public sealed record Flora
             {
                 Low = Trees("mangrove_a mangrove_b mangrove_a cypress_a cypress_b cypress_a"),
                 High = Trees("cypress_a cypress_b"),
-                Lone = Trees("cypress_a"), Bushes = Under("pandanus"), Bushiness = 0.3f,
+                Lone = Trees("cypress_a"), Hanging = Vine("spanish_moss", 0.8f), Hangings = 5, Bushes = Under("pandanus"), Bushiness = 0.3f,
                 Dead = Trees("snag dead_oak"), Fallen = Under("fallen_trunk log"),
                 Grass = grass, Fern = fern, Special = [Small("reeds", 0.3f, 1, 2.2f), Small("papyrus", 0, 1, 2.2f), Small("reeds", 0.3f, 1, 2.2f)], Warmth = 300,
             },

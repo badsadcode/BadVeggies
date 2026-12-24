@@ -28,10 +28,7 @@ public sealed class ChopTour(string folder, IReadOnlyList<string> species)
                 // Sideways to the fall, with the neighbours out of the way.
                 _side = new Vector3(0.8f, 0, 0.6f);
                 foreach (var other in planting.Around(plant.Transform.Origin, height * 1.7f).Where(o => o.Spot != plant.Spot).ToList())
-                {
-                    planting.Fell(other);
-                    foreach (var field in fields) field.Hide(other.Transform.Origin);
-                }
+                    planting.Fell(other, fields);
                 atmosphere.Hour = 15;
             }
             bool close = _stage is 2 or 6;

@@ -39,7 +39,7 @@ public static class Rocks
             for (int s = 0; s < sides; s++)
             {
                 int a = r * (sides + 1) + s, b = a + 1, c = a + sides + 1, d = c + 1;
-                foreach (int i in new[] { a, b, d, a, d, c }) tool.AddIndex(i);
+                foreach (int i in new[] { a, d, b, a, c, d }) tool.AddIndex(i); // clockwise from outside: that is the front in Godot
             }
         tool.GenerateNormals();
         return tool.Commit();

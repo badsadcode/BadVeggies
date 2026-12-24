@@ -117,8 +117,7 @@ public sealed partial class Lumber(Island island, Planting planting, IReadOnlyLi
     /// <summary>Takes the tree out of the forest and puts its pieces there. Nothing visible changes.</summary>
     public Tree Touch(Standing plant)
     {
-        planting.Fell(plant);
-        foreach (var field in fields) field.Hide(plant.Transform.Origin);
+        planting.Fell(plant, fields);
         var tree = new Tree(plant, Show(plant.Species.Chopped!.Stump, 260), Show(plant.Species.Chopped.Top, 1200));
         if (tree.Parts.Leaves != null)
         {

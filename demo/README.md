@@ -71,6 +71,25 @@ fences, carts and trees do not. Doors stay shut.
 `make-village.ps1` rebuilds it from `village/village.village.json`; change that recipe for another village.
 If the island itself changes, `land.r32` has to be cut anew, and the game says so at the start.
 
+## Crops and vines
+
+![Sunflowers, grapes beside the wheat, creeper on a barn and ivy on birches](../docs/images/world-fields.jpg)
+
+| Where | Grows |
+|---|---|
+| Fields | wheat, rye, barley; corn, sunflowers, potatoes, cabbages, pumpkins, beets, carrots, peas, strawberries, raspberries, grapes and hops on posts |
+| Kitchen gardens | a different vegetable in every row; sunflowers along some fences |
+| Orchard and gardens | apple, plum, cherry and pear trees, all of them choppable |
+| Walls | climbing roses on houses, creeper and ivy on barns, ivy behind the chapel |
+| Woods around the inlet | raspberry, blackberry, elder, hawthorn, dog rose; ivy on trunks and on the ground |
+| Redwoods | blueberry, blackberry, holly, ivy |
+| Rainforest, swamp | lianas; Spanish moss |
+
+BadVillages exports its fields only as part of the ground picture, so `Farm.cs` reads them back from it: opaque patches
+are fields, the furrows give the direction of the rows and the colour of a strip decides what kind of crop it gets.
+A new village therefore gets its crops by itself; only the orchard has a fixed place, in `Planting.cs`.
+Ivy, lianas and moss vanish at the first blow against their tree. Nothing can be picked yet.
+
 ## Chopping
 
 ![A sequoia falling, a felled willow, a redwood stump and a felled kapok](../docs/images/world-chopping.jpg)
@@ -89,6 +108,7 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
 | `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |
+| `Farm.cs` | Fields, gardens and creepers on walls, planted once at the start. |
 | `WaterGarden.cs` | What grows in the water: which parts are fresh, warm or cold, and how deep each plant goes. |
 | `PlantLibrary.cs` | Loads the `.glb` files. Switch distances come from each node's `maxDistance` property. |
 | `PlantField.cs`, `plant.gdshaderinc` | Cells of multimeshes. The shader picks the level for every single plant and dithers the switch. Wind uses `TEXCOORD_1`. |

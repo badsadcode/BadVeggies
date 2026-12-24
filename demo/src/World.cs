@@ -83,17 +83,19 @@ public sealed partial class World : Node3D
 
 		var planting = _planting = new Planting(island, village, Seed, Quality);
 		var garden = new WaterGarden(island, Seed, Quality);
+		var farm = new Farm(village, island, Seed, Quality);
 		var rocks = Rocks.Create(4, albedo, normal, 420);
 		var scenario = GetWorld3D().Scenario;
 		_fields =
 		[
 			new PlantField(scenario, Planting.GroundCell, Planting.GroundRange, planting.Ground),
 			new PlantField(scenario, WaterGarden.Cell, WaterGarden.Range, garden.Grow),
+			new PlantField(scenario, Farm.Cell, Farm.Range, farm.Grow),
 			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, Planting.Layer.Near, rocks), skipLast: true),
 			new PlantField(scenario, Planting.GiantCell, planting.GiantRange, (x, z) => planting.Trees(x, z, Planting.GiantCell, Planting.Layer.Giants), skipLast: true),
 			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true),
 		];
-		AddChild(_lumber = new Lumber(island, planting, _fields[2..], _explorer, _terrain.HeightMap));
+		AddChild(_lumber = new Lumber(island, planting, _fields[3..], _explorer, _terrain.HeightMap));
 		if (Capture.Option("--chop") is { } chop && Capture.Option("--shots") is { } folder)
 			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		_island = island;
@@ -124,7 +126,7 @@ public sealed partial class World : Node3D
 		if (_capture != null)
 		{
 			_text.Visible = false;
-			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[2..], _lumber, settled); return; }
+			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[3..], _lumber, settled); return; }
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
 		}

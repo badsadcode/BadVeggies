@@ -65,14 +65,15 @@ public sealed class PlantField : IDisposable
 
     /// <summary>Takes one tree or bush out of what is already built. Cells built from now on have to leave it out themselves,
     /// so only the few cells it could be in are searched, however many trees are gone.</summary>
-    public void Hide(Vector3 root)
+    /// <param name="part">Where the thing to hide stands, if it isn't the tree itself but something hanging on it.</param>
+    public void Hide(Vector3 root, Vector3? part = null)
     {
         // A cell owns whole spots of the planting grid, so its last trees may stand a little beyond its far edges.
         for (int z = Mathf.FloorToInt((root.Z - Planting.TreeSpacing) / _cellSize); z <= Mathf.FloorToInt(root.Z / _cellSize); z++)
             for (int x = Mathf.FloorToInt((root.X - Planting.TreeSpacing) / _cellSize); x <= Mathf.FloorToInt(root.X / _cellSize); x++)
             {
                 if (!_cells.TryGetValue((x, z), out var cell)) continue;
-                cell.Missing.Add(root);
+                cell.Missing.Add(part ?? root);
                 if (cell.Task.IsCompleted) Prune(cell);
             }
     }
