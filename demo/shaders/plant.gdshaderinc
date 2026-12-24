@@ -1,6 +1,7 @@
 // One shader for every plant and level. Defines, set in PlantMaterials.cs:
 //   CUTOUT        has a texture with holes
 //   GROUND_COVER  small plants: take the meadow's tint and thin out with distance
+//   SOLID         corals: no bark, and no light through them
 //   BILLBOARD     the last level: no per-leaf data, so everything counts as leaf
 #include "common.gdshaderinc"
 
@@ -14,7 +15,7 @@ uniform float vanish = 0.0;         // where the last level thins out; 0 = never
 uniform float wind_strength = 1.0;
 uniform float translucency = 0.6;
 
-#ifdef BILLBOARD
+#if defined(BILLBOARD) || defined(SOLID)
 const bool BARK = false;    // already in the picture
 #else
 const bool BARK = true;
@@ -114,8 +115,12 @@ void vertex() {
 	leaf = smoothstep(0.02, 0.15, UV2.y);
 #endif
 #ifdef GROUND_COVER
+#ifdef SOLID
+	leaf = 0.0;
+#else
 	leaf = 1.0;
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.65));
+#endif
 #endif
 }
 
@@ -160,6 +165,10 @@ void fragment() {
 #ifdef GROUND_COVER
 	color *= mix(vec3(1.0), meadow_tint(plant.xy), GRASS_TINT);
 	color *= 1.0 + variation * 0.25;
+#ifdef SOLID
+	// Neighbouring corals of a kind come in different colours, from rosy to bluish.
+	color *= mix(vec3(1.25, 0.82, 0.72), vec3(0.62, 0.86, 1.2), fract(plant.z * 7.0));
+#endif
 #else
 	color *= mix(vec3(1.0), vec3(1.0 + variation * 0.45, 1.0 + variation * 0.22, 1.0 - variation * 0.1), leaf);
 #endif

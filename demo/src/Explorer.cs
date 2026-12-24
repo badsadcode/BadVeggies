@@ -60,9 +60,9 @@ public sealed partial class Explorer : Camera3D
         if (Flying)
         {
             var direction = Basis * wish + Vector3.Up * Axis(Key.E, Key.Q);
-            _velocity = _velocity.Lerp(direction.LimitLength() * _flySpeed * (fast ? 4 : 1), 1 - MathF.Exp(-6 * delta));
+            _velocity = _velocity.Lerp(direction.LimitLength() * _flySpeed * (fast ? 4 : 1) * (Position.Y < 0 ? 0.15f : 1), 1 - MathF.Exp(-6 * delta));
             Position += _velocity * delta;
-            Position = Position with { Y = Math.Max(Position.Y, Math.Max(Floor, 0) + 0.5f) };
+            Position = Position with { Y = Math.Max(Position.Y, _island.HeightAt(Position.X, Position.Z) + 0.5f) };
             return;
         }
         var flat = (new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1);

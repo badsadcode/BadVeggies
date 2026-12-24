@@ -54,6 +54,10 @@ public sealed partial class Atmosphere : Node3D
     public float CloudCover { get; set; } = 0.47f;
     /// <summary>In-game hours per real second.</summary>
     public float Speed { get; set; }
+    /// <summary>Metres the camera is below the water, or 0.</summary>
+    public float Depth { get; set; }
+    /// <summary>What open water around the camera glows with.</summary>
+    public Vector3 WaterLight { get; private set; }
     public Vector3 SunDirection { get; private set; }
 
     public void Advance(double delta)
@@ -98,6 +102,23 @@ public sealed partial class Atmosphere : Node3D
         _mist.SetShaderParameter("air_density", 0.00022f + 0.00035f * low);
         _mist.SetShaderParameter("mist_density", (Hour < 12 ? 0.013f : 0.0015f) * low);
         Environment.FogDensity = 0.00009f + 0.00006f * low;
+        // Water is a thick blue-green fog that gets darker with depth. The sky shader and the mist know nothing of it.
+        bool under = Depth > 0;
+        Environment.FogAerialPerspective = under ? 0 : 1;
+        Environment.FogSunScatter = under ? 0.02f : 0.08f;
+        Environment.VolumetricFogEnabled = !under;
+        if (under)
+        {
+            Environment.FogDensity = 0.045f;
+            var glow = new Color(0.12f, 0.46f, 0.53f);
+            Environment.FogLightColor = glow;
+            Environment.FogLightEnergy = (0.01f + 2.6f * daylight) * MathF.Exp(-Depth * 0.05f);
+            var linear = glow.SrgbToLinear() * Environment.FogLightEnergy;
+            WaterLight = new Vector3(linear.R, linear.G, linear.B);
+            _sky.SetShaderParameter("water_light", WaterLight);
+            // Red is the first to go.
+            _sun.LightColor *= new Color(MathF.Exp(-0.12f * (Depth + 3)), 0.95f, 1);
+        }
         float exposure = Mathf.Lerp(0.72f, 0.33f, Noise.Smooth(0, 40, elevation));
         Environment.TonemapExposure = Mathf.Lerp(exposure, 6, night);
     }

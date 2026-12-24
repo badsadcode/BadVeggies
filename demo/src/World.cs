@@ -17,6 +17,7 @@ public sealed partial class World : Node3D
 	private SettlementView _village = null!;
 	private PlantField[] _fields = [];
 	private MeshInstance3D _water = null!;
+	private ShaderMaterial _waterMaterial = null!;
 	private readonly Label _hint = new() { HorizontalAlignment = HorizontalAlignment.Center };
 	private Capture? _capture;
 	private ChopTour? _tour;
@@ -72,24 +73,27 @@ public sealed partial class World : Node3D
 		AddChild(_explorer = new Explorer(island, village));
 		var spot = Capture.Spots() is [var start, ..] ? start : Viewpoints.All[0];
 		_explorer.Place(spot.Resolve(island), spot.Yaw, spot.Pitch);
+		_explorer.Flying = spot.Above is > 3 or < 0;
 		_atmosphere.Hour = spot.Hour;
 		_explorer.MakeCurrent();
 
-		var water = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
+		var water = _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
 		water.SetShaderParameter("waves", ImageTexture.CreateFromImage(waves));
 		AddChild(_water = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(48000, 48000), SubdivideWidth = 24, SubdivideDepth = 24 }, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
 		var planting = _planting = new Planting(island, village, Seed, Quality);
+		var garden = new WaterGarden(island, Seed, Quality);
 		var rocks = Rocks.Create(4, albedo, normal, 420);
 		var scenario = GetWorld3D().Scenario;
 		_fields =
 		[
 			new PlantField(scenario, Planting.GroundCell, Planting.GroundRange, planting.Ground),
+			new PlantField(scenario, WaterGarden.Cell, WaterGarden.Range, garden.Grow),
 			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, Planting.Layer.Near, rocks), skipLast: true),
 			new PlantField(scenario, Planting.GiantCell, planting.GiantRange, (x, z) => planting.Trees(x, z, Planting.GiantCell, Planting.Layer.Giants), skipLast: true),
 			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true),
 		];
-		AddChild(_lumber = new Lumber(island, planting, _fields[1..], _explorer, _terrain.HeightMap));
+		AddChild(_lumber = new Lumber(island, planting, _fields[2..], _explorer, _terrain.HeightMap));
 		if (Capture.Option("--chop") is { } chop && Capture.Option("--shots") is { } folder)
 			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		_island = island;
@@ -101,7 +105,9 @@ public sealed partial class World : Node3D
 		float step = Math.Min((float)delta, 0.1f);
 		_frame++;
 		if (_capture == null) _explorer.Move(step);
+		_atmosphere.Depth = Math.Max(-_explorer.GlobalPosition.Y, 0);
 		_atmosphere.Advance(step);
+		_waterMaterial.SetShaderParameter("water_light", _atmosphere.WaterLight);
 		var viewer = _explorer.GlobalPosition;
 		RenderingServer.GlobalShaderParameterSet("viewer", viewer);
 		_terrain.Update(viewer);
@@ -118,13 +124,21 @@ public sealed partial class World : Node3D
 		if (_capture != null)
 		{
 			_text.Visible = false;
-			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[1..], _lumber, settled); return; }
+			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[2..], _lumber, settled); return; }
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
 		}
 		if (!_explorer.Gliding) _lumber.Work(step);
 		_hint.Text = _explorer.Gliding || _help == 0 ? "" : _lumber.Hint;
 		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
+	}
+
+	private void Visit(Viewpoint spot)
+	{
+		_explorer.Place(spot.Resolve(_island!), spot.Yaw, spot.Pitch);
+		_explorer.Flying = spot.Above is > 3 or < 0;
+		_explorer.Gliding = false;
+		_atmosphere.Hour = spot.Hour;
 	}
 
 	private string Stats()
@@ -134,7 +148,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -163,11 +177,9 @@ public sealed partial class World : Node3D
 				break;
 			case >= Key.Key0 and <= Key.Key9:
 				var spot = Viewpoints.All[key.PhysicalKeycode == Key.Key0 ? 9 : (int)(key.PhysicalKeycode - Key.Key1)];
-				_explorer.Place(spot.Resolve(_island), spot.Yaw, spot.Pitch);
-				_explorer.Flying = spot.Above > 3;
-				_explorer.Gliding = false;
-				_atmosphere.Hour = spot.Hour;
+				Visit(spot);
 				break;
+			case Key.R: Visit(Viewpoints.Reef); break;
 		}
 	}
 

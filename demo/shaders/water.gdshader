@@ -8,6 +8,8 @@ uniform sampler2D waves : filter_linear_mipmap_anisotropic, repeat_enable; // sl
 uniform vec3 absorption = vec3(0.42, 0.11, 0.085);
 uniform vec3 scatter : source_color = vec3(0.02, 0.09, 0.10);
 
+uniform vec3 water_light; // colour of the deep, seen from below
+
 varying vec3 world;
 
 void vertex() { world = VERTEX; }
@@ -32,6 +34,18 @@ void fragment() {
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
+	if (viewer.y < 0.0) {
+		// Looking up from below: a round window onto the sky and shore, and around it the deep mirrored.
+		vec3 up = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope.x * 1.6, 1.0, -slope.y * 1.6)), 0.0)).xyz);
+		float steep = clamp(dot(-VIEW, up), 0.0, 1.0);
+		float window = smoothstep(0.62, 0.74, steep); // light bends too far to get out at more than 49 degrees
+		vec3 above = textureLod(screen, clamp(SCREEN_UV + slope * 0.35, vec2(0.002), vec2(0.998)), 0.0).rgb;
+		EMISSION = mix(water_light * 0.8, above * vec3(0.55, 0.9, 0.9), window);
+		ALBEDO = vec3(0.0);
+		NORMAL = -NORMAL;
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+	} else {
 	// What lies below, bent by the waves, swallowed by depth.
 	float straight = -view_position(SCREEN_UV, INV_PROJECTION_MATRIX).z + VERTEX.z;
 	vec2 bent = SCREEN_UV + NORMAL.xy * 0.0 - slope * vec2(1.0, -1.0) * 0.25 * clamp(straight, 0.0, 1.0) / max(1.0, dist * 0.08);
@@ -50,6 +64,8 @@ void fragment() {
 	float shallow = 1.0 - smoothstep(0.0, 0.75, -level);
 	float lap = texture(waves, world.xz / 5.0 + wind_time * 0.03).b + 0.35 * sin(level * 9.0 + wind_time * 1.1);
 	float foam = shallow * smoothstep(0.52, 0.8, lap * (0.6 + shallow * 0.6));
+	// No surf in the inlet or on the ponds of the swamp.
+	foam *= mix(0.12, 1.0, smoothstep(2000.0, 2300.0, length(world.xz)) * smoothstep(220.0, 300.0, distance(world.xz, vec2(2970.0, -430.0))));
 	ALBEDO = mix(ALBEDO, vec3(0.75), foam);
 	EMISSION *= 1.0 - foam;
 
@@ -77,6 +93,7 @@ void fragment() {
 	ROUGHNESS = mix(0.06 + 0.12 * smoothstep(100.0, 3000.0, dist), 0.8, foam);
 	SPECULAR = 0.25;
 	METALLIC = 0.0;
+	}
 }
 
 void light() {

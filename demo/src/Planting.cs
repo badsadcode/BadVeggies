@@ -214,7 +214,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
     }
 
     /// <summary>Collects plants by species.</summary>
-    private sealed class Sorter
+    internal sealed class Sorter
     {
         private readonly Dictionary<Species, List<float>> _lists = [];
         private float _low = float.MaxValue, _high = float.MinValue;

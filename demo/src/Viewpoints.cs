@@ -2,7 +2,7 @@ using Godot;
 
 namespace BadVeggies.World;
 
-/// <param name="Above">Metres above the ground or water.</param>
+/// <param name="Above">Metres above the ground or water. Negative dives.</param>
 /// <param name="Yaw">Degrees; 0 looks north, 90 west.</param>
 public sealed record Viewpoint(string Name, float X, float Z, float Above, float Yaw, float Pitch, float Hour)
 {
@@ -11,6 +11,8 @@ public sealed record Viewpoint(string Name, float X, float Z, float Above, float
 
 public static class Viewpoints
 {
+    public static Viewpoint Reef { get; } = new("reef", 1170, 2760, -2.5f, 60, -8, 12);
+
     /// <summary>The first ten have a number key, the tenth is 0; the rest are for taking pictures.</summary>
     public static IReadOnlyList<Viewpoint> All { get; } =
     [
@@ -29,6 +31,9 @@ public static class Viewpoints
         new("forest", 1000, 640, 1.75f, -115, 8, 7.4f),
         new("desert", -2650, 250, 2.5f, 60, 2, 17.5f),
         new("summit", -1230, -900, 14, -120, -14, 16),
+        new("lilies", -263, -60, 2.5f, 180, -12, 11),
+        Reef,
+        new("kelp", -60, -3130, -6, 215, 14, 12),
     ];
 }
 

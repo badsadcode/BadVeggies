@@ -11,9 +11,10 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 |---|---|
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
-| F | fly or walk; Q and E go down and up, the wheel sets the speed |
+| F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
 | G | glide by itself |
 | 1 to 9, 0 | viewpoints; 0 is the village |
+| R | the reef, under water |
 | [ ] and T | change the time of day, let it pass |
 | C, H, F12 | clouds, help, screenshot |
 
@@ -34,6 +35,23 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 
 Mountain forests, dead trees and fallen logs are in all of them. To plant something else, add its recipe, run
 `make-plants.ps1` and name it in `Flora.cs`. A recipe's `Name` has to match its file name.
+
+## The water
+
+![Lilies on a pond, the loch shore, a coral reef and a kelp forest](../docs/images/world-water.jpg)
+
+The island has one water level, so there is no lake or river above the sea. The long inlet and the ponds stand in for fresh water.
+
+| Where | Grows |
+|---|---|
+| Shores of the inlet | cattails, bulrush, yellow iris, arrowhead |
+| Ponds and calm shallows | lilies, frogbit, duckweed; in the swamp also lotus and giant lilies |
+| Bed of the inlet | crowfoot, pondweed, milfoil, tape grass, bent towards the sea |
+| Southern and eastern coast | coral reefs, sponges, anemones, seagrass, sargassum |
+| Northern and western coast | kelp forests, bladderwrack, red algae, sea lettuce, eelgrass |
+
+Weeds shrink to fit the depth and are left out where they would stick out of the water. Submerged plants are drawn up to
+80 m (kelp 120 m), since water hides anything beyond. You can dive, but only while flying; on foot you wade in to the chest.
 
 ## The village
 
@@ -71,11 +89,13 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
 | `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |
+| `WaterGarden.cs` | What grows in the water: which parts are fresh, warm or cold, and how deep each plant goes. |
 | `PlantLibrary.cs` | Loads the `.glb` files. Switch distances come from each node's `maxDistance` property. |
 | `PlantField.cs`, `plant.gdshaderinc` | Cells of multimeshes. The shader picks the level for every single plant and dithers the switch. Wind uses `TEXCOORD_1`. |
 | `Settlement.cs`, `building.gdshader` | The village: where it stands, what it cleared, and one multimesh per model and level. |
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
-| `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. |
+| `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. Under water the fog turns blue-green. |
+| `water.gdshader` | Refraction, reflection and foam; from below, a window onto the sky. |
 | `Textures.cs` | Ground materials painted from noise at startup. |
 
 Shadows cost the most, so trees cast them with LOD2 up close and with the 10-triangle billboard further out.

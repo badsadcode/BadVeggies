@@ -6,6 +6,7 @@ uniform sampler3D cloud_detail : repeat_enable, filter_linear;
 uniform vec3 sun_color = vec3(1.0);    // colour and strength of the light reaching the clouds
 uniform vec3 sky_light = vec3(0.3, 0.4, 0.6);
 uniform float night = 0.0;
+uniform vec3 water_light;                // open water, for the gap between sea bed and horizon when diving
 uniform float haze = 1.0;
 
 const float EARTH = 6360000.0;
@@ -132,5 +133,6 @@ void sky() {
 			color += vec3(0.8, 0.9, 1.0) * stars(EYEDIR) * night * 0.35 * smoothstep(0.0, 0.2, EYEDIR.y);
 		}
 		COLOR = color * (1.0 - c.a) + c.rgb;
+		if (viewer.y < 0.0) COLOR = mix(water_light, COLOR, smoothstep(0.0, 0.01, EYEDIR.y));
 	}
 }

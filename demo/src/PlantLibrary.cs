@@ -35,7 +35,7 @@ public sealed record ChoppedTree(Vector3 Cut, float Radius, TreePiece Stump, Tre
 /// </summary>
 public static class PlantLibrary
 {
-    private static readonly string[] Labels = ["LOD0", "LOD1", "LOD2", "Billboard"];
+    private static readonly string[] Labels = ["LOD0", "LOD1", "LOD2", "LOD3", "Billboard"];
     private static readonly Dictionary<string, Shader> Shaders = [];
 
     /// <summary>How far away, in metres, ordinary trees and giants at scale 1 may still be meshes.</summary>
@@ -48,7 +48,10 @@ public static class PlantLibrary
     /// <param name="tint">How much of the meadow's colour the plant takes on.</param>
     public static Species GroundCover(string name, float stretch, float range, float tint) => Load(name, stretch, range, 1.6f, true, tint);
 
-    private static Species Load(string name, float stretch, float range, float wind, bool ground, float tint)
+    /// <param name="solid">A coral: opaque, keeps its shape and casts no light through.</param>
+    public static Species WaterPlant(string name, float stretch, float range, float wind, bool solid) => Load(name, stretch, range, wind, true, 0, solid);
+
+    private static Species Load(string name, float stretch, float range, float wind, bool ground, float tint, bool solid = false)
     {
         var levels = new List<Level>();
         float from = 0, height = 1, width = 1;
@@ -73,7 +76,7 @@ public static class PlantLibrary
             var source = (BaseMaterial3D)mesh.SurfaceGetMaterial(0);
             var texture = source.AlbedoTexture;
 
-            var material = new ShaderMaterial { Shader = ShaderFor(texture != null, source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, ground, billboard, tint) };
+            var material = new ShaderMaterial { Shader = ShaderFor(texture != null, source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, ground, billboard, tint, solid: solid) };
             if (texture != null) material.SetShaderParameter("albedo_texture", texture);
             material.SetShaderParameter("plant_height", height);
             material.SetShaderParameter("shown_from", from);
@@ -139,10 +142,10 @@ public static class PlantLibrary
         return material;
     }
 
-    private static Shader ShaderFor(bool cutout, bool twoSided, bool ground, bool billboard, float tint, bool piece = false)
+    private static Shader ShaderFor(bool cutout, bool twoSided, bool ground, bool billboard, float tint, bool piece = false, bool solid = false)
     {
         string code = "shader_type spatial;\nrender_mode world_vertex_coords, " + (twoSided ? "cull_disabled" : "cull_back") + ";\n"
-            + (cutout ? "#define CUTOUT\n" : "") + (ground ? "#define GROUND_COVER\n" : "") + (billboard ? "#define BILLBOARD\n" : "") + (piece ? "#define PIECE\n" : "")
+            + (cutout ? "#define CUTOUT\n" : "") + (ground ? "#define GROUND_COVER\n" : "") + (billboard ? "#define BILLBOARD\n" : "") + (piece ? "#define PIECE\n" : "") + (solid ? "#define SOLID\n" : "")
             + $"#define GRASS_TINT {tint.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)}\n#include \"res://shaders/plant.gdshaderinc\"\n";
         if (!Shaders.TryGetValue(code, out var shader)) Shaders[code] = shader = new Shader { Code = code };
         return shader;
