@@ -8,7 +8,7 @@ namespace BadVeggies.Core;
 /// </summary>
 internal sealed class Voxelizer
 {
-    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, WoodTop = 4, Leaf = 5; // Leaf + band, darkest first
+    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, WoodTop = 4, Leaf = 5, Fruit = 20; // Leaf + band, darkest first
     private const int Bands = 5;
 
     private readonly PlantRecipe _r;
@@ -63,7 +63,8 @@ internal sealed class Voxelizer
     /// <summary>Grass would need far too many blocks, so every blade is a single upright one.</summary>
     private static PlantMesh Blades(PlantRecipe r, Skeleton skeleton, int budget)
     {
-        int kept = Math.Clamp(budget / 10, 1, Math.Max(1, r.StemCount / 2));
+        bool ears = PlantParameters.HasFruit(r) && r.FruitPlace == FruitPlace.Tip && budget >= 22;
+        int kept = Math.Clamp(budget / (ears ? 22 : 10), 1, Math.Max(1, r.StemCount / 2));
         float half = MathF.Min(r.StemRadius * 0.9f * MathF.Sqrt(r.StemCount / (float)kept), r.Height * 0.25f);
         Vector3 low = Geo.Color(r.FoliageColor), high = Geo.Color(r.FoliageTopColor);
         var mesh = new MeshBuilder();
@@ -72,6 +73,9 @@ internal sealed class Voxelizer
             var at = stem.PointAt(0.45f); // leaning blades become spread-out ones
             float height = stem.Points.Max(p => p.Y), shade = 0.55f + 0.45f * height / r.Height;
             Box(mesh, new Vector3(at.X - half, 0, at.Z - half), new Vector3(at.X + half, height, at.Z + half), Vector3.Lerp(low, high, shade * shade), bottom: false);
+            if (!ears) continue;
+            float wide = MathF.Max(r.FruitSize / 2, half * 1.5f), tall = r.FruitSize * r.FruitLength;
+            Box(mesh, new Vector3(at.X - wide, height, at.Z - wide), new Vector3(at.X + wide, height + tall, at.Z + wide), Geo.Color(r.FruitColor) * shade);
         }
         return mesh.Build(null, false, false, linearWind: true);
     }
@@ -81,10 +85,11 @@ internal sealed class Voxelizer
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
         foreach (var s in skeleton.Stems)
-            foreach (var p in s.Points) Include(p, r.StemRadius + (r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds ? r.LeafSize : 0) + r.FlowerSize / 2);
+            foreach (var p in s.Points) Include(p, r.StemRadius + (r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine ? r.LeafSize : 0) + r.FlowerSize / 2);
         foreach (var c in skeleton.Clumps) Include(c.Center, c.Radius * MathF.Max(1, c.Flatten));
         if (r.Foliage == FoliageKind.Tiers)
             foreach (var t in Placement.Tiers(r, skeleton, r.ClumpCount)) { Include(t.Base, t.Radius); Include(t.Apex, 0); }
+        foreach (var f in FruitPlacement.Spots(r, skeleton, skeleton.Stems)) { Include(f.Start, f.Width / 2); if (f.Shown >= 1) Include(f.Start + f.Axis * f.Length, f.Width / 2); }
         max.Y = MathF.Max(max.Y, 0.01f);
         return (min, max);
 
@@ -96,6 +101,8 @@ internal sealed class Voxelizer
     private void Fill()
     {
         if (_r.Foliage == FoliageKind.Tiers) FillTiers();
+        if (_r.Foliage == FoliageKind.Vine)
+            foreach (var leaf in Vine.Leaves(_r, _skeleton)) Ball(leaf.Position, new Vector3(leaf.Size * 0.35f), Leaf);
         foreach (var clump in _skeleton.Clumps)
             Ball(clump.Center, new Vector3(clump.Radius, clump.Radius * clump.Flatten, clump.Radius), Leaf);
 
@@ -140,7 +147,28 @@ internal sealed class Voxelizer
             {
                 var at = stem.Points[^1];
                 Ball(at, new Vector3(MathF.Max(_r.FlowerSize / 2, _cell * 1.05f), 0, MathF.Max(_r.FlowerSize / 2, _cell * 1.05f)), Petal);
+                if (_r.HeartSize > 0.4f) Ball(at, new Vector3(_r.FlowerSize * _r.HeartSize / 2, 0, _r.FlowerSize * _r.HeartSize / 2), Heart);
                 Set(at, Heart);
+            }
+        }
+        if (PlantParameters.HasFruit(_r)) FillFruit();
+    }
+
+    private void FillFruit()
+    {
+        var stems = _skeleton.Stems.Where(s => Placement.Keep(s.Root, _kept, _r.StemCount)).ToList();
+        var spots = FruitPlacement.Spots(_r, _skeleton, stems);
+        // Lone blocks can't merge with anything, so berries smaller than a block are thinned out.
+        int count = _r.FruitSize < _cell ? Math.Min(spots.Count, 8) : spots.Count;
+        for (int f = 0; f < count; f++)
+        {
+            var spot = spots[f * spots.Count / count];
+            if (_r.FruitSize < _cell) { Set(spot.Middle, Fruit); continue; }
+            int steps = Math.Max((int)(spot.Length / _cell * 2), 1);
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps, radius = spot.Width / 2 * FruitPlacement.Profile(_r.FruitShape, t);
+                Ball(spot.Start + spot.Axis * (t * spot.Length), new Vector3(radius, 0, radius), Fruit);
             }
         }
     }
@@ -290,7 +318,8 @@ internal sealed class Voxelizer
         Wood => Geo.Color(_r.StemColor),
         WoodTop => Geo.Color(_r.StemTopColor),
         Petal => Geo.Color(_r.FlowerColor),
-        Heart => Mesher.FlowerHeart,
+        Heart => Geo.Color(_r.HeartColor),
+        Fruit => Geo.Color(_r.FruitColor),
         _ => Vector3.Lerp(Geo.Color(_r.FoliageColor), Geo.Color(_r.FoliageTopColor), (material - Leaf) / (Bands - 1f)),
     };
 }

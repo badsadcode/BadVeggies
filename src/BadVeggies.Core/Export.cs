@@ -107,7 +107,17 @@ public static class GlbWriter
             material["alphaCutoff"] = PlantMesh.AlphaCutoff;
             root["textures"] = new[] { new { source = 0, sampler = 0 } };
             root["samplers"] = new[] { new { magFilter = texture.Pixelated ? 9728 : 9729, minFilter = texture.Pixelated ? 9986 : 9987, wrapS = 10497, wrapT = 10497 } };
-            root["images"] = new[] { new { bufferView = views.Count - 1, mimeType = "image/png" } };
+            var images = new List<object> { new { bufferView = views.Count - 1, mimeType = "image/png" } };
+            if (first.NormalMap is { } relief)
+            {
+                start = Begin();
+                bin.Write(PngWriter.Encode(relief));
+                views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start });
+                material["normalTexture"] = new { index = 1 };
+                root["textures"] = new[] { new { source = 0, sampler = 0 }, new { source = 1, sampler = 0 } };
+                images.Add(new { bufferView = views.Count - 1, mimeType = "image/png" });
+            }
+            root["images"] = images;
         }
         Begin();
         root["buffers"] = new[] { new { byteLength = (int)bin.Length } };

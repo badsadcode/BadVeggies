@@ -13,13 +13,15 @@ public sealed partial class Mesher
         var crowns = _skeleton.Stems.Where(s => s.Level == _r.BranchLevels).ToList();
         if (crowns.Count == 0 || budget < 2) return;
         bool feather = _r.LeafShape == LeafShape.Needle && !_style.Solid;
-        if (!_style.Solid) _texture = LeafTexture.Get(feather ? LeafTexture.Motif.Frond : (LeafTexture.Motif)_r.LeafShape, _style.Pixelated);
+        if (!_style.Solid) UseTexture(feather ? LeafTexture.Motif.Frond : LeafMotif);
 
         int wanted = Math.Max(3, _style.Chunky ? _r.LeafCount * 3 / 5 : _r.LeafCount) * crowns.Count;
         // Bends first, then the fold, and only then fewer fronds.
         (int Segments, bool Folded)[] shapes = _style.Pixelated ? [(3, false), (2, false), (1, false)]
             : _style.Chunky ? [(3, true), (2, true), (2, false), (1, false)]
             : [(5, true), (4, true), (3, true), (2, true), (2, false), (1, false)];
+        // Broad leaves that become a single spike look like another plant: rather have fewer.
+        if (_r.LeafShape != LeafShape.Pointed) shapes = shapes[..^1];
         var (segments, folded) = shapes.FirstOrDefault(s => s.Segments * (s.Folded ? 4 : 2) * wanted <= budget, shapes[^1]);
         int total = Math.Min(wanted, budget / (segments * (folded ? 4 : 2)));
         float widen = MathF.Min(MathF.Sqrt(_r.LeafCount * crowns.Count / (float)total), 2.2f);
@@ -61,7 +63,7 @@ public sealed partial class Mesher
 
             int Corner(int side)
             {
-                var uv = feather ? new Vector2(0.25f + 0.246f * side, 0.992f - 0.984f * t) : SolidUv;
+                var uv = feather ? new Vector2(0.25f + 0.246f * side, 0.992f - 0.984f * t) : SolidAt;
                 return _mesh.Add(p + across * (side * width) + normal * (folded && side != 0 ? width * fold : 0),
                     Vector3.Normalize(normal + across * (folded ? -side * MathF.Sign(fold) * 0.35f : 0) + Vector3.UnitY * 0.2f), color * (side == 0 && !feather ? 1.12f : 1), uv, 0.55f * t);
             }

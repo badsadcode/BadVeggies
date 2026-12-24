@@ -46,7 +46,7 @@ public sealed partial class MainWindow : Window
         StyleList.SelectionChanged += (_, _) =>
         {
             if (_updating || StyleList.SelectedIndex < 0) return;
-            _session.Edit("style", r => r.Style = (PlantStyle)StyleList.SelectedIndex);
+            _session.Edit("style", r => r.Restyle((PlantStyle)StyleList.SelectedIndex));
             RefreshSpecies();
             Shuffle();
         };
@@ -101,9 +101,7 @@ public sealed partial class MainWindow : Window
             var (button, picture) = Tile(recipe.Species, true);
             button.Click += (_, _) =>
             {
-                var next = recipe.Clone();
-                next.Style = _session.Recipe.Style;
-                _session.Replace(next);
+                _session.Replace(recipe.Clone().Restyle(_session.Recipe.Style));
                 Shuffle();
             };
             button.Classes.Set("selected", recipe.Species == _session.Recipe.Species);
@@ -145,8 +143,7 @@ public sealed partial class MainWindow : Window
         var style = _session.Recipe.Style;
         foreach (var (_, picture, preset) in _species.ToList()) // another region may be picked meanwhile
         {
-            var recipe = preset.Clone();
-            recipe.Style = style;
+            var recipe = preset.Clone().Restyle(style);
             var image = await Task.Run(() => Thumbnail(recipe));
             if (run != _speciesRun) return;
             picture.Source = ToBitmap(image);

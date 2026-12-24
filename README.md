@@ -1,6 +1,6 @@
 # BadVeggies
 
-Game-ready plants that don't eat your frame budget. Trees, bushes, grass, ferns and flowers from one
+Game-ready plants that don't eat your frame budget. Trees, bushes, crops, vegetables, fruit, vines and flowers from one
 seeded generator, in different art styles, exported as plain glTF (`.glb`).
 
 ![The BadVeggies editor with a stylized oak](docs/images/app.png)
@@ -86,19 +86,49 @@ redwoods, cherry blossom, mangrove swamp, rainforest, savanna, outback, desert, 
 | Asia | Cherry Blossom, Japanese Maple, Bamboo, Banyan, Ginkgo, Japanese Cedar |
 | Australia | River Red Gum, Snow Gum, Bottle Tree, Golden Wattle, Grass Tree, Tree Fern |
 | Swamps and coasts | Bald Cypress, Red Mangrove, Coconut Palm, Pandanus, Papyrus, Reeds |
+| Vines | English Ivy, Ivy Pillar, Ground Ivy, Hanging Ivy, Virginia Creeper, Climbing Rose, Bougainvillea, Wisteria, Hops, Passion Vine, Jungle Liana, Spanish Moss |
+| Fields | Wheat, Barley, Rye, Oats, Rice, Corn, Sunflower, Rapeseed, Potato, Sugar Beet, Cotton, Soybean |
+| Vegetables | Carrot, Beetroot, Radish, Onion, Leek, Cabbage, Red Cabbage, Lettuce, Cauliflower, Broccoli, Tomato, Pepper, Chili, Eggplant, Cucumber, Peas, Pumpkin, Zucchini |
+| Fruit | Apple, Pear, Plum, Cherry, Peach, Orange, Lemon and Olive Tree, Grapevine, Pineapple, Watermelon, Melon |
+| Berries | Strawberry, Raspberry, Blackberry, Blueberry, Red Currant, Black Currant, Gooseberry, Elderberry, Sea Buckthorn, Hawthorn, Dog Rose, Holly |
 | Dead wood | Dead Oak, Dead Pine, Dried Tree, Snag, Stump, Fallen Trunk, Log, Birch Log, Dead Palm, Dry Bush |
 
 Every one is a preset for the same growth system: open it, move any slider, and it is a new species.
 
+### Fruit
+
+![Crops, vegetables, fruit and berries](docs/images/crops.png)
+
+Ears, berries, apples and turnips are one system (`Fruit.cs`): a shape, a place to grow (crown, stem, tip, ground or root)
+and a colour. They are closed solids without a texture, so they cost triangles but hardly any overdraw. In every style but
+Realistic, fruit in crowns is drawn 1.6 times its real size, or it would be lost among large leaves.
+
+### Vines
+
+![Vines](docs/images/vines.png)
+
+Vines hold on to something your game provides. Origins are made for that:
+
+| Climbs on | Where to put it |
+|---|---|
+| Wall | the wall's face is at z = 0 and the plant is in front of it, on +Z |
+| Pillar | around the Y axis; "Pillar radius" is the trunk's |
+| Ground | creeps outwards from the origin |
+| Hangs down | strands start at the plant's height and end near y = 0 |
+
+The surface is flat or round: vines don't follow bumps or corners. The first three end in a very light LOD3 instead of
+a billboard, whose crossed pictures would stick out of the wall. Only hanging vines sway.
+
 ## Styles
 
-![Oak, pine, bush and grass in all five styles](docs/images/styles.png)
+![Oak, pine, bush and grass in all six styles](docs/images/styles.png)
 
 | Style | Built from |
 |---|---|
 | Stylized | leaf cards with soft normals around dark solid cores |
 | Low-poly | faceted solids |
 | Voxel | merged blocks; the budget decides the block size |
+| Realistic | twigs with real leaf shapes, bark with relief, normal maps; budgets are 2.5 times higher |
 | Retro | crossed cards with 64x32 unfiltered textures |
 | Toon | smooth solids with an ink outline built as geometry, so no shader is needed (trees and bushes) |
 
@@ -108,16 +138,18 @@ Every one is a preset for the same growth system: open it, move any slider, and 
 |---|---|
 | Add a slider | a row in `PlantParameters.All`; the UI, randomizer and locks pick it up |
 | Switch conifers between branches and layers | `ConiferForm` in the recipe, "Conifer shape" in the app |
-| Add a species | a preset in a region in `Species.cs` or `Species.World.cs`; no code |
+| Add a species | a preset in a region in `Species.cs`, `Species.World.cs` or `Species.Crops.cs`; no code |
 | Add an art style | `PlantStyle` and a row in `StyleTraits`; voxels have their own `Voxelizer` |
 | Change export | `GlbWriter`, `PlantExporter` |
 | Change the 3D view | `BadVeggies.Rendering` (GL calls, shared with the benchmark), `PlantViewport` (camera, input) |
 
-`BadVeggies.Core` has no dependencies. The CLI's `sheet` command renders every species, style and level to one PNG.
+`BadVeggies.Core` has no dependencies. The CLI's `sheet` command renders every species, style and level to one PNG;
+`--species "Oak,English Ivy"`, `--style realistic` and `--size 400` narrow it down.
 
 ## Exported files
 
 `<name>_LOD0.glb`, `_LOD1`, `_LOD2`, `_Billboard`, a thumbnail and `<name>.veggie.json` (the recipe).
 Each level's suggested switch distance is the custom property `maxDistance` (metres) on its node.
+Realistic plants carry a 1024x512 texture and normal map on LOD0, which makes that file up to about 2 MB, and half-size textures without a normal map after that.
 Units are metres, +Y up, origin at the base. Vertex colour is `COLOR_0` (linear).
 Wind weights are in `TEXCOORD_1`: x = bend (0 at the ground, 1 at the top), y = leaf flutter.

@@ -1,0 +1,140 @@
+using System.Numerics;
+
+namespace BadVeggies.Core;
+
+public sealed partial class Mesher
+{
+    /// <summary>Triangles put aside for fruit. Where the fruit is the plant (a pumpkin, a carrot), it gets more.</summary>
+    private int FruitBudget()
+    {
+        if (_r.FruitSize <= 0) return 0;
+        float share = _r.FruitPlace switch
+        {
+            FruitPlace.Crown => _budget < 400 ? 0.13f : 0.2f,
+            FruitPlace.Stem => 0.35f,
+            FruitPlace.Tip => _r.StemForm == StemForm.Ribbon ? 0.6f : 0.4f,
+            _ => 0.3f,
+        };
+        return (int)(_budget * share);
+    }
+
+    /// <summary>Closed solids without cutouts, so fruit adds hardly any overdraw. The budget decides roundness first, then number.</summary>
+    private void AddFruits(List<Stem> kept, int budget)
+    {
+        var spots = FruitPlacement.Spots(_r, _skeleton, kept, _crown);
+        if (spots.Count == 0 || budget < 6) return;
+        // A blueberry on a bush is a few pixels wide: more than 8 triangles are never seen.
+        float share = _r.FruitSize * MathF.Max(_r.FruitLength, 1) / Plant.Extent(_skeleton.Bounds(_r));
+        bool cluster = _r.FruitShape == FruitShape.Cluster;
+        (int Sides, int Rings)[] shapes = [(14, 6), (12, 5), (10, 4), (8, 4), (8, 3), (6, 3), (6, 2), (5, 2), (4, 1), (3, 1)];
+        int finest = share > 0.2f ? 0 : share > 0.1f ? 2 : share > 0.05f ? 4 : share > 0.025f ? 6 : 8;
+        int balls = cluster ? BallCount(share) : 0;
+        int caps = _r.FruitCap != 0 && share > 0.015f ? 4 : 0;
+
+        // Balls first, then roundness, then the cap, and only then fewer fruits.
+        if (balls > 0 && Room(8 * balls + caps * 2)) { Each(spots, s => { AddCluster(s, balls); AddCap(s, caps); }); return; }
+        foreach (int cap in caps > 0 ? [caps, 0] : new[] { 0 })
+            for (int i = finest; i < shapes.Length; i++)
+            {
+                var (sides, rings) = shapes[i];
+                if (sides > _style.MaxSides + 4 || _style.Flat && sides > 6 || !Room(2 * sides * rings + cap * 2)) continue;
+                Each(spots, s => { AddFruit(s, sides, rings); AddCap(s, cap); });
+                return;
+            }
+        // Bigger, so the plant keeps its colour from afar.
+        int count = Math.Min(budget / 6, spots.Count);
+        float grow = MathF.Min(MathF.Sqrt(spots.Count / (float)count), _r.FruitPlace is FruitPlace.Ground or FruitPlace.Root ? 1 : 1.8f);
+        Each(Enumerable.Range(0, count).Select(i => spots[i * spots.Count / count]), s =>
+            AddFruit(s with { Start = s.Middle - s.Axis * (s.Length * grow / 2), Width = s.Width * grow, Length = s.Length * grow }, 3, 1));
+
+        bool Room(int each) => each * spots.Count <= budget;
+        static void Each(IEnumerable<FruitSpot> spots, Action<FruitSpot> add) { foreach (var s in spots) add(s); }
+        static int BallCount(float share) => share > 0.12f ? 26 : share > 0.06f ? 16 : 9;
+    }
+
+    private void AddFruit(FruitSpot spot, int sides, int rings)
+    {
+        var (start, axis, width, length, shown, key) = spot;
+        var (n, b) = Geo.Frame(axis);
+        float turn = new Rng(key ^ 0x7A).Range(0, MathF.Tau), half = width / 2, brightness = Vary(key);
+        // What is buried isn't built, apart from a little in case the ground isn't flat.
+        float end = shown >= 1 ? 1 : MathF.Min(shown + 0.12f, 1);
+        bool whole = end >= 1;
+        // Apples and pumpkins sink in at the stalk.
+        float dimple = _r.FruitShape == FruitShape.Round && rings > 2 ? 0.1f * length : 0;
+        var shape = _r.FruitShape == FruitShape.Cluster ? FruitShape.Cone : _r.FruitShape;
+        int top = _mesh.Add(start + axis * dimple, -axis, Tint(0) * (dimple > 0 ? 0.6f : 0.9f), SolidAt, 0.1f);
+        int previous = -1;
+        for (int k = 1; k <= rings; k++)
+        {
+            float t = end * (0.5f - 0.5f * MathF.Cos(MathF.PI * k / (rings + (whole ? 1 : 0.7f))));
+            float r = FruitPlacement.Profile(shape, t) * half;
+            float slope = (FruitPlacement.Profile(shape, MathF.Min(t + 0.03f, 1)) - FruitPlacement.Profile(shape, MathF.Max(t - 0.03f, 0))) * half / (0.06f * length);
+            int ring = -1;
+            for (int s = 0; s < sides; s++)
+            {
+                float a = turn + MathF.Tau * s / sides;
+                bool groove = _r.FruitRibs > 0 && s % 2 == 1;
+                var o = n * MathF.Cos(a) + b * MathF.Sin(a);
+                int v = _mesh.Add(start + axis * (t * length) + o * (r * (groove ? 1 - 0.14f * _r.FruitRibs : 1)), Geo.SafeNormalize(o - axis * slope, o),
+                    Tint(t) * (groove ? 1 - 0.55f * _r.FruitRibs : 1), SolidAt, 0.1f);
+                if (s == 0) ring = v;
+            }
+            for (int s = 0; s < sides; s++)
+            {
+                int next = (s + 1) % sides;
+                if (k == 1) { _mesh.Triangle(top, ring + next, ring + s); continue; }
+                _mesh.Triangle(previous + s, previous + next, ring + next);
+                _mesh.Triangle(previous + s, ring + next, ring + s);
+            }
+            previous = ring;
+        }
+        int bottom = _mesh.Add(start + axis * (length * end), axis, Tint(1) * 0.85f, SolidAt, 0.1f);
+        for (int s = 0; s < sides; s++) _mesh.Triangle(previous + s, previous + (s + 1) % sides, bottom);
+
+        Vector3 Tint(float t) => Vector3.Lerp(_fruitColor, _fruitTip, t * t * (3 - 2 * t)) * brightness;
+    }
+
+    /// <summary>Grapes, currants, elderberries: small balls in a cone, widest at the stalk.</summary>
+    private void AddCluster(FruitSpot spot, int balls)
+    {
+        var (n, b) = Geo.Frame(spot.Axis);
+        var rng = new Rng(spot.Key ^ 0xBA11);
+        float radius = MathF.Cbrt(spot.Width * spot.Width * spot.Length / balls) * 0.42f;
+        for (int i = 0; i < balls; i++)
+        {
+            float t = (i + 0.5f) / balls;
+            t = 1 - MathF.Pow(1 - t, 0.6f); // more near the wide end
+            float a = i * 2.39996323f, r = MathF.Max(spot.Width / 2 - radius, 0) * FruitPlacement.Profile(FruitShape.Cone, t) * (balls > 12 && i % 4 == 0 ? 0.4f : 1);
+            var center = spot.Start + spot.Axis * (radius + t * (spot.Length - 2 * radius)) + (n * MathF.Cos(a) + b * MathF.Sin(a)) * r;
+            var color = Vector3.Lerp(_fruitColor, _fruitTip, t) * Vary(spot.Key) * rng.Range(0.8f, 1.12f);
+            int first = -1;
+            foreach (var p in Icosphere.Crude.Points)
+            {
+                int v = _mesh.Add(center + p * radius, p, color * (0.85f + 0.15f * p.Y), SolidAt, 0.1f);
+                if (first < 0) first = v;
+            }
+            for (int k = 0; k < Icosphere.Crude.Indices.Length; k += 3)
+                _mesh.Triangle(first + Icosphere.Crude.Indices[k], first + Icosphere.Crude.Indices[k + 1], first + Icosphere.Crude.Indices[k + 2]);
+        }
+    }
+
+    /// <summary>The green star on a tomato, the husk of a corn cob, the tuft of a pineapple.</summary>
+    private void AddCap(FruitSpot spot, int leaves)
+    {
+        if (leaves == 0) return;
+        var (n, b) = Geo.Frame(spot.Axis);
+        float size = MathF.Abs(_r.FruitCap) * spot.Width, turn = new Rng(spot.Key ^ 0xCA9).Range(0, MathF.Tau);
+        bool up = _r.FruitCap < 0;
+        for (int i = 0; i < leaves; i++)
+        {
+            float a = turn + MathF.Tau * i / leaves;
+            var o = n * MathF.Cos(a) + b * MathF.Sin(a);
+            // Long caps have to clear the fruit's shoulder before they follow it down.
+            var dir = Vector3.Normalize(up ? o * 0.45f - spot.Axis : o + spot.Axis * MathF.Min(size / spot.Width - 0.35f, 1.6f));
+            var from = up ? spot.Start : spot.Start - spot.Axis * (spot.Width * 0.06f) + o * (MathF.Max(size - spot.Width * 0.6f, 0) > 0 ? spot.Width * 0.22f : 0);
+            var color = _foliageTop * Vary(spot.Key ^ (ulong)i) * 0.85f;
+            AddLeaf(from, dir, size, size * 0.24f, color * 0.75f, color, 0, 0.1f);
+        }
+    }
+}

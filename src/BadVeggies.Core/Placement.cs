@@ -65,11 +65,12 @@ internal static class Placement
     {
         var axis = Vector3.Normalize(stem.DirectionAt(0.9f) + Vector3.UnitY * 0.5f);
         var (n, b) = Geo.Frame(axis);
+        bool open = r.FruitSize > 0 && r.FruitPlace == FruitPlace.Tip; // room for a head in the middle
         for (int i = 0; i < count; i++)
         {
             var rng = new Rng(Rng.Key(stem.Key, 6000 + i));
             float order = (i + 0.5f) / count, azimuth = i * 2.39996323f + rng.Signed() * 0.25f;
-            float rise = float.Lerp(1.4f, -0.45f, order) + rng.Signed() * 0.12f;
+            float rise = float.Lerp(open ? 0.95f : 1.4f, -0.45f, order) + rng.Signed() * 0.12f;
             var dir = (n * MathF.Cos(azimuth) + b * MathF.Sin(azimuth)) * MathF.Cos(rise) + axis * MathF.Sin(rise);
             float step = r.LeafSize * (1 - 0.3f * MathF.Pow(1 - order, 3)) * rng.Range(0.88f, 1.08f) / FrondSteps;
             var points = new Vector3[FrondSteps + 1];

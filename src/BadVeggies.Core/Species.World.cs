@@ -11,6 +11,7 @@ public static partial class Species
             Foliage = FoliageKind.Clumps, ClumpCount = 14, ClumpSize = 1.7f, LeafSize = 1.2f, Density = 0.45f, StemColor = "#6A5344",
             FoliageColor = "#2C4A38", FoliageTopColor = "#6F9468", StemTopColor = "#C9753F", Crown = CrownShape.Round, ClumpFlatten = 0.55f,
             LeafShape = LeafShape.Needle,
+            Bark = BarkKind.Plated,
         },
         new()
         {
@@ -18,6 +19,7 @@ public static partial class Species
             RootFlare = 0.4f, Gnarl = 0.05f, BranchStart = 0.05f, BranchLength = 0.2f, Foliage = FoliageKind.Tiers, ClumpCount = 13,
             ClumpFlatten = 1f, LeafSize = 1.4f, Density = 0.6f, LeafShape = LeafShape.Needle, StemColor = "#6B4A3A",
             FoliageColor = "#1C3B2C", FoliageTopColor = "#4A7848",
+            Bark = BarkKind.Plated,
         },
         new()
         {
@@ -40,6 +42,7 @@ public static partial class Species
             RootFlare = 0.3f, Gnarl = 0.16f, BranchLevels = 1, BranchCount = 12, BranchStart = 0.3f, BranchAngle = 50, BranchLength = 0.24f,
             Foliage = FoliageKind.Clumps, ClumpCount = 16, ClumpSize = 1.05f, LeafSize = 0.65f, Density = 0.55f, StemColor = "#E3DFD5",
             FoliageColor = "#55802F", FoliageTopColor = "#A9C657", Weep = 0.9f, LeafShape = LeafShape.Pointed,
+            Bark = BarkKind.Birch,
         },
         new()
         {
@@ -54,6 +57,7 @@ public static partial class Species
             Gnarl = 0.25f, BranchLevels = 2, BranchCount = 8, BranchStart = 0.32f, BranchAngle = 52, BranchLength = 0.38f,
             Foliage = FoliageKind.Clumps, ClumpCount = 20, ClumpSize = 2.2f, LeafSize = 1.05f, Density = 0.55f, StemColor = "#9A958C",
             FoliageColor = "#4B7428", FoliageTopColor = "#A6BF4C", LeafShape = LeafShape.Pointed,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -68,7 +72,9 @@ public static partial class Species
             Name = "Rowan", Species = "Rowan", TriangleBudget = 1600, Height = 6f, StemRadius = 0.13f, Taper = 0.75f, RootFlare = 0.5f,
             Gnarl = 0.25f, BranchLevels = 1, BranchCount = 8, BranchStart = 0.35f, BranchAngle = 48, BranchLength = 0.36f,
             Foliage = FoliageKind.Clumps, ClumpCount = 14, ClumpSize = 0.85f, LeafSize = 0.5f, Density = 0.55f, StemColor = "#7C7268",
-            FoliageColor = "#4C7430", FoliageTopColor = "#C9682E", ClumpFlatten = 0.75f, LeafShape = LeafShape.Pointed,
+            FoliageColor = "#4C7430", FoliageTopColor = "#C9682E", ClumpFlatten = 0.75f,
+            Bark = BarkKind.Smooth,
+            LeafShape = LeafShape.Compound,
         },
         new()
         {
@@ -109,6 +115,7 @@ public static partial class Species
             RootFlare = 0.4f, Gnarl = 0.05f, BranchStart = 0.14f, BranchLength = 0.17f, Foliage = FoliageKind.Tiers, ClumpCount = 14,
             ClumpFlatten = 0.85f, LeafSize = 2.2f, Density = 0.6f, LeafShape = LeafShape.Needle, StemColor = "#5C4A3E",
             FoliageColor = "#234536", FoliageTopColor = "#5E8A62",
+            Bark = BarkKind.Plated,
         },
         new()
         {
@@ -116,7 +123,7 @@ public static partial class Species
             RootFlare = 0.5f, Gnarl = 0.25f, BranchLevels = 2, BranchCount = 8, BranchStart = 0.28f, BranchAngle = 50, BranchLength = 0.4f,
             Foliage = FoliageKind.Clumps, ClumpCount = 18, ClumpSize = 2f, LeafSize = 1.05f, Density = 0.55f, StemColor = "#6E6258",
             FoliageColor = "#B23A1C", FoliageTopColor = "#F09A2E", Crown = CrownShape.Round, ClumpFlatten = 0.9f,
-            LeafShape = LeafShape.Pointed,
+            LeafShape = LeafShape.Palmate,
         },
         new()
         {
@@ -124,6 +131,7 @@ public static partial class Species
             RootFlare = 0.2f, Gnarl = 0.1f, BranchLevels = 1, BranchCount = 12, BranchStart = 0.42f, BranchAngle = 45, BranchLength = 0.17f,
             Foliage = FoliageKind.Clumps, ClumpCount = 14, ClumpSize = 1.15f, LeafSize = 0.6f, Density = 0.55f, StemColor = "#DAD8C4",
             FoliageColor = "#C98F1E", FoliageTopColor = "#F2CF45",
+            Bark = BarkKind.Birch,
         },
         new()
         {
@@ -138,6 +146,7 @@ public static partial class Species
             BranchLevels = 1, BranchCount = 4, BranchStart = 0.3f, BranchAngle = 95, BranchLength = 0.36f, Droop = -1f,
             Crown = CrownShape.Cone, Foliage = FoliageKind.None, StemColor = "#4F7A45", FoliageColor = "#4F7A45",
             FoliageTopColor = "#7FA35C",
+            Bark = BarkKind.Smooth,
         },
     ];
 
@@ -149,6 +158,7 @@ public static partial class Species
             Gnarl = 0.15f, BranchLevels = 2, BranchCount = 8, BranchStart = 0.6f, BranchAngle = 68, BranchLength = 0.42f,
             Foliage = FoliageKind.Clumps, ClumpCount = 20, ClumpSize = 4.6f, LeafSize = 2.6f, Density = 0.55f, StemColor = "#8E8574",
             FoliageColor = "#2E6130", FoliageTopColor = "#7FAE48", Crown = CrownShape.Flat, ClumpFlatten = 0.55f,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -156,6 +166,7 @@ public static partial class Species
             RootFlare = 0.5f, Gnarl = 0.35f, BranchLevels = 2, BranchCount = 7, BranchStart = 0.45f, BranchAngle = 60, BranchLength = 0.55f,
             Foliage = FoliageKind.Clumps, ClumpCount = 18, ClumpSize = 1.7f, LeafSize = 0.85f, Density = 0.55f, StemColor = "#6A5D52",
             FoliageColor = "#6A4FA8", FoliageTopColor = "#B79BE3", Crown = CrownShape.Umbrella, ClumpFlatten = 0.65f,
+            LeafShape = LeafShape.Compound,
         },
         new()
         {
@@ -164,12 +175,14 @@ public static partial class Species
             BranchLength = 0.26f, Foliage = FoliageKind.Clumps, ClumpCount = 14, ClumpSize = 2.1f, LeafSize = 1.3f, Density = 0.42f,
             StemColor = "#6D6257", FoliageColor = "#1F4030", FoliageTopColor = "#4E7A48", Crown = CrownShape.Flat, ClumpFlatten = 0.45f,
             LeafShape = LeafShape.Needle,
+            Bark = BarkKind.Plated,
         },
         new()
         {
             Name = "Banana Plant", Species = "Banana Plant", TriangleBudget = 420, Height = 2.6f, StemRadius = 0.13f, Taper = 0.3f,
             RootFlare = 0.2f, Gnarl = 0.08f, Foliage = FoliageKind.Fronds, LeafCount = 9, LeafSize = 2.2f, FrondWidth = 0.3f,
             FrondDroop = 0.75f, LeafShape = LeafShape.Round, StemColor = "#8A8F4E", FoliageColor = "#3E7A2C", FoliageTopColor = "#9CC64E",
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -177,6 +190,7 @@ public static partial class Species
             RootFlare = 0.4f, Gnarl = 0.08f, Foliage = FoliageKind.Fronds, LeafCount = 20, LeafSize = 3.8f, FrondWidth = 0.34f,
             FrondDroop = 0.95f, LeafShape = LeafShape.Needle, StemColor = "#8D8272", FoliageColor = "#2F6A2E", FoliageTopColor = "#8DB84A",
             Lean = 2,
+            Bark = BarkKind.Ringed,
         },
     ];
 
@@ -189,6 +203,7 @@ public static partial class Species
             Foliage = FoliageKind.Clumps, ClumpCount = 20, ClumpSize = 1.7f, LeafSize = 0.85f, Density = 0.55f, StemColor = "#9A8672",
             FoliageColor = "#4F7030", FoliageTopColor = "#9DB04E", Bulge = 0.12f, Crown = CrownShape.Flat, ClumpFlatten = 0.5f,
             Droop = 0.15f,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -196,6 +211,7 @@ public static partial class Species
             RootFlare = 0.5f, Gnarl = 0.1f, BranchLevels = 2, BranchCount = 9, BranchStart = 0.42f, BranchAngle = 66, BranchLength = 0.72f,
             Foliage = FoliageKind.Clumps, ClumpCount = 24, ClumpSize = 1.6f, LeafSize = 0.6f, Density = 0.55f, StemColor = "#5F4E3E",
             FoliageColor = "#4F6E2C", FoliageTopColor = "#A3B04A", Droop = 0.25f, Crown = CrownShape.Flat, ClumpFlatten = 0.32f,
+            LeafShape = LeafShape.Compound,
         },
         new()
         {
@@ -204,18 +220,21 @@ public static partial class Species
             FrondDroop = 0.1f, LeafShape = LeafShape.Pointed, StemColor = "#A39483", FoliageColor = "#3E6A4A", FoliageTopColor = "#8FB07A",
             BranchLevels = 2, BranchCount = 11, BranchStart = 0.5f, BranchAngle = 62, BranchLength = 0.5f, Droop = 0f,
             Crown = CrownShape.Flat,
+            Bark = BarkKind.Ringed,
         },
         new()
         {
             Name = "Date Palm", Species = "Date Palm", TriangleBudget = 900, Height = 10f, StemRadius = 0.26f, Taper = 0.1f,
             RootFlare = 0.4f, Gnarl = 0.08f, Foliage = FoliageKind.Fronds, LeafCount = 32, LeafSize = 3.6f, FrondWidth = 0.24f,
             FrondDroop = 0.6f, LeafShape = LeafShape.Needle, StemColor = "#7D6549", FoliageColor = "#46684A", FoliageTopColor = "#A3B878",
+            Bark = BarkKind.Ringed,
         },
         new()
         {
             Name = "Aloe", Species = "Aloe", TriangleBudget = 260, Height = 0.05f, StemRadius = 0.03f, Taper = 0.35f, RootFlare = 0.4f,
             Gnarl = 0.08f, Foliage = FoliageKind.Fronds, LeafCount = 22, LeafSize = 0.55f, FrondWidth = 0.18f, FrondDroop = -0f,
             LeafShape = LeafShape.Pointed, StemColor = "#6B5B48", FoliageColor = "#3F7A5A", FoliageTopColor = "#A0C08A",
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -233,13 +252,15 @@ public static partial class Species
             RootFlare = 0.5f, Gnarl = 0.4f, BranchLevels = 2, BranchCount = 7, BranchStart = 0.38f, BranchAngle = 62, BranchLength = 0.6f,
             Foliage = FoliageKind.Clumps, ClumpCount = 18, ClumpSize = 1.35f, LeafSize = 0.65f, Density = 0.55f, StemColor = "#5A413B",
             FoliageColor = "#D77A9C", FoliageTopColor = "#FBD3E0", Crown = CrownShape.Umbrella, ClumpFlatten = 0.6f,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
             Name = "Japanese Maple", Species = "Japanese Maple", TriangleBudget = 1900, Height = 4.2f, StemRadius = 0.13f, Taper = 0.75f,
             RootFlare = 0.5f, Gnarl = 0.45f, BranchLevels = 2, BranchCount = 7, BranchStart = 0.18f, BranchAngle = 62, BranchLength = 0.52f,
             Foliage = FoliageKind.Clumps, ClumpCount = 18, ClumpSize = 0.8f, LeafSize = 0.42f, Density = 0.55f, StemColor = "#5C4A42",
-            FoliageColor = "#8E1F22", FoliageTopColor = "#DB4B2C", ClumpFlatten = 0.45f, LeafShape = LeafShape.Pointed,
+            FoliageColor = "#8E1F22", FoliageTopColor = "#DB4B2C", ClumpFlatten = 0.45f,
+            LeafShape = LeafShape.Palmate,
         },
         new()
         {
@@ -248,6 +269,7 @@ public static partial class Species
             Foliage = FoliageKind.Clumps, ClumpCount = 34, ClumpSize = 0.7f, LeafSize = 0.6f, Density = 0.55f, StemColor = "#9CAF4A",
             FoliageColor = "#4F7F2E", FoliageTopColor = "#B3CC5C", StemCount = 12, HeightVariation = 0.3f, BaseSpread = 0.8f, Lean = 11,
             Droop = 0.35f, ClumpFlatten = 1.1f, LeafShape = LeafShape.Pointed,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -256,6 +278,7 @@ public static partial class Species
             Foliage = FoliageKind.Clumps, ClumpCount = 24, ClumpSize = 2.6f, LeafSize = 1.3f, Density = 0.55f, StemColor = "#7F7366",
             FoliageColor = "#28572E", FoliageTopColor = "#6E9C44", StiltRoots = 12, StiltHeight = 0.45f, StiltSpread = 0.28f,
             Crown = CrownShape.Umbrella, ClumpFlatten = 0.6f,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -282,6 +305,7 @@ public static partial class Species
             Foliage = FoliageKind.Clumps, ClumpCount = 20, ClumpSize = 2.3f, LeafSize = 1.2f, Density = 0.55f, StemColor = "#A79A88",
             FoliageColor = "#5A7348", FoliageTopColor = "#A3B27C", StemTopColor = "#DDD3C2", ClumpFlatten = 0.65f, Weep = 0.4f,
             LeafShape = LeafShape.Pointed,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -290,6 +314,7 @@ public static partial class Species
             Foliage = FoliageKind.Clumps, ClumpCount = 16, ClumpSize = 1.2f, LeafSize = 0.65f, Density = 0.55f, StemColor = "#D8D0C0",
             FoliageColor = "#4F6E50", FoliageTopColor = "#94AC7A", StemTopColor = "#C08A62", StemCount = 3, BaseSpread = 0.35f, Lean = 24,
             ClumpFlatten = 0.6f, LeafShape = LeafShape.Pointed,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -297,6 +322,7 @@ public static partial class Species
             RootFlare = 0.1f, Gnarl = 0.1f, BranchLevels = 1, BranchCount = 9, BranchStart = 0.68f, BranchAngle = 50, BranchLength = 0.3f,
             Foliage = FoliageKind.Clumps, ClumpCount = 14, ClumpSize = 1.35f, LeafSize = 0.7f, Density = 0.55f, StemColor = "#8C8576",
             FoliageColor = "#4A7336", FoliageTopColor = "#9AB65A", Bulge = 0.65f, ClumpFlatten = 0.85f,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -304,6 +330,7 @@ public static partial class Species
             RootFlare = 0.5f, Gnarl = 0.25f, BranchLevels = 1, BranchCount = 9, BranchStart = 0.3f, BranchAngle = 55, BranchLength = 0.42f,
             Foliage = FoliageKind.Clumps, ClumpCount = 16, ClumpSize = 0.95f, LeafSize = 0.45f, Density = 0.55f, StemColor = "#6A5B4C",
             FoliageColor = "#5B7A34", FoliageTopColor = "#F2C81F", ClumpFlatten = 0.8f,
+            LeafShape = LeafShape.Compound,
         },
         new()
         {
@@ -316,6 +343,7 @@ public static partial class Species
             Name = "Tree Fern", Species = "Tree Fern", TriangleBudget = 700, Height = 4.5f, StemRadius = 0.16f, Taper = 0.1f,
             RootFlare = 0.4f, Gnarl = 0.08f, Foliage = FoliageKind.Fronds, LeafCount = 17, LeafSize = 2.1f, FrondWidth = 0.36f,
             FrondDroop = 0.8f, LeafShape = LeafShape.Needle, StemColor = "#4A382B", FoliageColor = "#2C6636", FoliageTopColor = "#7DB84C",
+            Bark = BarkKind.Ringed,
         },
     ];
 
@@ -343,6 +371,7 @@ public static partial class Species
             RootFlare = 0.8f, Gnarl = 0.08f, Foliage = FoliageKind.Fronds, LeafCount = 20, LeafSize = 3.3f, FrondWidth = 0.32f,
             FrondDroop = 0.8f, LeafShape = LeafShape.Needle, StemColor = "#9A8B76", FoliageColor = "#3B7330", FoliageTopColor = "#A8C552",
             Lean = 14, Droop = -0.12f,
+            Bark = BarkKind.Ringed,
         },
         new()
         {
@@ -351,6 +380,7 @@ public static partial class Species
             FrondDroop = 0.8f, LeafShape = LeafShape.Pointed, StemColor = "#8F7F68", FoliageColor = "#3E7038", FoliageTopColor = "#9BBD58",
             BranchLevels = 1, BranchCount = 6, BranchStart = 0.55f, BranchAngle = 52, BranchLength = 0.4f, Droop = -0.4f, StiltRoots = 8,
             StiltHeight = 0.3f, StiltSpread = 0.14f,
+            Bark = BarkKind.Ringed,
         },
         new()
         {
@@ -358,6 +388,7 @@ public static partial class Species
             Gnarl = 0.08f, Foliage = FoliageKind.Fronds, LeafCount = 26, LeafSize = 0.5f, FrondWidth = 0.055f, FrondDroop = 0.6f,
             LeafShape = LeafShape.Pointed, StemColor = "#5E8A40", FoliageColor = "#4C7A34", FoliageTopColor = "#A9C65E", StemCount = 14,
             HeightVariation = 0.35f, BaseSpread = 0.3f, Lean = 16, Droop = 0.15f,
+            Bark = BarkKind.Smooth,
         },
         new()
         {
@@ -413,12 +444,14 @@ public static partial class Species
         {
             Name = "Birch Log", Species = "Birch Log", TriangleBudget = 140, Height = 8f, StemRadius = 0.17f, Taper = 0.5f, RootFlare = 0f,
             Gnarl = 0.08f, Snap = 0.7f, Fallen = 1, Foliage = FoliageKind.None, StemColor = "#DAD5C9",
+            Bark = BarkKind.Birch,
         },
         new()
         {
             Name = "Dead Palm", Species = "Dead Palm", TriangleBudget = 500, Height = 8f, StemRadius = 0.17f, Taper = 0.2f,
             RootFlare = 0.5f, Gnarl = 0.08f, Lean = 5, Foliage = FoliageKind.Fronds, LeafCount = 13, LeafSize = 2.6f, FrondWidth = 0.26f,
             FrondDroop = 1.9f, LeafShape = LeafShape.Needle, StemColor = "#7F7365", FoliageColor = "#6B5432", FoliageTopColor = "#B59A62",
+            Bark = BarkKind.Ringed,
         },
         new()
         {

@@ -7,6 +7,11 @@ public static partial class Species
     public static IReadOnlyList<(string Region, IReadOnlyList<PlantRecipe> Plants)> Regions { get; } =
     [
         ("Classics", Classics()),
+        ("Fields", Fields()),
+        ("Vegetables", Vegetables()),
+        ("Fruit", FruitPlants()),
+        ("Berries", Berries()),
+        ("Vines", Vines()),
         ("Poland", Poland()),
         ("North America", NorthAmerica()),
         ("South America", SouthAmerica()),
@@ -26,6 +31,7 @@ public static partial class Species
             Name = "Oak", Species = "Oak", TriangleBudget = 2500, Height = 6.5f, StemRadius = 0.3f, Taper = 0.75f, RootFlare = 0.6f,
             Gnarl = 0.35f, BranchLevels = 2, BranchCount = 7, BranchStart = 0.35f, BranchAngle = 62, BranchLength = 0.52f,
             Foliage = FoliageKind.Clumps, ClumpCount = 16, ClumpSize = 1.45f, LeafSize = 0.85f, Density = 0.55f,
+            LeafShape = LeafShape.Lobed,
         },
         new()
         {
@@ -33,6 +39,7 @@ public static partial class Species
             Gnarl = 0.06f, BranchStart = 0.18f, BranchLength = 0.27f, Foliage = FoliageKind.Tiers, ClumpCount = 7, ClumpFlatten = 0.85f,
             LeafSize = 1.0f, Density = 0.6f, LeafShape = LeafShape.Needle,
             StemColor = "#5B4031", FoliageColor = "#1F4A35", FoliageTopColor = "#5C9455",
+            Bark = BarkKind.Plated,
         },
         new()
         {
@@ -40,6 +47,7 @@ public static partial class Species
             Gnarl = 0.18f, BranchLevels = 1, BranchCount = 11, BranchStart = 0.32f, BranchAngle = 48, BranchLength = 0.26f, Crown = CrownShape.Round,
             Foliage = FoliageKind.Clumps, ClumpCount = 12, ClumpSize = 0.95f, ClumpFlatten = 1.05f, LeafSize = 0.6f, Density = 0.5f,
             LeafShape = LeafShape.Pointed, StemColor = "#D9D5CA", FoliageColor = "#6E8F2E", FoliageTopColor = "#B4C24E",
+            Bark = BarkKind.Birch,
         },
         new()
         {

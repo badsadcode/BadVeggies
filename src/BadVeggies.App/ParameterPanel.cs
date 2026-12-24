@@ -23,6 +23,16 @@ public sealed class ParameterPanel : StackPanel
             Children.Add(title);
             if (group.Key == "Shape") Children.Add(SeedRow(session));
             if (group.Key == "Colour") foreach (var row in ColorRows(session)) Children.Add(row);
+            if (group.Key == "Shape")
+                Children.Add(ChoiceRow(session, "Climbs on", r => (int)r.Vine - 1, (r, i) => r.Vine = (VineForm)(i + 1), ["Wall", "Pillar", "Ground", "Hangs down"], r => r.Vine != VineForm.None));
+            if (group.Key == "Fruit")
+            {
+                Children.Add(ChoiceRow(session, "Shape", r => (int)r.FruitShape, (r, i) => r.FruitShape = (FruitShape)i, Enum.GetNames<FruitShape>(), PlantParameters.HasFruit));
+                Children.Add(ChoiceRow(session, "Grows", r => (int)r.FruitPlace, (r, i) => r.FruitPlace = (FruitPlace)i,
+                    ["All over", "Along stems", "On stem ends", "On the ground", "In the soil"], PlantParameters.HasFruit));
+            }
+            if (group.Key == "Foliage")
+                Children.Add(ChoiceRow(session, "Leaves", r => (int)r.LeafShape, (r, i) => r.LeafShape = (LeafShape)i, Enum.GetNames<LeafShape>(), r => r.Foliage is FoliageKind.Clumps or FoliageKind.Fronds or FoliageKind.Vine));
             foreach (var p in group) Children.Add(Row(session, p));
             var members = group.ToList();
             _refresh.Add(r => title.IsVisible = members.Any(p => p.AppliesTo(r)));
@@ -66,6 +76,16 @@ public sealed class ParameterPanel : StackPanel
         return row;
     }
 
+    private Grid ChoiceRow(EditorSession session, string label, Func<PlantRecipe, int> get, Action<PlantRecipe, int> set, string[] names, Func<PlantRecipe, bool> applies)
+    {
+        var box = new ComboBox { ItemsSource = names, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Avalonia.Automation.AutomationProperties.SetName(box, label);
+        box.SelectionChanged += (_, _) => { if (!_updating && box.SelectedIndex >= 0) session.Edit("choice." + label, r => set(r, box.SelectedIndex)); };
+        var row = Layout(label, box, null, null);
+        _refresh.Add(r => { row.IsVisible = applies(r); box.SelectedIndex = get(r); });
+        return row;
+    }
+
     private Grid SeedRow(EditorSession session)
     {
         var box = Number(0, 999_999_999, 1, "0");
@@ -84,7 +104,13 @@ public sealed class ParameterPanel : StackPanel
         yield return ColorRow("Upper bark", r => r.StemTopColor == "" ? r.StemColor : r.StemTopColor, (r, c) => r.StemTopColor = c, r => r.StemForm == StemForm.Tube);
         yield return ColorRow("Foliage, low", r => r.FoliageColor, (r, c) => r.FoliageColor = c, r => !PlantParameters.IsBare(r));
         yield return ColorRow("Foliage, high", r => r.FoliageTopColor, (r, c) => r.FoliageTopColor = c, r => !PlantParameters.IsBare(r));
-        yield return ColorRow("Petals", r => r.FlowerColor, (r, c) => r.FlowerColor = c, r => r.FlowerSize > 0 && r.Foliage is (FoliageKind.Leaves or FoliageKind.None));
+        yield return ColorRow("Petals", r => r.FlowerColor, (r, c) => r.FlowerColor = c, PlantParameters.HasFlowers);
+        yield return ColorRow("Flower heart", r => r.HeartColor, (r, c) => r.HeartColor = c, PlantParameters.HasFlowers);
+        yield return ColorRow("Fruit", r => r.FruitColor, (r, c) => r.FruitColor = c, PlantParameters.HasFruit);
+        yield return ColorRow("Fruit, far end", r => r.FruitTipColor == "" ? r.FruitColor : r.FruitTipColor, (r, c) => r.FruitTipColor = c, PlantParameters.HasFruit);
+        yield return BarkRow();
+
+        Control BarkRow() => ChoiceRow(session, "Bark", r => (int)r.Bark, (r, i) => r.Bark = (BarkKind)i, Enum.GetNames<BarkKind>(), r => r.Style == PlantStyle.Realistic && r.StemForm == StemForm.Tube);
 
         Control ColorRow(string label, Func<PlantRecipe, string> get, Action<PlantRecipe, string> set, Func<PlantRecipe, bool> applies)
         {

@@ -27,7 +27,7 @@ public sealed unsafe class PlantRenderer : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Instance(Vector3 Position, float Scale, float Yaw);
 
-    private sealed record GpuLod(uint Vao, uint LineVao, uint Vertices, uint Indices, uint Lines, uint Texture, int Count, int LineCount, bool DoubleSided, float MaxDistance);
+    private sealed record GpuLod(uint Vao, uint LineVao, uint Vertices, uint Indices, uint Lines, uint Texture, uint NormalMap, int Count, int LineCount, bool DoubleSided, float MaxDistance);
 
     private readonly GL _gl;
     private readonly uint _plantProgram, _groundProgram, _skyProgram, _resolveProgram, _emptyVao, _instances;
@@ -73,7 +73,7 @@ public sealed unsafe class PlantRenderer : IDisposable
         uint indices = Buffer<int>(BufferTargetARB.ArrayBuffer, mesh.Indices);
         uint lineIndices = Buffer<int>(BufferTargetARB.ArrayBuffer, lines);
         return new GpuLod(Vao(vertices, indices), Vao(vertices, lineIndices), vertices, indices, lineIndices,
-            mesh.Texture is { } t ? Texture(t) : 0, mesh.Indices.Length, lines.Length, mesh.DoubleSided, lod.MaxDistance);
+            mesh.Texture is { } t ? Texture(t) : 0, mesh.NormalMap is { } m ? Texture(m, InternalFormat.Rgba8) : 0, mesh.Indices.Length, lines.Length, mesh.DoubleSided, lod.MaxDistance);
     }
 
     private uint Vao(uint vertices, uint indices)
@@ -102,12 +102,12 @@ public sealed unsafe class PlantRenderer : IDisposable
         return vao;
     }
 
-    private uint Texture(Image image)
+    private uint Texture(Image image, InternalFormat format = InternalFormat.Srgb8Alpha8)
     {
         uint texture = _gl.GenTexture();
         _gl.BindTexture(TextureTarget.Texture2D, texture);
         fixed (byte* p = image.Pixels)
-            _gl.TexImage2D(TextureTarget.Texture2D, 0, InternalFormat.Srgb8Alpha8, (uint)image.Width, (uint)image.Height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
+            _gl.TexImage2D(TextureTarget.Texture2D, 0, format, (uint)image.Width, (uint)image.Height, 0, PixelFormat.Rgba, PixelType.UnsignedByte, p);
         _gl.GenerateMipmap(TextureTarget.Texture2D);
         _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)(image.Pixelated ? TextureMinFilter.NearestMipmapLinear : TextureMinFilter.LinearMipmapLinear));
         _gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)(image.Pixelated ? TextureMagFilter.Nearest : TextureMagFilter.Linear));
@@ -163,6 +163,7 @@ public sealed unsafe class PlantRenderer : IDisposable
         _gl.Uniform1(At(_plantProgram, "uFog"), s.Forest > 0 ? s.Distance * 12 : 0);
         _gl.Uniform1(At(_plantProgram, "uMode"), (int)s.Mode);
         _gl.Uniform1(At(_plantProgram, "uTexture"), 0);
+        _gl.Uniform1(At(_plantProgram, "uNormalMap"), 1);
         _gl.ActiveTexture(TextureUnit.Texture0);
         if (overdraw)
         {
@@ -219,6 +220,10 @@ public sealed unsafe class PlantRenderer : IDisposable
             bool cutout = lod.Texture != 0 && mode == ViewMode.Shaded;
             if (cutout) _gl.Enable(EnableCap.SampleAlphaToCoverage); else _gl.Disable(EnableCap.SampleAlphaToCoverage);
             _gl.Uniform1(At(_plantProgram, "uCutout"), cutout ? 1 : 0);
+            _gl.Uniform1(At(_plantProgram, "uRelief"), lod.NormalMap != 0 ? 1 : 0);
+            _gl.ActiveTexture(TextureUnit.Texture1);
+            _gl.BindTexture(TextureTarget.Texture2D, lod.NormalMap);
+            _gl.ActiveTexture(TextureUnit.Texture0);
             _gl.BindTexture(TextureTarget.Texture2D, lod.Texture);
             bool wire = mode == ViewMode.Wireframe;
             _gl.BindVertexArray(wire ? lod.LineVao : lod.Vao);
@@ -333,6 +338,7 @@ public sealed unsafe class PlantRenderer : IDisposable
             _gl.DeleteVertexArray(l.Vao); _gl.DeleteVertexArray(l.LineVao);
             _gl.DeleteBuffer(l.Vertices); _gl.DeleteBuffer(l.Indices); _gl.DeleteBuffer(l.Lines);
             if (l.Texture != 0) _gl.DeleteTexture(l.Texture);
+            if (l.NormalMap != 0) _gl.DeleteTexture(l.NormalMap);
         }
         _lods.Clear();
     }

@@ -13,7 +13,8 @@ public readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector3 C
 public sealed record Image(int Width, int Height, byte[] Pixels, bool Pixelated = false);
 
 /// <summary>A finished plant level. Always one mesh, one material, one draw call.</summary>
-public sealed record PlantMesh(Vertex[] Vertices, int[] Indices, Image? Texture, bool DoubleSided)
+/// <param name="NormalMap">Same layout as the texture, green up as in glTF. Only near levels of the realistic style have one.</param>
+public sealed record PlantMesh(Vertex[] Vertices, int[] Indices, Image? Texture, bool DoubleSided, Image? NormalMap = null)
 {
     public int TriangleCount => Indices.Length / 3;
     public bool AlphaCutout => Texture is not null;

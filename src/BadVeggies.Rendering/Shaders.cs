@@ -44,11 +44,25 @@ internal static class Shaders
         in vec2 vUv;
         in vec3 vWorld;
         uniform sampler2D uTexture;
+        uniform sampler2D uNormalMap;
+        uniform int uRelief;
         uniform vec3 uEye;
         uniform float uFog;
         uniform int uMode;
         uniform int uCutout;
         out vec4 oColor;
+        // Tangents from screen-space derivatives, so vertices don't have to carry any.
+        vec3 relief(vec3 n) {
+            vec3 dx = dFdx(vWorld), dy = dFdy(vWorld);
+            vec2 tx = dFdx(vUv), ty = dFdy(vUv);
+            vec3 px = cross(dy, n), py = cross(n, dx);
+            vec3 t = px * tx.x + py * ty.x, b = px * tx.y + py * ty.y;
+            float size = max(dot(t, t), dot(b, b));
+            if (size < 1e-20) return n;
+            vec3 m = texture(uNormalMap, vUv).xyz * 2.0 - 1.0;
+            // v runs down the picture, green points up.
+            return normalize((t * m.x - b * m.y) * inversesqrt(size) + n * m.z);
+        }
         void main() {
             if (uMode == 2) { oColor = vec4(1.0 / 32.0, 0.0, 0.0, 1.0); return; }
             if (uMode == 1) { oColor = vec4(sqrt(vColor * 1.4 + 0.12), 1.0); return; }
@@ -61,6 +75,7 @@ internal static class Shaders
             }
             // Same rule as glTF viewers and engines: back faces use the flipped normal.
             vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
+            if (uRelief == 1) n = relief(n);
             vec3 sun = normalize(vec3(-0.5, 0.8, 0.6));
             vec3 light = vec3(1.75, 1.6, 1.3) * max(dot(n, sun), 0.0) + vec3(0.42, 0.5, 0.6) * (0.7 + 0.3 * n.y);
             vec3 c = vColor * texel.rgb * light;

@@ -18,16 +18,19 @@ public sealed record Plant(PlantRecipe Recipe, IReadOnlyList<PlantLod> Lods)
         var full = Mesher.Build(recipe, skeleton, recipe.TriangleBudget);
         float size = Extent(full);
         var lods = new List<PlantLod> { new("LOD0", full, size * LodDistances[0], false) };
+        // Crossed pictures would stick out of a wall or a trunk, so these end in a last, very light level.
+        bool flat = recipe.Vine is VineForm.Wall or VineForm.Pole or VineForm.Ground;
         // Shares of what LOD0 really used, not of the budget, so every step is a real saving.
-        foreach (var (share, distance) in new[] { (0.4f, LodDistances[1]), (0.2f, LodDistances[2]) })
+        foreach (var (share, distance) in new[] { (0.4f, LodDistances[1]), (0.2f, LodDistances[2]) }.Concat(flat ? [(0.08f, LodDistances[2] * 2)] : []))
         {
             int budget = Math.Max((int)(full.TriangleCount * share), Mesher.MinimumBudget);
             var mesh = Mesher.Build(recipe, skeleton, budget);
             // A level that visibly changes size would pop. Going straight to the billboard looks better.
             if (mesh.TriangleCount < lods[^1].Mesh.TriangleCount && Extent(mesh) / size is > 0.75f and < 1.25f) lods.Add(new($"LOD{lods.Count}", mesh, size * distance, false));
         }
-        var billboard = Billboard.Bake(full, lods[^1].Mesh);
-        if (billboard.TriangleCount < lods[^1].Mesh.TriangleCount) lods.Add(new("Billboard", billboard, 0, true));
+        var billboard = flat ? null : Billboard.Bake(full, lods[^1].Mesh);
+        // Another texture has to buy more than a triangle or two.
+        if (billboard?.TriangleCount * 1.5f < lods[^1].Mesh.TriangleCount) lods.Add(new("Billboard", billboard!, 0, true));
         lods[^1] = lods[^1] with { MaxDistance = float.PositiveInfinity };
         // Logs and stumps don't sway.
         if (PlantParameters.IsBare(recipe) && (recipe.Fallen > 0 || recipe.Snap > 0.8f)) lods = lods.Select(l => l with { Mesh = Chopper.Still(l.Mesh) }).ToList();
@@ -37,9 +40,9 @@ public sealed record Plant(PlantRecipe Recipe, IReadOnlyList<PlantLod> Lods)
     /// <summary>Length of the bounding box's diagonal.</summary>
     public static float Extent(PlantMesh mesh)
     {
-        var (min, max) = mesh.Bounds();
-        return Vector3.Distance(min, max);
+        return Extent(mesh.Bounds());
     }
+    internal static float Extent((Vector3 Min, Vector3 Max) bounds) => Vector3.Distance(bounds.Min, bounds.Max);
 }
 
 /// <summary>The far level: two crossed pictures of the plant and, lying flat, one from above.</summary>

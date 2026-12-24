@@ -70,9 +70,12 @@ public static class Rasterizer
     {
         const int views = 3;
         float overdraw = 0, tested = 0, wasted = 0, covered = 0;
+        // From the side, where layers pile up the most. Mats on the ground are a mere line from there, so from a low camera.
+        var (low, high) = mesh.Bounds();
+        float pitch = high.Y - low.Y < 0.15f * MathF.Min(high.X - low.X, high.Z - low.Z) ? 0.3f : 0;
         for (int i = 0; i < views; i++)
         {
-            var (right, up, back) = Camera(0.6f + i * MathF.Tau / views, 0);
+            var (right, up, back) = Camera(0.6f + i * MathF.Tau / views, pitch);
             var (min, max) = ViewBounds(mesh, right, up);
             Draw(mesh, 128, 128, right, up, back, min, max, false, out var s);
             overdraw += s.Overdraw / views; tested += s.Tested / views; wasted += s.Wasted / views; covered += s.Covered / views;

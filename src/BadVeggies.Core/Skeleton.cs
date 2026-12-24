@@ -67,6 +67,7 @@ public sealed class Skeleton
     public static Skeleton Grow(PlantRecipe r)
     {
         var s = new Skeleton();
+        if (r.Vine != VineForm.None) { Vine.Grow(r, s.Stems); return s; }
         for (int i = 0; i < r.StemCount; i++)
         {
             ulong key = Rng.Key(r.Seed, i);
@@ -84,6 +85,19 @@ public sealed class Skeleton
         if (r.Foliage == FoliageKind.Clumps) s.PlaceClumps(r);
         if (r.Fallen > 0 && PlantParameters.IsBare(r)) s.Fell();
         return s;
+    }
+
+    /// <summary>Roughly how big the finished plant is.</summary>
+    internal (Vector3 Min, Vector3 Max) Bounds(PlantRecipe r)
+    {
+        var min = new Vector3(float.MaxValue);
+        var max = new Vector3(float.MinValue);
+        float leaves = r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine ? r.LeafSize * 0.7f : r.Foliage == FoliageKind.Tiers ? r.Height * r.BranchLength : 0;
+        foreach (var s in Stems) foreach (var p in s.Points) Include(p, leaves);
+        foreach (var c in Clumps) Include(c.Center, c.Radius);
+        return (min with { Y = 0 }, max);
+
+        void Include(Vector3 p, float radius) { min = Vector3.Min(min, p - new Vector3(radius)); max = Vector3.Max(max, p + new Vector3(radius)); }
     }
 
     private void AddStem(PlantRecipe r, Rng rng, ulong key, int level, int root, Vector3 start, Vector3 dir, float length, float radius)

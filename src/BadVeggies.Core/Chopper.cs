@@ -245,7 +245,7 @@ public static class Chopper
             void Triangle((Vector3 P, Vector3 Color) a, (Vector3 P, Vector3 Color) b, (Vector3 P, Vector3 Color) c)
             {
                 if (flip) (b, c) = (c, b);
-                foreach (var (at, color) in new[] { a, b, c }) _indices.Add(Shared(new Vertex(at, facing, color, Mesher.SolidUv, new Vector2(bend, 0))));
+                foreach (var (at, color) in new[] { a, b, c }) _indices.Add(Shared(new Vertex(at, facing, color, Mesher.SolidUvOf(recipe), new Vector2(bend, 0))));
             }
         }
 

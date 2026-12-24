@@ -3,16 +3,20 @@ using System.Text.Json.Serialization;
 
 namespace BadVeggies.Core;
 
-public enum PlantStyle { Stylized, LowPoly, Voxel, Retro, Toon }
+public enum PlantStyle { Stylized, LowPoly, Voxel, Retro, Toon, Realistic }
 public enum StemForm { Tube, Ribbon }
 /// <summary>Flat: all branches reach for the same height, like an acacia's table top.</summary>
 public enum CrownShape { Round, Cone, Column, Umbrella, Flat }
 /// <summary>Fronds: a rosette of long leaves on every branch tip, or on the stem if there are no branches. Palms, yuccas, aloes.</summary>
-public enum FoliageKind { None, Clumps, Tiers, Leaves, Fronds }
+/// <summary>Vine: leaves lying on the surface a climbing plant holds on to, see <see cref="VineForm"/>.</summary>
+public enum FoliageKind { None, Clumps, Tiers, Leaves, Fronds, Vine }
 /// <summary>Branches: separate drooping boughs. Layers: stacked cones covered in leaf cards, simpler and cheaper.</summary>
 public enum ConiferForm { Branches, Layers }
 public enum LeafArrangement { Paired, Spiral }
-public enum LeafShape { Round, Pointed, Needle }
+/// <summary>Lobed: oak. Palmate: maple, vine. Compound: rowan, rose. Those three only differ in the realistic style.</summary>
+public enum LeafShape { Round, Pointed, Needle, Lobed, Palmate, Compound }
+/// <summary>Only the realistic style has room for the difference.</summary>
+public enum BarkKind { Ridged, Plated, Smooth, Birch, Ringed }
 
 /// <summary>
 /// Everything that defines a plant. Same recipe, same plant. Kept flat on purpose:
@@ -42,6 +46,11 @@ public sealed class PlantRecipe
     public float Droop { get; set; }
     /// <summary>How much thicker the trunk is in the middle; 1 doubles it.</summary>
     public float Bulge { get; set; }
+
+    // Climbing plants. Height is the length of the strands, spread half the width of the patch.
+    public VineForm Vine { get; set; }
+    /// <summary>Of the trunk or pillar it wraps.</summary>
+    public float VineRadius { get; set; } = 0.25f;
 
     // Dead wood. Only for plants without foliage, see PlantParameters.IsBare.
     /// <summary>Share of the trunk that is missing: 0.4 is a snag, 0.9 a stump.</summary>
@@ -83,6 +92,29 @@ public sealed class PlantRecipe
     // Flowers
     public float FlowerSize { get; set; }
     public int PetalCount { get; set; } = 6;
+    /// <summary>Width of the middle, as a share of the flower's.</summary>
+    public float HeartSize { get; set; } = 0.28f;
+
+    /// <summary>0 looks up, 1 to the side.</summary>
+    public float FlowerTilt { get; set; }
+
+    // Fruit: anything you would harvest, from berries to ears of wheat to carrots
+    /// <summary>Width in metres. 0: no fruit.</summary>
+    public float FruitSize { get; set; }
+    /// <summary>In multiples of the width. Below 1 is flat, like a pumpkin.</summary>
+    public float FruitLength { get; set; } = 1;
+    /// <summary>On the whole plant, or on each stem for <see cref="FruitPlace.Stem"/>.</summary>
+    public int FruitCount { get; set; } = 12;
+    public FruitShape FruitShape { get; set; }
+    public FruitPlace FruitPlace { get; set; }
+    /// <summary>1 hangs down, 0 sticks out, -1 points up.</summary>
+    public float FruitHang { get; set; } = 1;
+    /// <summary>Length of the leaves at the stalk, in multiples of the fruit's width. Negative: they point away from the fruit.</summary>
+    public float FruitCap { get; set; }
+    /// <summary>Grooves from end to end.</summary>
+    public float FruitRibs { get; set; }
+    /// <summary>How much of a root is out of the soil.</summary>
+    public float FruitShown { get; set; } = 0.35f;
 
     // Style specific
     /// <summary>Voxel: finest allowed resolution, in blocks along the plant's longest side.</summary>
@@ -91,13 +123,28 @@ public sealed class PlantRecipe
     public float OutlineWidth { get; set; } = 0.006f;
 
     // Colour
+    public BarkKind Bark { get; set; }
     public string StemColor { get; set; } = "#6B4A32";
     /// <summary>Bark of the upper trunk and the branches. Empty: the same as <see cref="StemColor"/>.</summary>
     public string StemTopColor { get; set; } = "";
     public string FoliageColor { get; set; } = "#3F6B2A";
     public string FoliageTopColor { get; set; } = "#8DB548";
     public string FlowerColor { get; set; } = "#E8628C";
+    public string HeartColor { get; set; } = "#E1AD2F";
+    public string FruitColor { get; set; } = "#C22A1E";
+    /// <summary>The far end. Empty: the same as <see cref="FruitColor"/>.</summary>
+    public string FruitTipColor { get; set; } = "";
     public float ColorVariation { get; set; } = 0.15f;
+
+    /// <summary>Changes the style, and with it the budget and fruit size if the new style needs others.</summary>
+    public PlantRecipe Restyle(PlantStyle style)
+    {
+        TriangleBudget = Math.Max((int)MathF.Round(TriangleBudget * StyleTraits.Detail(style) / StyleTraits.Detail(Style)), Mesher.MinimumBudget);
+        // Fruit in crowns is drawn larger than life, or it would be lost among large leaves.
+        if (FruitPlace == FruitPlace.Crown) FruitSize *= StyleTraits.FruitScale(style) / StyleTraits.FruitScale(Style);
+        Style = style;
+        return this;
+    }
 
     public PlantRecipe Clone() => (PlantRecipe)MemberwiseClone();
 

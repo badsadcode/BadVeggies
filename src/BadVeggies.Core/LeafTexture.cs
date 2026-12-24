@@ -14,8 +14,19 @@ public static class LeafTexture
     private const int PixelatedHeight = 32;
     private static readonly ConcurrentDictionary<(Motif, bool), Image> Cache = new();
 
-    /// <summary>What the left half shows. The first three match <see cref="LeafShape"/>.</summary>
-    public enum Motif { Round, Pointed, Needle, Blades, Frond, Bough }
+    /// <summary>What the left half shows.</summary>
+    public enum Motif { Round, Pointed, Needle, Blades, Frond, Bough, Lobed, Palmate, Compound }
+
+    /// <summary>Only the realistic style tells all leaf shapes apart; the others use the nearest simple one.</summary>
+    public static Motif Of(LeafShape shape, bool realistic) => shape switch
+    {
+        LeafShape.Round => Motif.Round,
+        LeafShape.Needle => Motif.Needle,
+        LeafShape.Pointed => Motif.Pointed,
+        LeafShape.Lobed => realistic ? Motif.Lobed : Motif.Round,
+        LeafShape.Palmate => realistic ? Motif.Palmate : Motif.Pointed,
+        _ => realistic ? Motif.Compound : Motif.Pointed,
+    };
 
     public static Image Get(Motif motif, bool pixelated) => Cache.GetOrAdd((motif, pixelated), key => Draw(key.Item1, key.Item2));
 
@@ -72,29 +83,30 @@ public static class LeafTexture
     /// <summary>Leaf cards a skirt texture spans, across and down.</summary>
     public static int SkirtSpan(bool pixelated) => pixelated ? 2 : 3;
 
-    private static readonly ConcurrentDictionary<(Motif, bool, int, int), Image> Painted = new();
+    private static readonly ConcurrentDictionary<(Motif, bool, BarkKind?, int, int), Image> Painted = new();
 
     /// <summary>
     /// The same atlas with the leaf half replaced by overlapping rows of leaf cards, opaque except for a ragged
     /// lower hem. Wrapped around a cone it looks like a tier covered in cards, for the price of the bare cone.
     /// </summary>
+    /// <param name="realistic">The bark to go with it, for the realistic style.</param>
     /// <param name="cards">How many cards are painted in: match what the nearer level has on the same area.</param>
-    public static Image Skirt(Motif motif, bool pixelated, int cards) => Paint(motif, pixelated, cards, SkirtSpan(pixelated), tuft: false);
+    public static Image Skirt(Motif motif, bool pixelated, int cards, BarkKind? realistic = null) => Paint(motif, pixelated, realistic, cards, SkirtSpan(pixelated), tuft: false);
 
     /// <summary>The same idea for round crowns: one side of a leaf clump, solid in the middle and ragged all around.</summary>
     /// <param name="span">How many leaf cards wide it is.</param>
-    public static Image Tuft(Motif motif, int cards, int span) => Paint(motif, false, cards, span, tuft: true);
+    public static Image Tuft(Motif motif, int cards, int span, BarkKind? realistic = null) => Paint(motif, false, realistic, cards, span, tuft: true);
 
-    private static Image Paint(Motif motif, bool pixelated, int cards, int span, bool tuft) => Painted.GetOrAdd((motif, pixelated, cards, tuft ? span : 0), _ =>
+    private static Image Paint(Motif motif, bool pixelated, BarkKind? realistic, int cards, int span, bool tuft) => Painted.GetOrAdd((motif, pixelated, realistic, cards, tuft ? span : 0), _ =>
     {
         const float gap = 0.7f; // the dark core seen between cards; half as bright, in sRGB
-        var source = Get(motif, pixelated);
+        var source = realistic is { } bark ? RealisticTexture.Get(motif, bark, true).Albedo : Get(motif, pixelated);
         int size = pixelated ? PixelatedHeight * span : Height, cell = size / span;
         var pixels = new byte[size * 2 * size * 4];
-        var grey = new float[size * size];
+        var grey = new Vector3[size * size];
         var alpha = new float[size * size];
         float room = (size - cell * 1.1f) / 2; // how far from the middle a card can lie without being cut off
-        for (int i = 0; i < grey.Length; i++) (grey[i], alpha[i]) = (gap, Solid(i % size, i / size) ? 1 : 0);
+        for (int i = 0; i < grey.Length; i++) (grey[i], alpha[i]) = (new Vector3(realistic is null ? gap : 0.42f), Solid(i % size, i / size) ? 1 : 0);
 
         var rng = new Rng(4242 + (ulong)motif);
         for (int i = 0; i < cards; i++) // bottom row first: upper cards hang over lower ones
@@ -117,7 +129,7 @@ public static class LeafTexture
                     if (u is < 0 or >= 1 || v is < 0 or >= 1) continue;
                     var (g, a) = Average(u, v, 0.25f / half);
                     int at = py * size + (px % size + size) % size;
-                    grey[at] = float.Lerp(grey[at], g * tint, alpha[at] > 0 ? a : 1);
+                    grey[at] = Vector3.Lerp(grey[at], g * tint, alpha[at] > 0 ? a : 1);
                     alpha[at] = MathF.Max(alpha[at], a);
                 }
         }
@@ -126,7 +138,7 @@ public static class LeafTexture
             for (int x = 0; x < size; x++)
             {
                 int o = (y * size * 2 + x) * 4, i = y * size + x;
-                pixels[o] = pixels[o + 1] = pixels[o + 2] = (byte)(Math.Clamp(grey[i], 0, 1) * 255);
+                for (int k = 0; k < 3; k++) pixels[o + k] = (byte)(Math.Clamp(grey[i][k], 0, 1) * 255);
                 pixels[o + 3] = (byte)(alpha[i] * 255);
                 Array.Copy(source.Pixels, (y / scale * source.Width + source.Height + x / scale) * 4, pixels, o + size * 4, 4);
             }
@@ -136,24 +148,25 @@ public static class LeafTexture
             ? new Vector2(x + 0.5f - size / 2f, y + 0.5f - size / 2f).Length() < room
             : y < size - cell * 0.55f;
 
-        (float Grey, float Alpha) Average(float u, float v, float step)
+        (Vector3 Color, float Alpha) Average(float u, float v, float step)
         {
-            float g = 0, a = 0;
+            var g = Vector3.Zero;
+            float a = 0;
             for (int s = 0; s < 4; s++)
             {
                 int sx = Math.Clamp((int)((u + (s % 2 * 2 - 1) * step * 0.5f) * source.Height), 0, source.Height - 1);
                 int sy = Math.Clamp((int)((v + (s / 2 * 2 - 1) * step * 0.5f) * source.Height), 0, source.Height - 1);
                 int o = (sy * source.Width + sx) * 4;
-                g += source.Pixels[o] / 255f / 4;
+                g += new Vector3(source.Pixels[o], source.Pixels[o + 1], source.Pixels[o + 2]) / 255f / 4;
                 a += source.Pixels[o + 3] / 255f / 4;
             }
             return (g, pixelated ? MathF.Round(a) : a);
         }
     });
 
-    private readonly record struct Leaf(Vector2 Origin, Vector2 Dir, float Length, float Width, float Light);
+    internal readonly record struct Leaf(Vector2 Origin, Vector2 Dir, float Length, float Width, float Light);
 
-    private static List<Leaf> Layout(Motif shape, float corners)
+    internal static List<Leaf> Layout(Motif shape, float corners)
     {
         var rng = new Rng(1234 + (ulong)shape);
         var leaves = new List<Leaf>();

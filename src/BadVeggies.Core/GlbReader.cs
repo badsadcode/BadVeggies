@@ -37,15 +37,21 @@ public static class GlbReader
         var indices = new int[indexCount];
         for (int i = 0; i < indexCount; i++) indices[i] = wide ? BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(index + i * 4)) : U16(index + i * 2);
 
-        Image? texture = null;
+        Image? texture = null, relief = null;
         if (root.TryGetProperty("images", out var images))
         {
-            var view = root.GetProperty("bufferViews")[images[0].GetProperty("bufferView").GetInt32()];
             bool pixelated = root.GetProperty("samplers")[0].GetProperty("magFilter").GetInt32() == 9728;
-            texture = DecodePng(glb.AsSpan(bin + view.GetProperty("byteOffset").GetInt32(), view.GetProperty("byteLength").GetInt32()), pixelated);
+            texture = Picture(0);
+            if (images.GetArrayLength() > 1) relief = Picture(1);
+
+            Image Picture(int i)
+            {
+                var view = root.GetProperty("bufferViews")[images[i].GetProperty("bufferView").GetInt32()];
+                return DecodePng(glb.AsSpan(bin + view.GetProperty("byteOffset").GetInt32(), view.GetProperty("byteLength").GetInt32()), pixelated);
+            }
         }
         float? distance = root.GetProperty("nodes")[0].TryGetProperty("extras", out var extras) && extras.TryGetProperty("maxDistance", out var d) ? d.GetSingle() : null;
-        return (new PlantMesh(vertices, indices, texture, root.GetProperty("materials")[0].GetProperty("doubleSided").GetBoolean()), distance);
+        return (new PlantMesh(vertices, indices, texture, root.GetProperty("materials")[0].GetProperty("doubleSided").GetBoolean(), relief), distance);
 
         (int Offset, int Count) Accessor(int i)
         {

@@ -3,7 +3,7 @@ using BadVeggies.Core;
 
 // badveggies export --species oak [--style lowpoly] [--budget 1200] [--seed 7] [--variants 5] [--name oak] [--chopped yes] [--out folder]
 // badveggies export --recipe oak.veggie.json [...]
-// badveggies sheet  [--out sheet.png] [--region asia]   contact sheet: every species and style
+// badveggies sheet  [--out sheet.png] [--region asia] [--species oak,wheat] [--style realistic] [--size 190]   contact sheet
 try
 {
     var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -15,10 +15,10 @@ try
     switch (args.FirstOrDefault())
     {
         case "export": Export(options); return 0;
-        case "sheet": Sheet(options.GetValueOrDefault("out", "sheet.png"), options.GetValueOrDefault("region", "")); return 0;
+        case "sheet": Sheet(options); return 0;
         default:
             Console.WriteLine("Usage: badveggies export --species <name> | --recipe <file> [--style " + string.Join("|", Enum.GetNames<PlantStyle>()).ToLowerInvariant() + "] [--budget n] [--seed n] [--variants n] [--name x] [--chopped yes|no] [--out folder]");
-            Console.WriteLine("       badveggies sheet [--out file.png] [--region name]");
+            Console.WriteLine("       badveggies sheet [--out file.png] [--region name] [--species name,name] [--style name] [--size pixels]");
             foreach (var (region, plants) in Species.Regions) Console.WriteLine($"{region}: {string.Join(", ", plants.Select(s => s.Species))}");
             return args.Length == 0 ? 0 : 1;
     }
@@ -32,7 +32,7 @@ catch (Exception e) when (e is ArgumentException or FormatException or IOExcepti
 static void Export(Dictionary<string, string> o)
 {
     var recipe = o.TryGetValue("recipe", out var file) ? PlantRecipe.FromJson(File.ReadAllText(file)) : Species.Get(o.GetValueOrDefault("species", ""));
-    if (o.TryGetValue("style", out var style)) recipe.Style = Enum.Parse<PlantStyle>(style, true);
+    if (o.TryGetValue("style", out var style)) recipe.Restyle(Enum.Parse<PlantStyle>(style, true));
     if (o.TryGetValue("budget", out var budget)) recipe.TriangleBudget = int.Parse(budget);
     if (o.TryGetValue("seed", out var seed)) recipe.Seed = ulong.Parse(seed);
     string name = o.GetValueOrDefault("name", recipe.Name);
@@ -47,27 +47,29 @@ static void Export(Dictionary<string, string> o)
     }
 }
 
-static void Sheet(string path, string region)
+static void Sheet(Dictionary<string, string> o)
 {
+    string path = o.GetValueOrDefault("out", "sheet.png"), region = o.GetValueOrDefault("region", "");
+    PlantStyle[] styles = o.TryGetValue("style", out var only) ? [Enum.Parse<PlantStyle>(only, true)] : Enum.GetValues<PlantStyle>();
     var shown = Species.Regions.Where(r => r.Region.Contains(region, StringComparison.OrdinalIgnoreCase)).SelectMany(r => r.Plants).ToList();
+    if (o.TryGetValue("species", out var names)) shown = names.Split(',').Select(Species.Get).ToList();
     if (shown.Count == 0) throw new ArgumentException($"Unknown region '{region}'. Known: {string.Join(", ", Species.Regions.Select(r => r.Region))}");
-    const int cell = 190;
-    int columns = Enum.GetValues<PlantStyle>().Length * 2; // per style: nearest and last solid level
+    int cell = int.Parse(o.GetValueOrDefault("size", "190"));
+    int columns = styles.Length * 2; // per style: nearest and last solid level
     var pixels = new byte[cell * columns * cell * shown.Count * 4];
     for (int i = 0; i < pixels.Length; i += 4) { pixels[i] = 176; pixels[i + 1] = 190; pixels[i + 2] = 196; pixels[i + 3] = 255; }
     int row = 0;
     foreach (var species in shown)
     {
         int column = 0;
-        foreach (var style in Enum.GetValues<PlantStyle>())
+        foreach (var style in styles)
         {
-            var recipe = species.Clone();
-            recipe.Style = style;
+            var recipe = species.Clone().Restyle(style);
             var clock = Stopwatch.StartNew();
             var plant = Plant.Generate(recipe);
             double ms = clock.Elapsed.TotalMilliseconds;
-            var o = Rasterizer.MeasureOverdraw(plant.Lods[0].Mesh);
-            Console.WriteLine($"{species.Species,-16}{style,-9} budget {recipe.TriangleBudget,5}  tris {string.Join(" / ", plant.Lods.Select(l => l.Mesh.TriangleCount)),-26} overdraw {o.Tested:0.0}x (worst {o.Overdraw:0.0}x)  wasted {o.Wasted:P0}  covers {o.Covered:P0}  {ms:0} ms");
+            var shade = Rasterizer.MeasureOverdraw(plant.Lods[0].Mesh);
+            Console.WriteLine($"{species.Species,-16}{style,-9} budget {recipe.TriangleBudget,5}  tris {string.Join(" / ", plant.Lods.Select(l => l.Mesh.TriangleCount)),-26} overdraw {shade.Tested:0.0}x (worst {shade.Overdraw:0.0}x)  wasted {shade.Wasted:P0}  covers {shade.Covered:P0}  {ms:0} ms");
             foreach (var lod in new[] { plant.Lods[0], plant.Lods[Math.Max(plant.Lods.Count - 2, 0)] }) Blit(Rasterizer.Thumbnail(lod.Mesh, cell), column++ * cell, row * cell);
         }
         row++;

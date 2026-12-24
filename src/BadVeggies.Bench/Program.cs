@@ -72,7 +72,7 @@ static IEnumerable<(string Name, Plant Plant)> Presets(string only) =>
 static PlantRecipe With(PlantRecipe preset, PlantStyle style)
 {
     var recipe = preset.Clone();
-    recipe.Style = style;
+    recipe.Restyle(style);
     return recipe;
 }
 

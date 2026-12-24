@@ -70,6 +70,7 @@ public class PlantTests
     /// <summary>Overdraw is the reason plants are slow. These limits keep it from creeping back.</summary>
     [Theory]
     [InlineData(PlantStyle.Stylized, 2.8f)]
+    [InlineData(PlantStyle.Realistic, 3.2f)]
     [InlineData(PlantStyle.Retro, 3f)]
     [InlineData(PlantStyle.LowPoly, 1.7f)]
     [InlineData(PlantStyle.Toon, 1.7f)]
@@ -122,6 +123,8 @@ public class PlantTests
     [InlineData(PlantStyle.Stylized, ConiferForm.Branches)]
     [InlineData(PlantStyle.Stylized, ConiferForm.Layers)]
     [InlineData(PlantStyle.Retro, ConiferForm.Layers)]
+    [InlineData(PlantStyle.Realistic, ConiferForm.Branches)]
+    [InlineData(PlantStyle.Realistic, ConiferForm.Layers)]
     public void PinesKeepTheirNeedlesWhenTheLevelSwitches(PlantStyle style, ConiferForm form)
     {
         var recipe = Recipe("Pine", style);
@@ -154,12 +157,16 @@ public class PlantTests
 
     /// <summary>Distant round crowns once turned into smooth balloons, and lost whole clumps on the way.</summary>
     [Theory]
-    [InlineData("Oak")]
-    [InlineData("Birch")]
-    [InlineData("Bush")]
-    public void RoundCrownsKeepTheirLeavesWhenTheLevelSwitches(string species)
+    [InlineData("Oak", PlantStyle.Stylized)]
+    [InlineData("Birch", PlantStyle.Stylized)]
+    [InlineData("Bush", PlantStyle.Stylized)]
+    [InlineData("Oak", PlantStyle.Realistic)]
+    [InlineData("Birch", PlantStyle.Realistic)]
+    [InlineData("Bush", PlantStyle.Realistic)]
+    [InlineData("Apple Tree", PlantStyle.Realistic)]
+    public void RoundCrownsKeepTheirLeavesWhenTheLevelSwitches(string species, PlantStyle style)
     {
-        var recipe = Recipe(species, PlantStyle.Stylized);
+        var recipe = Recipe(species, style);
         for (ulong seed = 1; seed <= 4; seed++)
         {
             recipe.Seed = seed;
@@ -170,6 +177,69 @@ public class PlantTests
                 var pop = LodPop.Measure(lods[i - 1].Mesh, lods[i].Mesh, lods[i - 1].MaxDistance / size);
                 Assert.True(pop.Detail is > 0.65f and < 1.5f && pop.Tone < 0.05f && pop.Outline < 0.32f, $"seed {seed} to {lods[i].Label}: {pop}");
             }
+        }
+    }
+
+    /// <summary>In a game a vine is put against a real wall or trunk, so nothing may vanish inside it or hover far away.</summary>
+    [Fact]
+    public void VinesStayOnTheSurfaceTheyHoldOnTo()
+    {
+        var vines = Species.All.Where(r => r.Vine != VineForm.None).ToList();
+        Assert.NotEmpty(vines);
+        foreach (var preset in vines)
+            foreach (var style in Enum.GetValues<PlantStyle>().Where(s => s != PlantStyle.Voxel)) // cubes are as thick as they are
+                foreach (var lod in Plant.Generate(preset.Clone().Restyle(style)).Lods.Where(l => !l.Billboard))
+                    foreach (var v in lod.Mesh.Vertices)
+                    {
+                        var p = v.Position;
+                        float away = preset.Vine switch
+                        {
+                            VineForm.Wall => p.Z,
+                            VineForm.Pole => new Vector2(p.X, p.Z).Length() - preset.VineRadius,
+                            VineForm.Ground => p.Y,
+                            _ => 0,
+                        };
+                        float leaf = preset.LeafSize + preset.FruitSize;
+                        Assert.True(away > -0.5f * leaf && away < 1.5f * leaf, $"{preset.Name} {style} {lod.Label}: {away} from the surface");
+                        if (preset.Vine != VineForm.Hanging) Assert.Equal(0, v.Wind.X);
+                    }
+    }
+
+    [Fact]
+    public void HangingVinesSwingAtTheBottomOnly()
+    {
+        var recipe = Recipe("Hanging Ivy", PlantStyle.Stylized);
+        var mesh = Mesh(recipe, recipe.TriangleBudget);
+        Assert.True(mesh.Vertices.Where(v => v.Position.Y > recipe.Height * 0.95f).All(v => v.Wind.X < 0.02f));
+        Assert.True(mesh.Vertices.MinBy(v => v.Position.Y).Wind.X > 0.8f);
+    }
+
+    [Fact]
+    public void ChangingTheStyleThereAndBackChangesNothing()
+    {
+        foreach (var preset in Species.All)
+        {
+            var back = preset.Clone().Restyle(PlantStyle.Realistic).Restyle(PlantStyle.Stylized);
+            Assert.Equal(preset.TriangleBudget, back.TriangleBudget);
+            Assert.Equal(preset.FruitSize, back.FruitSize, 5);
+        }
+    }
+
+    /// <summary>Ears of wheat must stand on a stem, also when most stems have been thinned out.</summary>
+    [Theory]
+    [InlineData("Wheat")]
+    [InlineData("Rice")]
+    public void NoEarFloatsWithoutItsStem(string species)
+    {
+        var recipe = Recipe(species, PlantStyle.Stylized);
+        var skeleton = Skeleton.Grow(recipe);
+        foreach (int budget in new[] { 60, 150, 700 })
+        {
+            var full = Mesher.Build(recipe, skeleton, budget);
+            var fruit = full.Vertices.Where(v => v.Wind.Y == 0.1f).ToList(); // only fruit flutters this little
+            var tips = full.Vertices.Where(v => v.Wind.Y == 0.3f).ToList(); // tips of blades
+            Assert.NotEmpty(fruit);
+            Assert.All(fruit, f => Assert.Contains(tips, w => Vector3.Distance(f.Position, w.Position) < recipe.FruitSize * recipe.FruitLength * 2.2f));
         }
     }
 
@@ -195,7 +265,7 @@ public abstract class EverySpecies(PlantStyle style)
     {
         var recipe = Recipe(species, style);
         float overdraw = Rasterizer.MeasureOverdraw(Mesh(recipe, recipe.TriangleBudget)).Tested;
-        Assert.True(overdraw < style switch { PlantStyle.Stylized => 3.6f, PlantStyle.Retro => 5.6f, _ => 2 }, $"{overdraw:0.00}x");
+        Assert.True(overdraw < style switch { PlantStyle.Stylized or PlantStyle.Realistic => 3.6f, PlantStyle.Retro => 5.6f, _ => 2 }, $"{overdraw:0.00}x");
     }
 
     [Theory, MemberData(nameof(Everyone))]
@@ -236,6 +306,22 @@ public abstract class EverySpecies(PlantStyle style)
             }
     }
 
+    /// <summary>Apples were once buried inside solid crowns.</summary>
+    [Theory, MemberData(nameof(Everyone))]
+    public void TheHarvestCanBeSeen(string species)
+    {
+        var recipe = Recipe(species, style);
+        if (!PlantParameters.HasFruit(recipe)) return;
+        recipe.FruitColor = recipe.FruitTipColor = "#0000FF"; // the same shape in a colour no plant has
+        int seen = 0;
+        for (int view = 0; view < 4; view++)
+        {
+            byte[] pixels = Rasterizer.Thumbnail(Mesh(recipe, recipe.TriangleBudget), 256, view * MathF.Tau / 4, 0.3f).Pixels;
+            for (int o = 0; o < pixels.Length; o += 4) if (pixels[o + 2] > pixels[o] + 40 && pixels[o + 2] > pixels[o + 1] + 40) seen++;
+        }
+        Assert.True(seen > 40, $"{seen} pixels in four pictures");
+    }
+
     [Theory, MemberData(nameof(Everyone))]
     public void SameRecipeSameBytes(string species)
     {
@@ -259,7 +345,7 @@ public abstract class EverySpecies(PlantStyle style)
     public void BillboardsAreAsBrightAsWhatTheyReplace(string species)
     {
         var lods = Plant.Generate(Recipe(species, style)).Lods;
-        if (lods.Count < 2) return;
+        if (!lods[^1].Billboard) return;
         foreach (float pitch in new[] { 0.15f, 0.6f, 1 }) // from eye level to high above
         {
             float before = 0, after = 0;
@@ -294,6 +380,7 @@ public abstract class EverySpecies(PlantStyle style)
             Assert.Equal(lod.Mesh.Indices, mesh.Indices);
             Assert.Equal(lod.Mesh.DoubleSided, mesh.DoubleSided);
             Assert.Equal(lod.Mesh.Texture?.Pixels, mesh.Texture?.Pixels);
+            Assert.Equal(lod.Mesh.NormalMap?.Pixels, mesh.NormalMap?.Pixels);
             Assert.Equal(lod.Mesh.Texture?.Pixelated, mesh.Texture?.Pixelated);
             Assert.Equal(float.IsFinite(lod.MaxDistance) ? lod.MaxDistance : null, distance);
             for (int i = 0; i < mesh.Vertices.Length; i++)
@@ -378,12 +465,14 @@ public class EveryVoxelPlant() : EverySpecies(PlantStyle.Voxel);
 public class EveryRetroPlant() : EverySpecies(PlantStyle.Retro);
 public class EveryToonPlant() : EverySpecies(PlantStyle.Toon);
 
+public class EveryRealisticPlant() : EverySpecies(PlantStyle.Realistic);
+
 public static class Helpers
 {
     public static PlantRecipe Recipe(string species, PlantStyle style)
     {
         var r = Species.Get(species);
-        r.Style = style;
+        r.Restyle(style);
         return r;
     }
 
