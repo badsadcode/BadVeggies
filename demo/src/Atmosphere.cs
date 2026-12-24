@@ -7,7 +7,7 @@ public sealed partial class Atmosphere : Node3D
 {
     // Same air as in sky.gdshader, so sunlight on the ground has the colour the sky says it should.
     private static readonly Vector3 Rayleigh = new(5.8e-6f, 13.5e-6f, 33.1e-6f), Ozone = new(0.65e-6f, 1.88e-6f, 0.085e-6f);
-    private const float Mie = 6.6e-6f, Earth = 6360000, Air = 60000, SunStrength = 22;
+    private const float Mie = 6.6e-6f, Earth = 6360000, Air = 60000, SunStrength = 22, FireLight = 0.12f;
 
     private readonly DirectionalLight3D _sun = new()
     {
@@ -21,6 +21,8 @@ public sealed partial class Atmosphere : Node3D
     private readonly Texture2D _cloudMap;
     private Vector2 _clouds = new(3100, 900);
     private double _time;
+    private float _delta;
+    private float _wide = 1; // how far the eye has opened for a dark room, as a factor
 
     public Atmosphere(Image cloudMap, ImageTexture3D cloudDetail)
     {
@@ -59,10 +61,13 @@ public sealed partial class Atmosphere : Node3D
     /// <summary>What open water around the camera glows with.</summary>
     public Vector3 WaterLight { get; private set; }
     public Vector3 SunDirection { get; private set; }
+    /// <summary>Daylight and firelight around the camera while it is in a house.</summary>
+    public (float Day, float Fire)? Room { get; set; }
 
     public void Advance(double delta)
     {
         _time += delta;
+        _delta = (float)delta;
         _clouds += new Vector2(-9, -5) * (float)delta;
         Hour = Mathf.PosMod(Hour + Speed * (float)delta, 24);
         Apply();
@@ -120,7 +125,15 @@ public sealed partial class Atmosphere : Node3D
             _sun.LightColor *= new Color(MathF.Exp(-0.12f * (Depth + 3)), 0.95f, 1);
         }
         float exposure = Mathf.Lerp(0.72f, 0.33f, Noise.Smooth(0, 40, elevation));
-        Environment.TonemapExposure = Mathf.Lerp(exposure, 6, night);
+        exposure = Mathf.Lerp(exposure, 6, night);
+        float goal = 1;
+        if (Room is { } room)
+        {
+            float sky = 0.004f + 1.15f * daylight;
+            goal = Math.Clamp(MathF.Pow(sky / (sky * room.Day + FireLight * room.Fire + 0.0004f), 0.8f), 0.1f, 6);
+        }
+        _wide *= MathF.Pow(goal / _wide, 1 - MathF.Exp(-2.5f * _delta));
+        Environment.TonemapExposure = exposure * _wide;
     }
 
     private static Vector3 Transmittance(Vector3 direction)

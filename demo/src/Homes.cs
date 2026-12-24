@@ -1,0 +1,197 @@
+using Godot;
+
+namespace BadVeggies.World;
+
+/// <summary>
+/// The buildings you can walk into. Up close the closed model gives way to one with rooms; this keeps track of the doors,
+/// stops you at walls and furniture, and tells the eye how dark it is.
+/// </summary>
+public sealed partial class Homes : Node3D
+{
+    /// <summary>Metres from the middle of a building at which its closed model takes over.</summary>
+    public const float Range = 34;
+    private const float Swing = 1.6f; // how much of the way a door turns in a second
+
+    private sealed class Home
+    {
+        public required string Model;
+        public required Interior Inside;
+        public required Transform3D At, Back;
+        public required MeshInstance3D House;
+        public required (MeshInstance3D Node, Interior.Door Door)[] Leaves;
+        public float Open;
+        public bool Opening;
+    }
+
+    private readonly List<Home> _homes = [];
+    private readonly List<(Solids Solids, Vector3 Middle, float Radius)> _steps = [];
+    private readonly Dictionary<string, Interior> _interiors = [];
+    private Home? _door;
+
+    public IEnumerable<(string Model, Interior Inside, Transform3D At)> All => _homes.Select(h => (h.Model, h.Inside, h.At));
+    /// <summary>What a hand could do right now, for the screen.</summary>
+    public string Hint { get; private set; } = "";
+
+    public Homes(Settlement village)
+    {
+        var shader = GD.Load<Shader>("res://shaders/interior.gdshader");
+        foreach (string model in village.Objects.Keys.Where(Interior.Exists)) _interiors[model] = new Interior(model);
+        Parallel.ForEach(_interiors.Values, inside => inside.Bake());
+        foreach (var (model, inside) in _interiors)
+        {
+            inside.Finish();
+            var material = new ShaderMaterial { Shader = shader };
+            material.SetShaderParameter("atlas", village.Atlas);
+            material.SetShaderParameter("atlas_normal", village.AtlasNormal);
+            material.SetShaderParameter("shown_to", Range);
+            material.SetShaderParameter("light_corner", inside.Lit.Position);
+            material.SetShaderParameter("light_size", inside.Lit.Size);
+            material.SetShaderParameter("day_shut", inside.Light.Shut);
+            material.SetShaderParameter("day_open", inside.Light.Open);
+            material.SetShaderParameter("fire", inside.Light.Fire);
+            foreach (var at in village.Objects[model])
+            {
+                var house = Show(inside.Mesh, at);
+                var leaves = inside.Doors.Select(d => (Show(d.Mesh, at * d.At), d)).ToArray();
+                _homes.Add(new Home { Model = model, Inside = inside, At = at, Back = at.AffineInverse(), House = house, Leaves = leaves });
+
+                MeshInstance3D Show(Mesh mesh, Transform3D where)
+                {
+                    var node = new MeshInstance3D { Mesh = mesh, Transform = where, MaterialOverride = material };
+                    AddChild(node);
+                    node.SetInstanceShaderParameter("house", new Vector4(at.Origin.X, at.Origin.Y, at.Origin.Z, at.Basis.GetEuler().Y));
+                    node.SetInstanceShaderParameter("opened", 0f);
+                    return node;
+                }
+            }
+        }
+        // Steps and ramps lead up to the doors.
+        foreach (var (model, places) in village.Objects.Where(o => o.Key.StartsWith("Steps") || o.Key.StartsWith("Ramp")))
+        {
+            var root = GD.Load<PackedScene>($"res://village/{model}_LOD0.glb").Instantiate();
+            var source = root as MeshInstance3D ?? (MeshInstance3D)root.FindChildren("*", nameof(MeshInstance3D), true, false)[0];
+            var faces = source.Mesh.GetFaces();
+            root.Free();
+            foreach (var at in places)
+            {
+                var solids = new Solids(Enumerable.Range(0, faces.Length / 3).Select(i => (at * faces[i * 3], at * faces[i * 3 + 1], at * faces[i * 3 + 2], false)));
+                _steps.Add((solids, at.Origin, faces.Max(f => (at * f).DistanceTo(at.Origin)) + 1));
+            }
+        }
+    }
+
+    /// <summary>Turns doors that are on the move and shows only what is near.</summary>
+    public void Update(Vector3 viewer, float delta)
+    {
+        foreach (var home in _homes)
+        {
+            bool near = home.At.Origin.DistanceTo(viewer) < Range;
+            if (home.House.Visible != near) { home.House.Visible = near; foreach (var (node, _) in home.Leaves) node.Visible = near; }
+            float goal = home.Opening ? 1 : 0;
+            if (home.Open == goal) continue;
+            home.Open = Mathf.MoveToward(home.Open, goal, Swing * delta);
+            Turn(home);
+        }
+    }
+
+    private static void Turn(Home home)
+    {
+        float open = home.Open * home.Open * (3 - 2 * home.Open);
+        foreach (var (node, door) in home.Leaves)
+        {
+            node.Transform = home.At * door.At * new Transform3D(new Basis(Vector3.Up, door.OpenBy * open), Vector3.Zero);
+            node.SetInstanceShaderParameter("opened", open);
+        }
+        home.House.SetInstanceShaderParameter("opened", open);
+    }
+
+    // ---------------------------------------------------------------- doors
+
+    /// <summary>Finds the door someone is looking at.</summary>
+    public void Look(Vector3 eye, Vector3 direction)
+    {
+        _door = null;
+        float best = 0.5f; // about 60 degrees off is still looking at it
+        foreach (var home in _homes)
+        {
+            if (home.At.Origin.DistanceTo(eye) > 14) continue;
+            foreach (var (node, door) in home.Leaves)
+            {
+                var middle = node.Transform * door.Leaf.GetCenter();
+                var to = middle - eye;
+                if (new Vector2(to.X, to.Z).Length() > 2.4f || Math.Abs(to.Y) > 2.2f) continue;
+                float toward = new Vector3(to.X, 0, to.Z).Normalized().Dot(new Vector3(direction.X, 0, direction.Z).Normalized());
+                if (toward > best) (best, _door) = (toward, home);
+            }
+        }
+        Hint = _door == null ? "" : _door.Opening ? Blocked(_door, eye) ? "" : "E to close the door" : "E to open the door";
+    }
+
+    /// <summary>Opens or closes the door last looked at.</summary>
+    public void Use(Vector3 eye)
+    {
+        if (_door is { } home && !(home.Opening && Blocked(home, eye))) home.Opening = !home.Opening;
+    }
+
+    /// <summary>For pictures and tests.</summary>
+    public void OpenAll(bool open, bool now = false)
+    {
+        foreach (var home in _homes) { home.Opening = open; if (now) { home.Open = open ? 1 : 0; Turn(home); } }
+    }
+
+    /// <summary>Whether someone stands where the door would close.</summary>
+    private static bool Blocked(Home home, Vector3 eye) => home.Inside.Doors.Any(d => Apart(d, 0, home.Back * eye) is { } gap && gap.Length() < Solids.Shoulder + 0.15f);
+
+    /// <summary>From the nearest point of a door leaf to a person, seen from above.</summary>
+    private static Vector2 Apart(Interior.Door door, float open, Vector3 p)
+    {
+        var local = (door.At * new Transform3D(new Basis(Vector3.Up, door.OpenBy * open), Vector3.Zero)).AffineInverse() * p;
+        var near = local.Clamp(door.Leaf.Position, door.Leaf.End);
+        return new Vector2(local.X - near.X, local.Z - near.Z);
+    }
+
+    // ---------------------------------------------------------------- walking
+
+    /// <summary>The highest floor or step someone could stand on here, or minus infinity.</summary>
+    public float Floor(Vector3 feet)
+    {
+        float best = float.NegativeInfinity;
+        foreach (var home in Around(feet)) best = Math.Max(best, home.Inside.Solids.Floor(home.Back * feet) + home.At.Origin.Y);
+        foreach (var (solids, middle, radius) in _steps) if (middle.DistanceTo(feet) < radius) best = Math.Max(best, solids.Floor(feet));
+        return best;
+    }
+
+    /// <summary>How high the ceiling is above a point, in metres.</summary>
+    public float Headroom(Vector3 from) => Around(from).Select(h => h.Inside.Solids.Ceiling(h.Back * from) + h.At.Origin.Y - from.Y).DefaultIfEmpty(float.PositiveInfinity).Min();
+
+    /// <summary>Moves someone out of walls, furniture and doors.</summary>
+    public Vector3 PushOut(Vector3 feet)
+    {
+        foreach (var home in Around(feet))
+        {
+            var p = home.Back * feet;
+            foreach (var door in home.Inside.Doors)
+            {
+                if (home.Open is > 0 and < 1 || p.Y > door.At.Origin.Y + door.Leaf.End.Y || p.Y < door.At.Origin.Y - 1) continue; // a door on the move lets you through
+                var gap = Apart(door, home.Open, p);
+                float d = gap.Length();
+                if (d is 0 or >= Solids.Shoulder) continue;
+                var turn = door.At.Basis * new Basis(Vector3.Up, door.OpenBy * home.Open);
+                p += turn * new Vector3(gap.X, 0, gap.Y) * ((Solids.Shoulder - d) / d);
+            }
+            feet = home.At * home.Inside.Solids.PushOut(p);
+        }
+        foreach (var (solids, middle, radius) in _steps) if (middle.DistanceTo(feet) < radius) feet = solids.PushOut(feet);
+        return feet;
+    }
+
+    private IEnumerable<Home> Around(Vector3 p) => _homes.Where(h => new Vector2(p.X - h.At.Origin.X, p.Z - h.At.Origin.Z).Length() < 12);
+
+    /// <summary>The share of daylight and the firelight at a point in a room, or null under the open sky.</summary>
+    public (float Day, float Fire)? LightAt(Vector3 p)
+    {
+        foreach (var home in Around(p))
+            if (home.Back * p is var local && home.Inside.Contains(local)) return home.Inside.LightAt(local, home.Open);
+        return null;
+    }
+}

@@ -2,18 +2,19 @@ using Godot;
 
 namespace BadVeggies.World;
 
-/// <summary>The camera: walk on the ground, fly over it, or let it glide by itself.</summary>
+/// <summary>The camera: walk on the ground and through houses, fly over it, or let it glide by itself.</summary>
 public sealed partial class Explorer : Camera3D
 {
     private const float EyeHeight = 1.75f, WalkSpeed = 4.2f, Gravity = 18;
     private readonly Island _island;
     private readonly Settlement _village;
+    private readonly Homes _homes;
     private Vector3 _velocity;
-    private float _flySpeed = 40, _bob, _glide, _shake;
+    private float _flySpeed = 40, _bob, _glide, _shake, _lag; // the eye follows steps a little later than the feet
 
-    public Explorer(Island island, Settlement village)
+    public Explorer(Island island, Settlement village, Homes homes)
     {
-        (_island, _village) = (island, village);
+        (_island, _village, _homes) = (island, village, homes);
         Near = 0.08f; Far = 24000; Fov = 65;
         RotationOrder = EulerOrder.Yxz;
     }
@@ -29,6 +30,7 @@ public sealed partial class Explorer : Camera3D
         Position = position;
         RotationDegrees = new Vector3(pitch, yaw, 0);
         _velocity = Vector3.Zero;
+        _lag = 0;
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -63,24 +65,59 @@ public sealed partial class Explorer : Camera3D
             _velocity = _velocity.Lerp(direction.LimitLength() * _flySpeed * (fast ? 4 : 1) * (Position.Y < 0 ? 0.15f : 1), 1 - MathF.Exp(-6 * delta));
             Position += _velocity * delta;
             Position = Position with { Y = Math.Max(Position.Y, _island.HeightAt(Position.X, Position.Z) + 0.5f) };
+            _lag = 0;
             return;
         }
-        var flat = (new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1);
-        bool grounded = Altitude <= EyeHeight + 0.05f;
-        var ground = new Vector3(_velocity.X, 0, _velocity.Z).Lerp(flat, 1 - MathF.Exp(-(grounded ? 10 : 2) * delta));
-        float fall = _velocity.Y - Gravity * delta;
-        if (grounded) fall = Input.IsPhysicalKeyPressed(Key.Space) ? 6.5f : Math.Max(fall, 0);
-        var next = _village.KeepOut(Position + ground * delta);
-        // Wade in up to the chest, no further.
-        if (_island.HeightAt(next.X, next.Z) < -1.1f && _island.HeightAt(next.X, next.Z) < _island.HeightAt(Position.X, Position.Z)) { next = Position; ground = Vector3.Zero; }
-        Position = next with { Y = Position.Y + fall * delta };
-        _velocity = ground with { Y = fall };
-        float stand = Floor + EyeHeight;
-        if (Position.Y < stand || grounded && fall <= 0) Position = Position with { Y = Mathf.Lerp(Math.Max(Position.Y, stand - 0.4f), stand, 1 - MathF.Exp(-18 * delta)) };
-        _bob += ground.Length() * delta;
-        VOffset = grounded ? MathF.Sin(_bob * 3.4f) * 0.025f * Math.Min(ground.Length() / WalkSpeed, 1.5f) : 0;
-        VOffset += MathF.Sin(Time.GetTicksMsec() * 0.061f) * _shake;
+        Walk((new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1), Input.IsPhysicalKeyPressed(Key.Space), delta);
     }
+
+    /// <summary>Whether the feet are on something.</summary>
+    public bool Grounded { get; private set; }
+
+    /// <param name="flat">Where to and how fast, in the plane.</param>
+    public void Walk(Vector3 flat, bool jump, float delta)
+    {
+        var feet = Position + Vector3.Up * (_lag - EyeHeight);
+        float above = feet.Y - Standing(feet);
+        // Going down steps or a slope the feet stay on them; only a real drop is a fall.
+        Grounded = _velocity.Y <= 0 && above <= Solids.Knee;
+        var ground = new Vector3(_velocity.X, 0, _velocity.Z).Lerp(flat, 1 - MathF.Exp(-(Grounded ? 10 : 2) * delta));
+        float fall = Grounded ? jump ? 6.5f : 0 : _velocity.Y - Gravity * delta;
+
+        // In short steps, or a run would go straight through a wall.
+        var move = ground * delta;
+        int steps = Math.Max((int)MathF.Ceiling(move.Length() / 0.1f), 1);
+        var start = feet;
+        for (int i = 0; i < steps; i++)
+        {
+            var next = _homes.PushOut(_village.KeepOut(feet + move / steps));
+            // Wade in up to the chest, no further.
+            if (_island.HeightAt(next.X, next.Z) < -1.1f && _island.HeightAt(next.X, next.Z) < _island.HeightAt(feet.X, feet.Z)) { ground = Vector3.Zero; break; }
+            feet = next;
+            if (Grounded && fall <= 0) feet.Y = Settle(feet);
+        }
+        if (Grounded && fall <= 0) _lag = Math.Clamp(_lag + feet.Y - start.Y, -0.45f, 0.45f);
+        else
+        {
+            float rise = fall * delta, room = _homes.Headroom(feet + Vector3.Up * 0.5f) + 0.5f - Solids.Tall;
+            if (rise > room) (rise, fall) = (Math.Max(room, 0), 0);
+            feet.Y += rise;
+            float floor = Standing(feet);
+            if (feet.Y < floor) { _lag += floor - feet.Y; (feet.Y, fall) = (floor, 0); }
+        }
+        _lag *= MathF.Exp(-18 * delta);
+        _velocity = ground with { Y = fall };
+        Position = feet + Vector3.Up * (EyeHeight - _lag);
+        _bob += ground.Length() * delta;
+        VOffset = Grounded ? MathF.Sin(_bob * 3.4f) * 0.025f * Math.Min(ground.Length() / WalkSpeed, 1.5f) : 0;
+        VOffset += MathF.Sin(Time.GetTicksMsec() * 0.061f) * _shake;
+
+        // Stays on the floor unless that is too far down.
+        float Settle(Vector3 at) => Standing(at) is var floor && at.Y - floor <= Solids.Knee ? floor : at.Y;
+    }
+
+    /// <summary>The height somebody's feet rest at: the ground, a step or a floor.</summary>
+    private float Standing(Vector3 feet) => Math.Max(Math.Max(_island.HeightAt(feet.X, feet.Z), Island.SeaLevel - 0.9f), _homes.Floor(feet));
 
     /// <summary>Drifts forward in a slow curve, keeping its distance from the ground ahead.</summary>
     private void Glide(float delta)

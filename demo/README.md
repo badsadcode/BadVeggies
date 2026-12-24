@@ -10,6 +10,7 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | Key | Does |
 |---|---|
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
+| E | open or close the door in front of you |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
 | right click, or hold | pick fruit, vegetables and grain |
 | F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
@@ -66,12 +67,25 @@ Twelve homes, a tavern, a smithy, a chapel, a windmill and fields, on the east s
 3. `Settlement.cs` puts those heights into the island before anything reads them, so terrain, plants and your feet agree.
 4. A picture of roads and fields is laid over the grass, and a second map keeps the forest out.
 
-The village's trees are swapped for BadVeggies ones and can be chopped like any other. Buildings stop you when you walk;
-fences, carts and trees do not. Doors stay shut.
+The village's trees are swapped for BadVeggies ones and can be chopped like any other. Buildings and furniture stop you when you walk;
+fences, carts and trees do not.
 
 `make-village.ps1` rebuilds it from `village/village.village.json`; change that recipe for another village.
 Its buildings share one texture and a normal map. The models carry no tangents, so `building.gdshader` works out the direction of the bumps itself.
 If the island itself changes, `land.r32` has to be cut anew, and the game says so at the start.
+
+## Inside the houses
+
+![A cottage by day and by firelight, the chapel and the tavern at night](../docs/images/world-houses.jpg)
+
+Every building but the windmill can be walked into: homes, barns, tavern, smithy and chapel, 37 rooms in all.
+
+- **Models.** BadVillages exports a second model with rooms for each building (`_inside.glb`). It stands in for the closed one within 34 m, so houses further away cost what they did before.
+- **Walls.** `Solids.cs` stops you at the real triangles, without the physics engine. Furniture counts as boxes. Knee-high steps are climbed.
+- **Light.** The sky would light a closed room as if it had no roof. At the start, `Interior.cs` sends rays through each building and stores in a small 3D texture how much daylight comes in with the door shut and open, and how far the fires shine. It takes about two seconds. The amounts are raised a lot, since real rooms with such windows are nearly black. No lamps, no extra shadow maps.
+- **Eyes.** The exposure rises when you step inside, so the view through the window gets brighter too.
+
+From more than 34 m a house looks shut even if you left the door open. Trees and crops can be reached through walls. Stained glass glows, but throws no light into the room.
 
 ## Crops and vines
 
@@ -129,6 +143,8 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `PlantLibrary.cs` | Loads the `.glb` files. Switch distances come from each node's `maxDistance` property. |
 | `PlantField.cs`, `plant.gdshaderinc` | Cells of multimeshes. The shader picks the level for every single plant and dithers the switch. Wind uses `TEXCOORD_1`. |
 | `Settlement.cs`, `building.gdshader` | The village: where it stands, what it cleared, and one multimesh per model and level. |
+| `Homes.cs`, `Interior.cs`, `Rays.cs` | Rooms: the near models, doors, and the light in them. |
+| `Solids.cs`, `Explorer.cs` | Walking: floors, steps, walls, ceilings and jumping. |
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
 | `Harvest.cs`, `Picker.cs` | What each plant gives and what is left of it; aiming, grabbing and the basket. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. Under water the fog turns blue-green. |
@@ -143,8 +159,10 @@ Shadows cost the most, so trees cast them with LOD2 up close and with the 10-tri
     godot --path . --resolution 1920x1080 -- --glide 40
     godot --path . --resolution 1920x1080 -- --shots C:/some/folder --chop oak_a,sequoia
     godot --path . --resolution 1920x1080 -- --shots C:/some/folder --pick apple_tree,wheat
+    godot --path . --resolution 1920x1080 -- --shots C:/some/folder --houses all --hour 21
 
-`--chop all` fells one tree of every kind, `--pick all` picks one of every crop bare. `--at x,z,above,yaw,pitch,hour` without `--shots` starts the game at that spot.
+`--chop all` fells one tree of every kind, `--pick all` picks one of every crop bare.
+`--houses all` tries every door, walks into every room and reports any that cannot be reached. `--at x,z,above,yaw,pitch,hour` without `--shots` starts the game at that spot.
 
 ## Importing BadVeggies plants into your own Godot project
 

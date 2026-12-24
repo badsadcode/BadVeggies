@@ -20,7 +20,7 @@ public sealed class Settlement
 
     private readonly byte[] _clearing, _ground;
     private readonly int _clearingSide, _groundSide;
-    private readonly List<Wall> _walls = [];
+    private readonly List<Wall> _walls = [], _closed = [];
 
     public IReadOnlyList<Wall> Walls => _walls;
     /// <summary>The ground seen from above, RGBA. Fields and beds are opaque.</summary>
@@ -58,7 +58,9 @@ public sealed class Settlement
         foreach (var building in layout.RootElement.GetProperty("buildings").EnumerateArray())
         {
             float[] w = [.. building.GetProperty("walls").EnumerateArray().Select(v => v.GetSingle())];
-            _walls.Add(new Wall(building.GetProperty("kind").GetString()!, new Vector2(w[0] + X, w[1] + Z), new Vector2(w[2], w[3]), w[4]));
+            var wall = new Wall(building.GetProperty("kind").GetString()!, new Vector2(w[0] + X, w[1] + Z), new Vector2(w[2], w[3]), w[4]);
+            _walls.Add(wall);
+            if (!Interior.Exists(building.GetProperty("model").GetString()!)) _closed.Add(wall);
         }
         island.Settle(MemoryMarshal.Cast<byte, float>(Godot.FileAccess.GetFileAsBytes(Folder + "village.heights.r32")).ToArray(), X, Z, Cleared);
 
@@ -93,11 +95,11 @@ public sealed class Settlement
     /// <summary>Metres to the nearest building, 0 inside one.</summary>
     public float ToWall(float x, float z) => _walls.Min(w => ((Local(w, x, z).Abs() - w.Half).Max(Vector2.Zero)).Length());
 
-    /// <summary>Moves someone who would step into a building back out through the nearest wall.</summary>
+    /// <summary>Moves someone who would step into a building without rooms back out through the nearest wall. <see cref="Homes"/> looks after the others.</summary>
     public Vector3 KeepOut(Vector3 position)
     {
         const float shoulder = 0.4f;
-        foreach (var wall in _walls)
+        foreach (var wall in _closed)
         {
             var p = Local(wall, position.X, position.Z);
             var inside = wall.Half + Vector2.One * shoulder - p.Abs();
@@ -133,7 +135,7 @@ public sealed partial class SettlementView : Node3D
         foreach (var (model, places) in village.Objects)
         {
             if (model == "Crops") continue; // Farm plants real ones
-            float from = 0;
+            float from = Interior.Exists(model) ? Homes.Range : 0;
             for (int level = 0; ResourceLoader.Exists($"res://village/{model}_LOD{level}.glb"); level++)
             {
                 var root = GD.Load<PackedScene>($"res://village/{model}_LOD{level}.glb").Instantiate();
