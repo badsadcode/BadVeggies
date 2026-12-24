@@ -14,7 +14,7 @@ public sealed class Settlement
     public const float X = 640, Z = 720;
     private const string Folder = "res://village/";
 
-    /// <param name="Kind">House, Barn, Chapel or PostMill.</param>
+    /// <param name="Kind">House, Tavern, Smithy, Barn, Chapel or PostMill.</param>
     /// <param name="Turn">Around +Y; the door is on +Z before turning.</param>
     public readonly record struct Wall(string Kind, Vector2 Centre, Vector2 Half, float Turn);
 
@@ -28,6 +28,7 @@ public sealed class Settlement
     public float Size { get; }
     public Texture2D Ground { get; }
     public Texture2D Atlas { get; }
+    public Texture2D AtlasNormal { get; }
     /// <summary>Every model with its transforms in the world, trees left out.</summary>
     public IReadOnlyDictionary<string, List<Transform3D>> Objects { get; }
     /// <summary>Trees and bushes the village wants. BadVeggies has nicer ones than BadVillages.</summary>
@@ -40,6 +41,7 @@ public sealed class Settlement
         Size = layout.RootElement.GetProperty("size").GetSingle();
         Ground = GD.Load<Texture2D>(Folder + "village_ground.png");
         Atlas = GD.Load<Texture2D>(Folder + "slavic_atlas.png");
+        AtlasNormal = GD.Load<Texture2D>(Folder + "slavic_atlas_normal.png");
         (_ground, _groundSide) = Pixels(Ground, Image.Format.Rgba8);
         (_clearing, _clearingSide) = Pixels(GD.Load<Texture2D>(Folder + "village_clearing.png"), Image.Format.L8);
 
@@ -139,6 +141,7 @@ public sealed partial class SettlementView : Node3D
                 float to = source.HasMeta("extras") && source.GetMeta("extras").AsGodotDictionary().TryGetValue("maxDistance", out var distance) ? distance.AsSingle() * stretch : 1e6f;
                 var material = new ShaderMaterial { Shader = shader };
                 material.SetShaderParameter("atlas", village.Atlas);
+                material.SetShaderParameter("atlas_normal", village.AtlasNormal);
                 material.SetShaderParameter("shown_from", from);
                 material.SetShaderParameter("shown_to", to);
                 GeometryInstance3D node;

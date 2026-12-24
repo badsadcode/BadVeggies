@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dsbbel87vo1w5"
-path="res://.godot/imported/HouseD_LOD0.glb-4c86b14fe11d6d02860d2c32841870c4.scn"
+uid="uid://b2cryxhs6gpgb"
+path="res://.godot/imported/TavernTable_LOD1.glb-e7c24e1bcca101c519363336b9e31bdc.scn"
 
 [deps]
 
-source_file="res://village/HouseD_LOD0.glb"
-dest_files=["res://.godot/imported/HouseD_LOD0.glb-4c86b14fe11d6d02860d2c32841870c4.scn"]
+source_file="res://village/TavernTable_LOD1.glb"
+dest_files=["res://.godot/imported/TavernTable_LOD1.glb-e7c24e1bcca101c519363336b9e31bdc.scn"]
 
 [params]
 

@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg6d1y2c0je28"
-path="res://.godot/imported/slavic_atlas.png-b1ba4652df4f54905145ef3feb2c9857.ctex"
+path.bptc="res://.godot/imported/slavic_atlas.png-b1ba4652df4f54905145ef3feb2c9857.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://village/slavic_atlas.png"
-dest_files=["res://.godot/imported/slavic_atlas.png-b1ba4652df4f54905145ef3feb2c9857.ctex"]
+dest_files=["res://.godot/imported/slavic_atlas.png-b1ba4652df4f54905145ef3feb2c9857.bptc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

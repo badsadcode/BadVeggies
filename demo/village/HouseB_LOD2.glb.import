@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dj2pdslx7argl"
-path="res://.godot/imported/Steps5_LOD1.glb-f228659050bcf3907d1c37ab9e5451f3.scn"
+uid="uid://ka6chj6uwpiy"
+path="res://.godot/imported/HouseB_LOD2.glb-a4ef284b0a204784576880539bef547e.scn"
 
 [deps]
 
-source_file="res://village/Steps5_LOD1.glb"
-dest_files=["res://.godot/imported/Steps5_LOD1.glb-f228659050bcf3907d1c37ab9e5451f3.scn"]
+source_file="res://village/HouseB_LOD2.glb"
+dest_files=["res://.godot/imported/HouseB_LOD2.glb-a4ef284b0a204784576880539bef547e.scn"]
 
 [params]
 

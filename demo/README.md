@@ -56,9 +56,9 @@ Weeds shrink to fit the depth and are left out where they would stick out of the
 
 ## The village
 
-![The village green, the chapel and the mountains behind the inlet](../docs/images/world-village.jpg)
+![The village green with the chapel, the tavern, a cottage and the smithy](../docs/images/world-village.jpg)
 
-Fourteen homes with a chapel, a windmill and fields, on the east shore of the inlet. It is a
+Twelve homes, a tavern, a smithy, a chapel, a windmill and fields, on the east shore of the inlet. It is a
 [BadVillages](https://github.com/badsadcode/BadVillages) export, and as with the plants only files are used:
 
 1. `village/land.r32` is the island's ground there: 61 x 61 heights, 4 m apart, around x 640, z 720.
@@ -70,11 +70,12 @@ The village's trees are swapped for BadVeggies ones and can be chopped like any 
 fences, carts and trees do not. Doors stay shut.
 
 `make-village.ps1` rebuilds it from `village/village.village.json`; change that recipe for another village.
+Its buildings share one texture and a normal map. The models carry no tangents, so `building.gdshader` works out the direction of the bumps itself.
 If the island itself changes, `land.r32` has to be cut anew, and the game says so at the start.
 
 ## Crops and vines
 
-![Sunflowers, grapes beside the wheat, creeper on a barn and ivy on birches](../docs/images/world-fields.jpg)
+![Potatoes, grain and corn, grapes beside the wheat, creeper on a barn and ivy on birches](../docs/images/world-fields.jpg)
 
 | Where | Grows |
 |---|---|

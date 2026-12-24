@@ -91,6 +91,7 @@ public sealed class Farm
         var source = root as MeshInstance3D ?? (MeshInstance3D)root.FindChildren("*", nameof(MeshInstance3D), true, false)[0];
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/building.gdshader") };
         material.SetShaderParameter("atlas", _village.Atlas);
+        material.SetShaderParameter("atlas_normal", _village.AtlasNormal);
         material.SetShaderParameter("shown_from", 0);
         material.SetShaderParameter("shown_to", Range * 0.7f);
         var post = new Species("post", [new Level(source.Mesh, material, 0, Range * 0.7f, RenderingServer.ShadowCastingSetting.On)], Range, 1.15f, 0.14f);

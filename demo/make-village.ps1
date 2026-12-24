@@ -11,5 +11,5 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $models = (Get-Content "$made/village.layout.json" -Raw | ConvertFrom-Json).objects.model | Where-Object { $_ -notmatch '^(Tree|Bush)' }
 Get-ChildItem $village -Filter *_LOD?.glb | Where-Object { ($_.Name -replace '_LOD\d\.glb$') -notin $models } | ForEach-Object { Remove-Item $_.FullName, "$($_.FullName).import" -ErrorAction SilentlyContinue }
 foreach ($model in $models) { Copy-Item "$made/models/${model}_LOD?.glb" $village }
-Copy-Item "$made/models/*_atlas.png", "$made/village_ground.png", "$made/village_clearing.png", "$made/village.heights.r32", "$made/village.layout.json" $village
+Copy-Item "$made/models/*_atlas*.png", "$made/village_ground.png", "$made/village_clearing.png", "$made/village.heights.r32", "$made/village.layout.json" $village
 Remove-Item $made -Recurse
