@@ -22,6 +22,7 @@ public static class GlbReader
         var (position, count) = Accessor(attributes.GetProperty("POSITION").GetInt32());
         int normal = Accessor(attributes.GetProperty("NORMAL").GetInt32()).Offset, color = Accessor(attributes.GetProperty("COLOR_0").GetInt32()).Offset;
         int uv = Accessor(attributes.GetProperty("TEXCOORD_0").GetInt32()).Offset, wind = Accessor(attributes.GetProperty("TEXCOORD_1").GetInt32()).Offset;
+        int fruit = attributes.TryGetProperty("TEXCOORD_2", out var marks) ? Accessor(marks.GetInt32()).Offset : -1;
         var vertices = new Vertex[count];
         for (int i = 0; i < count; i++)
             vertices[i] = new Vertex(
@@ -29,7 +30,8 @@ public static class GlbReader
                 new(F(normal + i * 12), F(normal + i * 12 + 4), F(normal + i * 12 + 8)),
                 new Vector3(glb[color + i * 4], glb[color + i * 4 + 1], glb[color + i * 4 + 2]) / 255,
                 new(F(uv + i * 8), F(uv + i * 8 + 4)),
-                new Vector2(U16(wind + i * 4), U16(wind + i * 4 + 2)) / 65535);
+                new Vector2(U16(wind + i * 4), U16(wind + i * 4 + 2)) / 65535,
+                fruit < 0 ? 0 : U16(fruit + i * 4) / 65535f);
 
         int indexAccessor = primitive.GetProperty("indices").GetInt32();
         var (index, indexCount) = Accessor(indexAccessor);

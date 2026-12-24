@@ -48,8 +48,32 @@ public sealed partial class Mesher
             AddFruit(s with { Start = s.Middle - s.Axis * (s.Length * grow / 2), Width = s.Width * grow, Length = s.Length * grow }, 3, 1));
 
         bool Room(int each) => each * spots.Count <= budget;
-        static void Each(IEnumerable<FruitSpot> spots, Action<FruitSpot> add) { foreach (var s in spots) add(s); }
+        void Each(IEnumerable<FruitSpot> spots, Action<FruitSpot> add)
+        {
+            var all = spots.ToList();
+            var ranks = new float[all.Count];
+            int rank = 0;
+            foreach (int i in Enumerable.Range(0, all.Count).OrderBy(i => all[i].Middle.Y)) ranks[i] = ++rank / (float)all.Count;
+            for (int i = 0; i < all.Count; i++) { _mesh.Fruit = ranks[i]; add(all[i]); }
+            _mesh.Fruit = 0;
+        }
         static int BallCount(float share) => share > 0.12f ? 26 : share > 0.06f ? 16 : 9;
+    }
+
+    /// <summary>One whole fruit by itself, its middle at the origin and its stalk up. Roots come with a tuft of green to pull them by.</summary>
+    /// <returns>Null for plants without fruit, and for blocks, which are too coarse to tell fruit from leaf.</returns>
+    public static PlantMesh? BuildFruit(PlantRecipe recipe)
+    {
+        if (!PlantParameters.HasFruit(recipe) || recipe.Style == PlantStyle.Voxel) return null;
+        var r = recipe.Clone();
+        if (r.FruitPlace == FruitPlace.Root && r.FruitCap == 0) r.FruitCap = -Math.Clamp(r.FruitLength, 1.2f, 2.5f);
+        var m = new Mesher(r, new Skeleton(), MinimumBudget) { _doubleSided = r.FruitCap != 0 };
+        float length = r.FruitSize * r.FruitLength;
+        var spot = new FruitSpot(Vector3.UnitY * (length / 2), -Vector3.UnitY, r.FruitSize, length, 1, 1);
+        if (r.FruitShape == FruitShape.Cluster) m.AddCluster(spot, 16);
+        else m.AddFruit(spot, m._style.Flat ? 6 : Math.Min(10, m._style.MaxSides + 4), r.FruitLength > 2 ? 5 : 4);
+        m.AddCap(spot, r.FruitCap != 0 ? 4 : 0);
+        return Chopper.Still(m._mesh.Build(null, m._doubleSided, m._style.Flat));
     }
 
     private void AddFruit(FruitSpot spot, int sides, int rings)

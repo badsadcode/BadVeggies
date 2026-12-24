@@ -282,6 +282,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
     internal sealed class Sorter
     {
         private readonly Dictionary<Species, List<float>> _lists = [];
+        public IEnumerable<KeyValuePair<Species, List<float>>> Lists => _lists;
         private float _low = float.MaxValue, _high = float.MinValue;
 
         public void Add(Species species, float x, float y, float z, float scale, float turn, Vector3 up)

@@ -76,6 +76,9 @@ public sealed class ChopTour(string folder, IReadOnlyList<string> species)
     {
         var found = new Dictionary<string, Standing>();
         var random = new Random(1);
+        // Fruit trees grow only in the village.
+        foreach (var plant in planting.Around(new Vector3(Settlement.X, 0, Settlement.Z), 150))
+            if (plant.Species.Chopped != null && plant.Species.Harvest != null && species.Contains(plant.Species.Name)) found.TryAdd(plant.Species.Name, plant);
         for (int i = 0; i < 60000 && found.Count < species.Count; i++)
         {
             var at = new Vector3((random.NextSingle() - 0.5f) * 7600, 0, (random.NextSingle() - 0.5f) * 7600);

@@ -14,6 +14,8 @@ public sealed record Species(string Name, IReadOnlyList<Level> Levels, float Ran
     public bool Giant { get; init; }
     /// <summary>Places under its crown that something could hang from.</summary>
     public IReadOnlyList<Vector3> Perches { get; init; } = [];
+    /// <summary>What there is to pick, if anything.</summary>
+    public Harvest? Harvest { get; init; }
     /// <summary>What it falls apart into. Null if an axe is no use.</summary>
     public ChoppedTree? Chopped { get; init; }
 }
@@ -44,6 +46,9 @@ public static class PlantLibrary
     public static float TreeReach { get; set; } = 300;
     public static float GiantReach { get; set; } = 660;
 
+    /// <summary>Everything loaded so far that can be picked.</summary>
+    public static List<Harvest> Harvests { get; } = [];
+
     /// <param name="stretch">Multiplies the exported switch distances. Higher is prettier and slower.</param>
     public static Species Tree(string name, float stretch, float range = float.PositiveInfinity, float wind = 1) => Load(name, stretch, range, wind, false, 0);
 
@@ -58,6 +63,8 @@ public static class PlantLibrary
         var levels = new List<Level>();
         float from = 0, height = 1, width = 1;
         bool giant = false;
+        Harvest? harvest = null;
+        (Color Fruit, Color Leaf) colours = default;
         string caster = ResourceLoader.Exists($"res://plants/{name}_LOD2.glb") ? "LOD2" : "LOD1";
         foreach (string label in Labels)
         {
@@ -67,7 +74,11 @@ public static class PlantLibrary
             var root = GD.Load<PackedScene>(path).Instantiate();
             var node = root as MeshInstance3D ?? (MeshInstance3D)root.FindChildren("*", nameof(MeshInstance3D), true, false)[0];
             var mesh = node.Mesh;
-            if (levels.Count == 0) (height, width) = (mesh.GetAabb().End.Y, Math.Max(mesh.GetAabb().Size.X, mesh.GetAabb().Size.Z));
+            if (levels.Count == 0)
+            {
+                (height, width) = (mesh.GetAabb().End.Y, Math.Max(mesh.GetAabb().Size.X, mesh.GetAabb().Size.Z));
+                if ((harvest = Harvest.Of(name, mesh)) != null) { Harvests.Add(harvest); colours = Colours(mesh); }
+            }
             float to = float.PositiveInfinity;
             if (node.HasMeta("extras") && node.GetMeta("extras").AsGodotDictionary().TryGetValue("maxDistance", out var distance)) to = distance.AsSingle() * stretch;
             if (!ground && float.IsInfinity(range) && float.IsFinite(to))
@@ -78,13 +89,18 @@ public static class PlantLibrary
             var source = (BaseMaterial3D)mesh.SurfaceGetMaterial(0);
             var texture = source.AlbedoTexture;
 
-            var material = new ShaderMaterial { Shader = ShaderFor(texture != null, source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, ground, billboard, tint, solid: solid) };
+            var material = new ShaderMaterial { Shader = ShaderFor(texture != null, source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, ground, billboard, tint, solid: solid, harvest: harvest != null) };
             if (texture != null) material.SetShaderParameter("albedo_texture", texture);
             material.SetShaderParameter("plant_height", height);
             material.SetShaderParameter("shown_from", from);
             material.SetShaderParameter("shown_to", float.IsFinite(to) ? to : 1e6f);
             material.SetShaderParameter("vanish", float.IsFinite(range) ? range : 0);
             material.SetShaderParameter("wind_strength", wind);
+            if (harvest != null)
+            {
+                material.SetShaderParameter("cut_at", harvest.Cut);
+                if (billboard && harvest.Cut < 0) { material.SetShaderParameter("fruit_colour", colours.Fruit); material.SetShaderParameter("leaf_colour", colours.Leaf); }
+            }
             // Shadows are drawn four times over, so they get cheaper stand-ins: LOD2 up close, the billboard from where LOD1 ends.
             levels.Add(new Level(mesh, material, from, to, billboard && !ground ? RenderingServer.ShadowCastingSetting.On : RenderingServer.ShadowCastingSetting.Off));
 
@@ -101,7 +117,22 @@ public static class PlantLibrary
             from = to;
         }
         if (levels.Count == 0) throw new FileNotFoundException($"No plant called '{name}' in res://plants. Run make-plants.ps1.");
-        return new Species(name, levels, range, height, width) { Giant = giant, Chopped = ground ? null : LoadChopped(name), Perches = ground || float.IsFinite(range) ? [] : Perches(levels[0].Mesh, height, width) };
+        return new Species(name, levels, range, height, width) { Giant = giant, Harvest = harvest, Chopped = ground ? null : LoadChopped(name), Perches = ground || float.IsFinite(range) ? [] : Perches(levels[0].Mesh, height, width) };
+    }
+
+    /// <summary>Average colours of the fruit and of the leaves, to paint one over with the other in the far picture.</summary>
+    private static (Color Fruit, Color Leaf) Colours(Mesh mesh)
+    {
+        var colours = mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Color].AsColorArray();
+        var flutter = mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+        float[] marks = Harvest.Marks(mesh);
+        return (Average(i => marks.Length > 0 && marks[i] > 0), Average(i => flutter[i].Y > 0.2f && (marks.Length == 0 || marks[i] == 0)));
+
+        Color Average(Func<int, bool> which)
+        {
+            var some = colours.Where((_, i) => which(i)).ToList();
+            return some.Count == 0 ? Colors.Black : new Color(some.Average(c => c.R), some.Average(c => c.G), some.Average(c => c.B));
+        }
     }
 
     private static List<Vector3> Perches(Mesh mesh, float height, float width)
@@ -143,23 +174,25 @@ public static class PlantLibrary
     }
 
     /// <summary>A material for one piece of one tree, which remembers how the piece looked before it moved.</summary>
-    public static ShaderMaterial PieceMaterial(Mesh mesh, Standing tree, TreePiece piece)
+    /// <param name="picked">How much of its fruit is gone.</param>
+    public static ShaderMaterial PieceMaterial(Mesh mesh, Standing tree, TreePiece piece, float picked)
     {
         var source = (BaseMaterial3D)mesh.SurfaceGetMaterial(0);
-        var material = new ShaderMaterial { Shader = ShaderFor(source.AlbedoTexture != null, source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, false, false, 0, piece: true) };
+        var material = new ShaderMaterial { Shader = ShaderFor(source.AlbedoTexture != null, source.CullMode == BaseMaterial3D.CullModeEnum.Disabled, false, false, 0, piece: true, harvest: tree.Species.Harvest != null) };
         if (source.AlbedoTexture != null) material.SetShaderParameter("albedo_texture", source.AlbedoTexture);
         material.SetShaderParameter("plant_height", tree.Species.Height);
         material.SetShaderParameter("shown_to", 1e6f);
+        if (tree.Species.Harvest != null) material.SetShaderParameter("picked", picked);
         material.SetShaderParameter("rest", new Projection(tree.Transform * piece.Place));
         material.SetShaderParameter("tree_root", tree.Transform.Origin);
         material.SetShaderParameter("cut", tree.Transform * tree.Species.Chopped!.Cut);
         return material;
     }
 
-    private static Shader ShaderFor(bool cutout, bool twoSided, bool ground, bool billboard, float tint, bool piece = false, bool solid = false)
+    private static Shader ShaderFor(bool cutout, bool twoSided, bool ground, bool billboard, float tint, bool piece = false, bool solid = false, bool harvest = false)
     {
         string code = "shader_type spatial;\nrender_mode world_vertex_coords, " + (twoSided ? "cull_disabled" : "cull_back") + ";\n"
-            + (cutout ? "#define CUTOUT\n" : "") + (ground ? "#define GROUND_COVER\n" : "") + (billboard ? "#define BILLBOARD\n" : "") + (piece ? "#define PIECE\n" : "") + (solid ? "#define SOLID\n" : "")
+            + (cutout ? "#define CUTOUT\n" : "") + (ground ? "#define GROUND_COVER\n" : "") + (billboard ? "#define BILLBOARD\n" : "") + (piece ? "#define PIECE\n" : "") + (solid ? "#define SOLID\n" : "") + (harvest ? "#define HARVEST\n" : "")
             + $"#define GRASS_TINT {tint.ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture)}\n#include \"res://shaders/plant.gdshaderinc\"\n";
         if (!Shaders.TryGetValue(code, out var shader)) Shaders[code] = shader = new Shader { Code = code };
         return shader;

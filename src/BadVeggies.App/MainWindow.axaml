@@ -17,8 +17,10 @@
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
           <Button x:Name="OpenButton" Content="Open recipe" ToolTip.Tip="Ctrl+O" />
           <Button x:Name="SaveButton" Content="Save recipe" ToolTip.Tip="Ctrl+S" />
-          <CheckBox x:Name="ChoppedBox" Content="With stump and logs" Margin="10,0,4,0"
+          <CheckBox x:Name="ChoppedBox" Content="Stump and logs" Margin="10,0,4,0"
                     ToolTip.Tip="Adds one file with the pieces of the felled tree: a matching stump, the top and the logs. Trees only." />
+          <CheckBox x:Name="PickableBox" Content="Pickable fruit" Margin="4,0"
+                    ToolTip.Tip="Marks the fruit so your game's shader can hide it, and adds one file with a single fruit. Not for Voxel." />
           <Button x:Name="ExportButton" Classes="primary" Content="Export GLB" ToolTip.Tip="Ctrl+E" />
         </StackPanel>
       </Grid>

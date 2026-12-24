@@ -2,6 +2,7 @@
 //   CUTOUT        has a texture with holes
 //   GROUND_COVER  small plants: take the meadow's tint and thin out with distance
 //   SOLID         corals: no bark, and no light through them
+//   HARVEST       has fruit to pick, numbered in CUSTOM0.x; INSTANCE_CUSTOM.x says up to which share it is gone
 //   BILLBOARD     the last level: no per-leaf data, so everything counts as leaf
 #include "common.gdshaderinc"
 
@@ -14,6 +15,15 @@ uniform float shown_to = 1000.0;
 uniform float vanish = 0.0;         // where the last level thins out; 0 = never
 uniform float wind_strength = 1.0;
 uniform float translucency = 0.6;
+#ifdef HARVEST
+uniform float cut_at = -1.0;        // what picking leaves: below 0 all but the fruit, 0 nothing, above that share of the height
+uniform vec3 fruit_colour = vec3(0.0);  // the far picture has no separate fruit, so it is painted over
+uniform vec3 leaf_colour = vec3(0.0);
+#ifdef PIECE
+uniform float picked = 0.0;
+#endif
+varying flat vec2 harvested;        // share that was picked, height of the cut
+#endif
 
 #if defined(BILLBOARD) || defined(SOLID)
 const bool BARK = false;    // already in the picture
@@ -73,6 +83,13 @@ void vertex() {
 #ifdef GROUND_COVER
 	local *= size;
 #endif
+#ifdef HARVEST
+#ifndef PIECE
+	float picked = INSTANCE_CUSTOM.x;
+#endif
+	harvested = vec2(picked, picked > 0.0 && cut_at > 0.0 ? root.y + cut_at * plant_height * scale : 1e6);
+	if (cut_at == 0.0 && picked > 0.0) gone = true;
+#endif
 	// Wind: gusts roll over the land, stems bend from the root, leaves flutter.
 	float bend = UV2.x, flutter = UV2.y;
 #ifdef BILLBOARD
@@ -107,6 +124,10 @@ void vertex() {
 #else
 	VERTEX = gone ? root : root + local;
 #endif
+#if defined(HARVEST) && !defined(BILLBOARD)
+	// All corners of a fruit in one point: no triangle is left to draw.
+	if (cut_at < 0.0 && CUSTOM0.x > 0.0 && CUSTOM0.x < harvested.x + 0.001) VERTEX = root;
+#endif
 	world = VERTEX;
 	plant = vec4(root.xz, random, dither);
 #ifdef BILLBOARD
@@ -130,6 +151,9 @@ void fragment() {
 		// The incoming level fills exactly the pixels the outgoing one gives up.
 		if (plant.w >= 0.0 ? noise > plant.w : noise < -plant.w) discard;
 	}
+#if defined(HARVEST) && !defined(PIECE)
+	if (world.y > harvested.y) discard;
+#endif
 	vec3 color = COLOR.rgb;
 #ifdef CUTOUT
 	vec4 texel = texture(albedo_texture, UV);
@@ -138,6 +162,13 @@ void fragment() {
 	float mip = max(0.0, textureQueryLod(albedo_texture, UV).x);
 	ALPHA = texel.a * (1.0 + mip * 0.25);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+#endif
+#if defined(HARVEST) && defined(BILLBOARD)
+	if (cut_at < 0.0 && harvested.x > 0.0) {
+		float alike = smoothstep(0.90, 0.97, dot(normalize(color + 1e-4), normalize(fruit_colour + 1e-4)));
+		vec3 grey = vec3(0.2126, 0.7152, 0.0722);
+		color = mix(color, leaf_colour * clamp(dot(color, grey) / max(dot(leaf_colour, grey), 1e-3), 0.6, 1.2), alike * harvested.x);
+	}
 #endif
 	bool sawn = false;
 #ifdef PIECE

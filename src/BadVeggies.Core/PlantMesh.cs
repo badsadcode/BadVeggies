@@ -5,8 +5,9 @@ namespace BadVeggies.Core;
 
 /// <param name="Color">Linear RGB, multiplied with the texture.</param>
 /// <param name="Wind">X: how far the vertex bends (0 at the ground, 1 at the top). Y: leaf flutter.</param>
+/// <param name="Fruit">0 for the plant itself. The fruits of a mesh are numbered from the lowest up, evenly from just above 0 to 1.</param>
 [StructLayout(LayoutKind.Sequential)]
-public readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv, Vector2 Wind);
+public readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv, Vector2 Wind, float Fruit = 0);
 
 /// <summary>RGBA8, sRGB colour with straight alpha, top row first.</summary>
 /// <param name="Pixelated">Show hard pixels instead of filtering.</param>
@@ -36,10 +37,12 @@ internal sealed class MeshBuilder
     private readonly List<int> _indices = [];
 
     public int TriangleCount => _indices.Count / 3;
+    /// <summary>What is added from now on belongs to this fruit, see <see cref="Vertex"/>.</summary>
+    public float Fruit { get; set; }
 
     public int Add(Vector3 position, Vector3 normal, Vector3 color, Vector2 uv, float flutter = 0)
     {
-        _vertices.Add(new Vertex(position, normal, color, uv, new Vector2(0, flutter)));
+        _vertices.Add(new Vertex(position, normal, color, uv, new Vector2(0, flutter), Fruit));
         return _vertices.Count - 1;
     }
 

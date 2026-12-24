@@ -51,6 +51,23 @@ public sealed class Farm
 
     public CellContent? Grow(int cx, int cz) => _cells.TryGetValue((cx, cz), out var cell) ? cell.Finish(4) : null;
 
+    /// <summary>Everything within some metres that can be picked, as seen from above.</summary>
+    public IEnumerable<Picker.Ripe> Around(Vector3 point, float reach)
+    {
+        for (int cz = Mathf.FloorToInt((point.Z - reach) / Cell); cz <= Mathf.FloorToInt((point.Z + reach) / Cell); cz++)
+            for (int cx = Mathf.FloorToInt((point.X - reach) / Cell); cx <= Mathf.FloorToInt((point.X + reach) / Cell); cx++)
+            {
+                if (!_cells.TryGetValue((cx, cz), out var cell)) continue;
+                foreach (var (plant, t) in cell.Lists)
+                {
+                    if (plant.Harvest == null) continue;
+                    for (int i = 0; i < t.Count; i += 12)
+                        if (new Vector2(t[i + 3] - point.X, t[i + 11] - point.Z).LengthSquared() <= reach * reach)
+                            yield return new(plant, new Transform3D(new Vector3(t[i], t[i + 4], t[i + 8]), new Vector3(t[i + 1], t[i + 5], t[i + 9]), new Vector3(t[i + 2], t[i + 6], t[i + 10]), new Vector3(t[i + 3], t[i + 7], t[i + 11])));
+                }
+            }
+    }
+
     private void Add(Species plant, Transform3D at)
     {
         var key = (Mathf.FloorToInt(at.Origin.X / Cell), Mathf.FloorToInt(at.Origin.Z / Cell));

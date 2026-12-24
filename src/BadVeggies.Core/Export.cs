@@ -52,22 +52,23 @@ public static class PngWriter
     }
 }
 
-/// <summary>Plain glTF 2.0 binary with no extensions. One material for the whole file, wind weights in TEXCOORD_1.</summary>
+/// <summary>Plain glTF 2.0 binary with no extensions. One material for the whole file, wind weights in TEXCOORD_1.
+/// Pickable plants also have TEXCOORD_2, whose X is <see cref="Vertex.Fruit"/>.</summary>
 public static class GlbWriter
 {
     /// <param name="maxDistance">Stored as a custom property on the node, so an engine script can set up level switching.</param>
-    public static byte[] Encode(PlantMesh mesh, string name, float maxDistance = float.PositiveInfinity) =>
-        Encode(name, [(new PlantPiece(name, mesh, default, Quaternion.Identity, 0, 0), float.IsFinite(maxDistance) ? new { maxDistance } : null)]);
+    public static byte[] Encode(PlantMesh mesh, string name, float maxDistance = float.PositiveInfinity, bool pickable = false) =>
+        Encode(name, [(new PlantPiece(name, mesh, default, Quaternion.Identity, 0, 0), float.IsFinite(maxDistance) ? new { maxDistance } : null)], pickable);
 
     /// <summary>One node per piece. The stump knows where the cut is, the logs know their size.</summary>
-    public static byte[] Encode(ChoppedPlant plant, string name) => Encode(name, plant.Pieces.Select(p => (p, (object?)(p.Name switch
+    public static byte[] Encode(ChoppedPlant plant, string name, bool pickable = false) => Encode(name, plant.Pieces.Select(p => (p, (object?)(p.Name switch
     {
         "Stump" => new { cutX = plant.Center.X, cutHeight = plant.Center.Y, cutZ = plant.Center.Z, radius = plant.Radius },
         "Top" => null,
         _ => new { length = p.Length, radius = p.Radius },
-    }))).ToList());
+    }))).ToList(), pickable);
 
-    private static byte[] Encode(string name, IReadOnlyList<(PlantPiece Piece, object? Extras)> pieces)
+    private static byte[] Encode(string name, IReadOnlyList<(PlantPiece Piece, object? Extras)> pieces, bool pickable)
     {
         using var bin = new MemoryStream();
         var views = new List<object>();
@@ -166,6 +167,8 @@ public static class GlbWriter
                     BinaryPrimitives.WriteUInt16LittleEndian(s[2..], Unorm16(v[i].Wind.Y));
                 }),
             };
+            if (pickable && v.Any(x => x.Fruit > 0))
+                attributes["TEXCOORD_2"] = Attribute(v.Length, 5123, "VEC2", 4, true, (s, i) => BinaryPrimitives.WriteUInt32LittleEndian(s, Unorm16(v[i].Fruit)));
             bool wide = v.Length > 65535;
             int start = Begin();
             Span<byte> index = stackalloc byte[4];
@@ -211,7 +214,8 @@ public static class PlantExporter
 {
     /// <summary>Writes one GLB per level, a thumbnail and the recipe. Returns the paths written.</summary>
     /// <param name="chopped">Also write the stump, the felled top and the logs, if it is a tree.</param>
-    public static IReadOnlyList<string> Export(Plant plant, string folder, string name, bool chopped = false)
+    /// <param name="pickable">Mark the fruit in every level so a shader can hide it, and write one fruit by itself, if there is any.</param>
+    public static IReadOnlyList<string> Export(Plant plant, string folder, string name, bool chopped = false, bool pickable = false)
     {
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException($"'{name}' is not a usable file name.");
@@ -220,9 +224,10 @@ public static class PlantExporter
         foreach (var lod in plant.Lods)
         {
             string id = $"{name}_{lod.Label}";
-            Write($"{id}.glb", GlbWriter.Encode(lod.Mesh, id, lod.MaxDistance));
+            Write($"{id}.glb", GlbWriter.Encode(lod.Mesh, id, lod.MaxDistance, pickable));
         }
-        if (chopped && Chopper.Chop(plant) is { } pieces) Write($"{name}_Chopped.glb", GlbWriter.Encode(pieces, name));
+        if (chopped && Chopper.Chop(plant) is { } pieces) Write($"{name}_Chopped.glb", GlbWriter.Encode(pieces, name, pickable));
+        if (pickable && Mesher.BuildFruit(plant.Recipe) is { } fruit) Write($"{name}_Fruit.glb", GlbWriter.Encode(fruit, $"{name}_Fruit"));
         Write($"{name}.png", PngWriter.Encode(Rasterizer.Thumbnail(plant.Lods[0].Mesh, 512)));
         Write($"{name}.veggie.json", Encoding.UTF8.GetBytes(plant.Recipe.ToJson()));
         return written;

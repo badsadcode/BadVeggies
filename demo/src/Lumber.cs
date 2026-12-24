@@ -6,7 +6,7 @@ namespace BadVeggies.World;
 /// Chopping: finds the tree in front of the axe, swaps it for its pieces at the first hit, lets it fall away from the
 /// player and splits it into logs. Untouched trees cost nothing; they stay instances in a <see cref="PlantField"/>.
 /// </summary>
-public sealed partial class Lumber(Island island, Planting planting, IReadOnlyList<PlantField> fields, Explorer explorer, Texture2D heights) : Node3D
+public sealed partial class Lumber(Island island, Planting planting, Pickings pickings, IReadOnlyList<PlantField> fields, Explorer explorer, Texture2D heights) : Node3D
 {
     private const float Reach = 3, SwingTime = 0.5f, HitsToSplit = 3, Gravity = 9.8f;
 
@@ -139,7 +139,7 @@ public sealed partial class Lumber(Island island, Planting planting, IReadOnlyLi
 
     private MeshInstance3D Add(Standing plant, TreePiece piece, Transform3D at, float range)
     {
-        var node = new MeshInstance3D { Mesh = piece.Mesh, MaterialOverride = PlantLibrary.PieceMaterial(piece.Mesh, plant, piece), VisibilityRangeEnd = range, VisibilityRangeEndMargin = range * 0.05f, Transform = at };
+        var node = new MeshInstance3D { Mesh = piece.Mesh, MaterialOverride = PlantLibrary.PieceMaterial(piece.Mesh, plant, piece, pickings[plant.Transform.Origin]), VisibilityRangeEnd = range, VisibilityRangeEndMargin = range * 0.05f, Transform = at };
         AddChild(node);
         return node;
     }

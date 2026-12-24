@@ -23,6 +23,11 @@ public sealed partial class World : Node3D
 	private ChopTour? _tour;
 	private Planting _planting = null!;
 	private Lumber _lumber = null!;
+	private Farm _farm = null!;
+	private Picker _picker = null!;
+	private readonly Pickings _pickings = new();
+	private PickTour? _pickTour;
+	private readonly Label _basket = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, GrowHorizontal = Control.GrowDirection.Begin, GrowVertical = Control.GrowDirection.Begin };
 	private volatile string _progress = "";
 	private int _help = 1;
 	private int _frame;
@@ -41,6 +46,11 @@ public sealed partial class World : Node3D
 		_hint.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
 		_hint.AddThemeFontSizeOverride("font_size", 20);
 		layer.AddChild(_hint);
+		_basket.SetAnchorsPreset(Control.LayoutPreset.BottomRight);
+		(_basket.OffsetLeft, _basket.OffsetTop, _basket.OffsetRight, _basket.OffsetBottom) = (-300, -200, -24, -18);
+		_basket.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
+		_basket.AddThemeFontSizeOverride("font_size", 17);
+		layer.AddChild(_basket);
 		_capture = Capture.FromCommandLine();
 		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
 		_ = Build();
@@ -83,19 +93,22 @@ public sealed partial class World : Node3D
 
 		var planting = _planting = new Planting(island, village, Seed, Quality);
 		var garden = new WaterGarden(island, Seed, Quality);
-		var farm = new Farm(village, island, Seed, Quality);
+		var farm = _farm = new Farm(village, island, Seed, Quality);
 		var rocks = Rocks.Create(4, albedo, normal, 420);
 		var scenario = GetWorld3D().Scenario;
 		_fields =
 		[
 			new PlantField(scenario, Planting.GroundCell, Planting.GroundRange, planting.Ground),
 			new PlantField(scenario, WaterGarden.Cell, WaterGarden.Range, garden.Grow),
-			new PlantField(scenario, Farm.Cell, Farm.Range, farm.Grow),
-			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, Planting.Layer.Near, rocks), skipLast: true),
+			new PlantField(scenario, Farm.Cell, Farm.Range, farm.Grow, pickings: _pickings),
+			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, Planting.Layer.Near, rocks), skipLast: true, pickings: _pickings),
 			new PlantField(scenario, Planting.GiantCell, planting.GiantRange, (x, z) => planting.Trees(x, z, Planting.GiantCell, Planting.Layer.Giants), skipLast: true),
-			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true),
+			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true, pickings: _pickings),
 		];
-		AddChild(_lumber = new Lumber(island, planting, _fields[3..], _explorer, _terrain.HeightMap));
+		AddChild(_lumber = new Lumber(island, planting, _pickings, _fields[3..], _explorer, _terrain.HeightMap));
+		AddChild(_picker = new Picker(planting, farm, _pickings, [_fields[2], _fields[3], _fields[5]], _explorer));
+		if (Capture.Option("--pick") is { } pick && Capture.Option("--shots") is { } album)
+			_pickTour = new PickTour(album, pick == "all" ? [.. Harvest.Plants] : pick.Split(','), Capture.Option("--then-chop") == "yes");
 		if (Capture.Option("--chop") is { } chop && Capture.Option("--shots") is { } folder)
 			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		_island = island;
@@ -127,11 +140,13 @@ public sealed partial class World : Node3D
 		{
 			_text.Visible = false;
 			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[3..], _lumber, settled); return; }
+			if (_pickTour != null) { _basket.Text = _picker.Basket; _pickTour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _farm, _picker, _lumber, _pickings, settled); return; }
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
 		}
-		if (!_explorer.Gliding) _lumber.Work(step);
-		_hint.Text = _explorer.Gliding || _help == 0 ? "" : _lumber.Hint;
+		if (!_explorer.Gliding) { _lumber.Work(step); _picker.Work(step); }
+		_hint.Text = _explorer.Gliding || _help == 0 ? "" : $"{_lumber.Hint}\n{_picker.Hint}".Trim();
+		_basket.Text = _help == 0 ? "" : _picker.Basket;
 		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
 	}
 
@@ -150,7 +165,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{

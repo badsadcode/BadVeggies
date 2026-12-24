@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using BadVeggies.Core;
 
-// badveggies export --species oak [--style lowpoly] [--budget 1200] [--seed 7] [--variants 5] [--name oak] [--chopped yes] [--out folder]
+// badveggies export --species oak [--style lowpoly] [--budget 1200] [--seed 7] [--variants 5] [--name oak] [--chopped yes] [--pickable yes] [--out folder]
 // badveggies export --recipe oak.veggie.json [...]
 // badveggies sheet  [--out sheet.png] [--region asia] [--species oak,wheat] [--style realistic] [--size 190]   contact sheet
 try
@@ -17,7 +17,7 @@ try
         case "export": Export(options); return 0;
         case "sheet": Sheet(options); return 0;
         default:
-            Console.WriteLine("Usage: badveggies export --species <name> | --recipe <file> [--style " + string.Join("|", Enum.GetNames<PlantStyle>()).ToLowerInvariant() + "] [--budget n] [--seed n] [--variants n] [--name x] [--chopped yes|no] [--out folder]");
+            Console.WriteLine("Usage: badveggies export --species <name> | --recipe <file> [--style " + string.Join("|", Enum.GetNames<PlantStyle>()).ToLowerInvariant() + "] [--budget n] [--seed n] [--variants n] [--name x] [--chopped yes|no] [--pickable yes|no] [--out folder]");
             Console.WriteLine("       badveggies sheet [--out file.png] [--region name] [--species name,name] [--style name] [--size pixels]");
             foreach (var (region, plants) in Species.Regions) Console.WriteLine($"{region}: {string.Join(", ", plants.Select(s => s.Species))}");
             return args.Length == 0 ? 0 : 1;
@@ -36,15 +36,17 @@ static void Export(Dictionary<string, string> o)
     if (o.TryGetValue("budget", out var budget)) recipe.TriangleBudget = int.Parse(budget);
     if (o.TryGetValue("seed", out var seed)) recipe.Seed = ulong.Parse(seed);
     string name = o.GetValueOrDefault("name", recipe.Name);
-    bool chopped = o.GetValueOrDefault("chopped", "no").ToLowerInvariant() switch { "yes" => true, "no" => false, var other => throw new ArgumentException($"--chopped takes yes or no, not '{other}'.") };
+    bool chopped = Yes("chopped"), pickable = Yes("pickable");
     int variants = int.Parse(o.GetValueOrDefault("variants", "1"));
     for (int i = 0; i < variants; i++)
     {
         var plant = Plant.Generate(recipe);
-        PlantExporter.Export(plant, o.GetValueOrDefault("out", "."), variants == 1 ? name : $"{name}_{i + 1:00}", chopped);
+        PlantExporter.Export(plant, o.GetValueOrDefault("out", "."), variants == 1 ? name : $"{name}_{i + 1:00}", chopped, pickable);
         Console.WriteLine($"{name} seed {recipe.Seed}: {string.Join(" / ", plant.Lods.Select(l => l.Mesh.TriangleCount))} triangles");
         recipe.Seed++;
     }
+
+    bool Yes(string option) => o.GetValueOrDefault(option, "no").ToLowerInvariant() switch { "yes" => true, "no" => false, var other => throw new ArgumentException($"--{option} takes yes or no, not '{other}'.") };
 }
 
 static void Sheet(Dictionary<string, string> o)

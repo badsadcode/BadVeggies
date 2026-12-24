@@ -24,13 +24,21 @@ everything low-poly, voxel and toon is fully opaque with no texture, and so are 
 
 ## Chopping trees down
 
-`--chopped yes`, or "With stump and logs" in the app, adds `<name>_Chopped.glb` for anything with a trunk: nodes `Stump`,
+`--chopped yes`, or "Stump and logs" in the app, adds `<name>_Chopped.glb` for anything with a trunk: nodes `Stump`,
 `Top` and `Log1` onwards, in one file with one material. Stump and top are LOD0 cut in two and closed with fresh wood, so
 swapping them in is invisible. The logs are the whole trunk without branches, each lying along its own Y axis.
 Node `extras` say where the cut is (`cutX`, `cutHeight`, `cutZ`, `radius`) and how big a log is (`length`, `radius`).
 How it falls is up to your game; `demo/src/Lumber.cs` is one way.
 
 ![A sequoia falling, a felled willow, a redwood stump and a felled kapok](docs/images/world-chopping.jpg)
+
+## Picking fruit
+
+`--pickable yes`, or "Pickable fruit" in the app, numbers the fruit of every level in `TEXCOORD_2.x`: 0 is the plant, fruit
+runs from the lowest at just above 0 to the highest at 1. A shader that collapses every vertex with a number up to `picked` empties
+the plant from the bottom, in one draw call. It costs 4 bytes per vertex. `<name>_Fruit.glb` is one fruit by itself, for a hand or a basket.
+"Fruit" is anything you harvest, ears and roots included. Billboards aren't marked, and Voxel plants can't be.
+`demo/shaders/plant.gdshaderinc` shows how to use it.
 
 ## Overdraw
 

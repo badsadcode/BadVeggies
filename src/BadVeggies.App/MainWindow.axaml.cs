@@ -286,10 +286,11 @@ public sealed partial class MainWindow : Window
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Choose a folder for the GLB files" });
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } folder) return;
         var recipe = _session.Recipe;
-        bool chopped = ChoppedBox.IsChecked == true;
+        bool chopped = ChoppedBox.IsChecked == true, pickable = PickableBox.IsChecked == true;
         // Regenerated on purpose: the preview may still be catching up with the last edit.
-        var written = await Task.Run(() => PlantExporter.Export(Core.Plant.Generate(recipe), folder, recipe.Name, chopped));
-        Status($"Exported {written.Count} files to {folder}" + (chopped && !Chopper.CanChop(recipe) ? ". No stump and logs: this plant has no trunk to chop." : ""));
+        var written = await Task.Run(() => PlantExporter.Export(Core.Plant.Generate(recipe), folder, recipe.Name, chopped, pickable));
+        Status($"Exported {written.Count} files to {folder}" + (chopped && !Chopper.CanChop(recipe) ? ". No stump and logs: this plant has no trunk to chop." : "")
+            + (pickable && !written.Any(f => f.EndsWith("_Fruit.glb")) ? ". Nothing to pick: " + (recipe.Style == PlantStyle.Voxel ? "blocks can't be told apart." : "this plant bears no fruit.") : ""));
     }
 
     protected override async void OnKeyDown(KeyEventArgs e)

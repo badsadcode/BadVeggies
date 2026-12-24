@@ -6,6 +6,8 @@ namespace BadVeggies.World;
 public sealed record Patch(Species Species, float[] Transforms)
 {
     public int Count => Transforms.Length / 12;
+    /// <summary>How much of each plant's fruit is gone. Only plants that can be picked have it, and pay for it.</summary>
+    public float[]? Picked { get; } = Species.Harvest == null ? null : new float[Transforms.Length / 12];
 }
 
 /// <summary>A square of ground and everything growing on it.</summary>
@@ -21,6 +23,7 @@ public sealed class PlantField : IDisposable
     private readonly float _cellSize, _radius, _near;
     private readonly Func<int, int, CellContent?> _content;
     private readonly bool _billboardsOnly, _skipBillboards;
+    private readonly Pickings? _pickings;
     private readonly Dictionary<(int, int), Cell> _cells = [];
     private Vector3 _lastViewer = Vector3.Inf;
     private bool _pending;
@@ -28,10 +31,12 @@ public sealed class PlantField : IDisposable
     /// <param name="radius">Cells further away than this are not drawn.</param>
     /// <param name="onlyLast">Draw only each species' last level. Used for the far forest.</param>
     /// <param name="skipLast">Leave endless last levels to another field.</param>
-    public PlantField(Rid scenario, float cellSize, float radius, Func<int, int, CellContent?> content, bool onlyLast = false, bool skipLast = false)
+    /// <param name="pickings">Remembers what was picked in cells that are built later.</param>
+    public PlantField(Rid scenario, float cellSize, float radius, Func<int, int, CellContent?> content, bool onlyLast = false, bool skipLast = false, Pickings? pickings = null)
     {
         (_scenario, _cellSize, _radius, _content, _billboardsOnly, _skipBillboards) = (scenario, cellSize, radius, content, onlyLast, skipLast);
         _near = radius + cellSize;
+        _pickings = pickings;
     }
 
     public int Draws { get; private set; }
@@ -54,9 +59,10 @@ public sealed class PlantField : IDisposable
                     var key = (cx + i, cz + j);
                     _cells.TryGetValue(key, out var cell);
                     if (Distance(key, viewer, null).Nearest > _radius) continue;
-                    if (cell == null) _cells[key] = cell = new Cell(Task.Run(() => _content(key.Item1, key.Item2)));
+                    if (cell == null) _cells[key] = cell = new Cell(Task.Run(() => Build(key.Item1, key.Item2)));
                     if (!cell.Task.IsCompleted) { _pending = true; continue; }
                     if (cell.Missing.Count > 0) Prune(cell);
+                    if (cell.Picked.Count > 0) Strip(cell);
                     if (cell.Task.Result is not { } content) continue;
                     Refresh(cell, content, Distance(key, viewer, cell), ref uploads);
                 }
@@ -96,6 +102,45 @@ public sealed class PlantField : IDisposable
         cell.Missing.Clear();
     }
 
+    private CellContent? Build(int x, int z)
+    {
+        var content = _content(x, z);
+        if (_pickings is { Any: true })
+            foreach (var patch in content?.Patches ?? [])
+                for (int i = 0; i < (patch.Picked?.Length ?? 0); i++) patch.Picked![i] = _pickings.At(patch.Transforms[i * 12 + 3], patch.Transforms[i * 12 + 11]);
+        return content;
+    }
+
+    /// <summary>Takes fruit off one plant in what is already built, or about to be.</summary>
+    /// <param name="share">0: none of it, 1: all.</param>
+    public void Pick(Vector3 root, float share)
+    {
+        for (int z = Mathf.FloorToInt((root.Z - Planting.TreeSpacing) / _cellSize); z <= Mathf.FloorToInt(root.Z / _cellSize); z++)
+            for (int x = Mathf.FloorToInt((root.X - Planting.TreeSpacing) / _cellSize); x <= Mathf.FloorToInt(root.X / _cellSize); x++)
+            {
+                if (!_cells.TryGetValue((x, z), out var cell)) continue;
+                cell.Picked.Add((root, share));
+                if (cell.Task.IsCompleted) Strip(cell);
+            }
+    }
+
+    private static void Strip(Cell cell)
+    {
+        var content = cell.Task.Result;
+        foreach (var (root, share) in cell.Picked)
+            for (int p = 0; p < (content?.Patches.Count ?? 0); p++)
+            {
+                var patch = content!.Patches[p];
+                for (int i = 0; i < (patch.Picked?.Length ?? 0); i++)
+                {
+                    if (patch.Transforms[i * 12 + 3] != root.X || patch.Transforms[i * 12 + 11] != root.Z) continue;
+                    patch.Picked![i] = share;
+                    foreach (var ((drawn, _), (mesh, _)) in cell.Drawn) if (drawn == p) RenderingServer.MultimeshInstanceSetCustomData(mesh, i, new Color(share, 0, 0, 0));
+                }
+            }
+        cell.Picked.Clear();
+    }
+
     private void Refresh(Cell cell, CellContent content, (float Nearest, float Farthest) distance, ref int uploads)
     {
         for (int p = 0; p < content.Patches.Count; p++)
@@ -119,13 +164,26 @@ public sealed class PlantField : IDisposable
     private (Rid Mesh, Rid Instance) Create(Patch patch, Level level, CellContent content)
     {
         var mesh = RenderingServer.MultimeshCreate();
-        RenderingServer.MultimeshAllocateData(mesh, patch.Count, RenderingServer.MultimeshTransformFormat.Transform3D);
+        RenderingServer.MultimeshAllocateData(mesh, patch.Count, RenderingServer.MultimeshTransformFormat.Transform3D, customDataFormat: patch.Picked != null);
         RenderingServer.MultimeshSetMesh(mesh, level.Mesh.GetRid());
-        RenderingServer.MultimeshSetBuffer(mesh, patch.Transforms);
+        RenderingServer.MultimeshSetBuffer(mesh, Buffer(patch));
         var instance = RenderingServer.InstanceCreate2(mesh, _scenario);
         RenderingServer.InstanceGeometrySetMaterialOverride(instance, level.Material.GetRid());
         RenderingServer.InstanceGeometrySetCastShadowsSetting(instance, level.Shadow);
         return (mesh, instance);
+    }
+
+    /// <summary>Transforms alone, or with four more floats per plant of which the first says how much was picked.</summary>
+    private static float[] Buffer(Patch patch)
+    {
+        if (patch.Picked is not { } picked) return patch.Transforms;
+        var buffer = new float[patch.Count * 16];
+        for (int i = 0; i < patch.Count; i++)
+        {
+            Array.Copy(patch.Transforms, i * 12, buffer, i * 16, 12);
+            buffer[i * 16 + 12] = picked[i];
+        }
+        return buffer;
     }
 
     // Cells come and go by distance along the ground; height only matters for choosing levels. Mixing the two would make
@@ -161,6 +219,8 @@ public sealed class PlantField : IDisposable
         public Task<CellContent?> Task { get; } = task;
         /// <summary>Trees that were felled while this cell was still being built, perhaps too late to be left out.</summary>
         public List<Vector3> Missing { get; } = [];
+        /// <summary>The same for picked fruit.</summary>
+        public List<(Vector3 Root, float Share)> Picked { get; } = [];
         public Dictionary<(int Patch, int Level), (Rid, Rid)> Drawn { get; } = [];
         public void Dispose()
         {

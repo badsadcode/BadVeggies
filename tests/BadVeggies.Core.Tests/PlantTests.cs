@@ -460,6 +460,40 @@ public abstract class EverySpecies(PlantStyle style)
     }
 
     [Theory, MemberData(nameof(Everyone))]
+    public void PickingTakesTheFruitAndNothingElse(string species)
+    {
+        var recipe = Recipe(species, style);
+        var fruit = Mesher.BuildFruit(recipe);
+        Assert.Equal(PlantParameters.HasFruit(recipe) && style != PlantStyle.Voxel, fruit != null);
+        var bald = recipe.Clone();
+        bald.FruitSize = 0;
+        foreach (var lod in Plant.Generate(recipe).Lods)
+        {
+            var mesh = lod.Mesh;
+            // Every triangle is all fruit or all plant, so hiding fruit never tears a leaf.
+            for (int i = 0; i < mesh.Indices.Length; i += 3)
+                Assert.True(mesh.Vertices[mesh.Indices[i]].Fruit == mesh.Vertices[mesh.Indices[i + 1]].Fruit && mesh.Vertices[mesh.Indices[i]].Fruit == mesh.Vertices[mesh.Indices[i + 2]].Fruit);
+            if (fruit == null || lod.Billboard) { Assert.All(mesh.Vertices, v => Assert.Equal(0, v.Fruit)); continue; }
+            var numbers = mesh.Vertices.Select(v => v.Fruit).Where(f => f > 0).Distinct().Order().ToList();
+            if (lod.Label == "LOD0" && ShowsFruit(recipe)) Assert.NotEmpty(numbers);
+            for (int i = 0; i < numbers.Count; i++) Assert.Equal((i + 1f) / numbers.Count, numbers[i], 1e-5f);
+
+            byte[] plain = GlbWriter.Encode(mesh, "x"), marked = GlbWriter.Encode(mesh, "x", pickable: true);
+            Assert.Equal(numbers.Count > 0, marked.Length > plain.Length);
+            var back = GlbReader.Decode(marked).Mesh;
+            for (int i = 0; i < mesh.Vertices.Length; i++) Assert.Equal(mesh.Vertices[i].Fruit, back.Vertices[i].Fruit, 1e-4f);
+        }
+        if (fruit == null) return;
+        AssertSane(fruit);
+        Assert.InRange(fruit.TriangleCount, 8, 200);
+        var (min, max) = fruit.Bounds();
+        Assert.InRange(max.X - min.X, recipe.FruitSize * 0.5f, recipe.FruitSize * MathF.Max(1.1f, 2.2f * MathF.Abs(recipe.FruitCap) + 3.5f));
+
+        // Water vines and such may bear nothing at this budget, which is fine.
+        static bool ShowsFruit(PlantRecipe r) => r.FruitPlace != FruitPlace.Stem && r.BloomCount == 0;
+    }
+
+    [Theory, MemberData(nameof(Everyone))]
     public void ChoppedPiecesMatchTheTree(string species)
     {
         var recipe = Recipe(species, style);

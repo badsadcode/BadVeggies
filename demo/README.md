@@ -11,6 +11,7 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 |---|---|
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
+| right click, or hold | pick fruit, vegetables and grain |
 | F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
 | G | glide by itself |
 | 1 to 9, 0 | viewpoints; 0 is the village |
@@ -88,7 +89,21 @@ If the island itself changes, `land.r32` has to be cut anew, and the game says s
 BadVillages exports its fields only as part of the ground picture, so `Farm.cs` reads them back from it: opaque patches
 are fields, the furrows give the direction of the rows and the colour of a strip decides what kind of crop it gets.
 A new village therefore gets its crops by itself; only the orchard has a fixed place, in `Planting.cs`.
-Ivy, lianas and moss vanish at the first blow against their tree. Nothing can be picked yet.
+Ivy, lianas and moss vanish at the first blow against their tree.
+
+## Picking
+
+![An apple tree and a tomato plant being picked bare, and a swath cut into the wheat](../docs/images/world-picking.jpg)
+
+Right click takes a handful from whatever you look at; hold it to go on. Fruit leaves the plant bare, vegetables come out whole,
+sunflowers lose their heads and grain is cut to stubble a swath at a time. Holly is left alone, it is poisonous.
+The basket is counted in the lower right corner.
+
+A picked plant stays the instance it was. BadVeggies numbers the fruit in `TEXCOORD_2` (`--pickable yes`), one number per plant
+says how much is gone, and the shader folds that fruit into a point. No second model, no extra draw call.
+What flies into the basket is the plant's `_Fruit.glb`. From far away, where the plant is only a picture, fruit is painted over with leaf colour.
+
+You still walk through crops, there is no sound, and everything is ripe again at the next start.
 
 ## Chopping
 
@@ -114,6 +129,7 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `PlantField.cs`, `plant.gdshaderinc` | Cells of multimeshes. The shader picks the level for every single plant and dithers the switch. Wind uses `TEXCOORD_1`. |
 | `Settlement.cs`, `building.gdshader` | The village: where it stands, what it cleared, and one multimesh per model and level. |
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
+| `Harvest.cs`, `Picker.cs` | What each plant gives and what is left of it; aiming, grabbing and the basket. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. Under water the fog turns blue-green. |
 | `water.gdshader` | Refraction, reflection and foam; from below, a window onto the sky. |
 | `Textures.cs` | Ground materials painted from noise at startup. |
@@ -125,8 +141,9 @@ Shadows cost the most, so trees cast them with LOD2 up close and with the 10-tri
     godot --path . --resolution 1920x1080 -- --shots C:/some/folder
     godot --path . --resolution 1920x1080 -- --glide 40
     godot --path . --resolution 1920x1080 -- --shots C:/some/folder --chop oak_a,sequoia
+    godot --path . --resolution 1920x1080 -- --shots C:/some/folder --pick apple_tree,wheat
 
-`--chop all` fells one tree of every kind. `--at x,z,above,yaw,pitch,hour` without `--shots` starts the game at that spot.
+`--chop all` fells one tree of every kind, `--pick all` picks one of every crop bare. `--at x,z,above,yaw,pitch,hour` without `--shots` starts the game at that spot.
 
 ## Importing BadVeggies plants into your own Godot project
 
