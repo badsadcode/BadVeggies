@@ -31,6 +31,7 @@ public sealed partial class Terrain : Node3D
         _material.SetShaderParameter("height_map", HeightMap);
         _material.SetShaderParameter("normal_map", SlopeMap(island));
         _material.SetShaderParameter("control_map", ControlMap(island));
+        _material.SetShaderParameter("water_map", WaterMap(island));
         _material.SetShaderParameter("layer_albedo", albedo);
         _material.SetShaderParameter("layer_normal", normal);
         _material.SetShaderParameter("world_width", Island.Width);
@@ -151,6 +152,17 @@ public sealed partial class Terrain : Node3D
             }
         });
         var image = Image.CreateFromData(n, n, false, Image.Format.Rgh, MemoryMarshal.AsBytes(data.AsSpan()).ToArray());
+        image.GenerateMipmaps();
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static ImageTexture WaterMap(Island island)
+    {
+        const int n = Island.Size;
+        var data = new byte[n * n];
+        for (int p = 0; p < data.Length; p++)
+            if (island.Waterways.Level[p] is > 0.04f and var level) data[p] = (byte)(Math.Clamp(0.5f + (level - island.Height[p]) * 0.8f, 0, 1) * 255);
+        var image = Image.CreateFromData(n, n, false, Image.Format.R8, data);
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);
     }

@@ -18,7 +18,7 @@ public sealed partial class World : Node3D
 	private Homes _homes = null!;
 	private PlantField[] _fields = [];
 	private MeshInstance3D _water = null!;
-	private ShaderMaterial _waterMaterial = null!;
+	private ShaderMaterial _waterMaterial = null!, _freshMaterial = null!;
 	private readonly Label _hint = new() { HorizontalAlignment = HorizontalAlignment.Center };
 	private Capture? _capture;
 	private ChopTour? _tour;
@@ -69,7 +69,7 @@ public sealed partial class World : Node3D
 		try
 		{
 			string cache = ProjectSettings.GlobalizePath("res://.godot/badveggies_island.bin");
-			var island = await Task.Run(() => Island.LoadOrCreate(cache, Seed, (step, done) => _progress = $"{step}  {done:P0}"));
+			var island = await Task.Run(() => Island.LoadOrCreate(cache, Seed, Settlement.Owns, (step, done) => _progress = $"{step}  {done:P0}"));
 			_progress = "Painting the ground";
 			var (layers, clouds, detail, waves) = await Task.Run(() => (Textures.GroundLayers(), Textures.CloudMap(), Textures.CloudDetail(), Textures.Waves()));
 			Assemble(island, Textures.Layers(layers.Albedo), Textures.Layers(layers.Normal), clouds, Textures.Volume(detail), waves);
@@ -101,6 +101,11 @@ public sealed partial class World : Node3D
 		water.SetShaderParameter("height_map", _terrain.HeightMap);
 		water.SetShaderParameter("shore_map", island.Shore.Texture());
 		AddChild(_water = new MeshInstance3D { Mesh = Swell.Sheet(24000), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+		_freshMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/river.gdshader") };
+		_freshMaterial.SetShaderParameter("waves", water.GetShaderParameter("waves"));
+		_freshMaterial.SetShaderParameter("height_map", _terrain.HeightMap);
+		AddChild(new FreshWater(island, _freshMaterial));
 
 		AddChild(_fleet = new Fleet(island, _explorer, water));
 		_explorer.Fleet = _fleet;
@@ -147,11 +152,14 @@ public sealed partial class World : Node3D
 		if (_capture == null && !_fleet.AtHelm) _explorer.Move(step);
 		float surface = Swell.At(_island, _explorer.GlobalPosition.X, _explorer.GlobalPosition.Z);
 		_atmosphere.Depth = Math.Max(surface - _explorer.GlobalPosition.Y, 0);
-		_waterMaterial.SetShaderParameter("surface", surface);
+		bool fresh = _island.WaterAt(_explorer.GlobalPosition.X, _explorer.GlobalPosition.Z) > 0;
+		_waterMaterial.SetShaderParameter("surface", fresh ? 0 : surface);
+		_freshMaterial.SetShaderParameter("surface", fresh ? surface : -1000);
 		_water.Position = _explorer.GlobalPosition with { Y = 0 };
 		_atmosphere.Room = _homes.LightAt(_explorer.GlobalPosition);
 		_atmosphere.Advance(step);
 		_waterMaterial.SetShaderParameter("water_light", _atmosphere.WaterLight);
+		_freshMaterial.SetShaderParameter("water_light", _atmosphere.WaterLight);
 		var viewer = _explorer.GlobalPosition;
 		RenderingServer.GlobalShaderParameterSet("viewer", viewer);
 		_terrain.Update(viewer);

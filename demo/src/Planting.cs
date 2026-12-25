@@ -50,9 +50,9 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
                     continue;
                 }
                 if (layer != Layer.Near || place is not { } site) continue;
-                var (_, _, x, z, h, forest, size, sx, sz, slope, biome) = site;
+                var (_, _, x, z, h, forest, size, sx, sz, slope, biome, wet) = site;
                 var up = new Vector3(-sx, 1.5f, -sz).Normalized();
-                if (h is > 2 and < 560 && slope < 0.6f && Noise.Random(i, j, seed + 9) < 0.004f + 0.035f * Smooth(0.2f, 0.7f, forest))
+                if (!wet && h is > 2 and < 560 && slope < 0.6f && Noise.Random(i, j, seed + 9) < 0.004f + 0.035f * Smooth(0.2f, 0.7f, forest))
                     sorter.Add(Flora.Choose(_floras[biome].Fallen, size * 31 % 1), x, h - 0.06f, z, Lerp(0.75f, 1.3f, size), size * 60, up);
                 else if (rocks != null)
                 {
@@ -69,7 +69,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
     }
 
     /// <summary>One spot of the grid that all trees and bushes stand on.</summary>
-    private readonly record struct Site(int I, int J, float X, float Z, float Height, float Forest, float Size, float SlopeX, float SlopeZ, float Slope, Biome Biome);
+    private readonly record struct Site(int I, int J, float X, float Z, float Height, float Forest, float Size, float SlopeX, float SlopeZ, float Slope, Biome Biome, bool Wet);
 
     private Site? SiteAt(int i, int j)
     {
@@ -80,7 +80,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
         var biome = BiomeAt(x, z, i, j, 60);
         if (h < 1.5f && biome != Biome.Wetlands) return null;
         var (sx, sz) = island.SlopeAt(x, z);
-        return new Site(i, j, x, z, h, island.Sample(island.Forest, x, z), Noise.Random(i, j, seed + 3), sx, sz, MathF.Sqrt(sx * sx + sz * sz), biome);
+        return new Site(i, j, x, z, h, island.Sample(island.Forest, x, z), Noise.Random(i, j, seed + 3), sx, sz, MathF.Sqrt(sx * sx + sz * sz), biome, h - island.WaterAt(x, z) < 0.4f && h > 0 && island.WaterAt(x, z) > 0);
     }
 
     /// <summary>What stands on a spot: something the villagers planted, or whatever grows there by itself.</summary>
@@ -136,7 +136,8 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
     /// <summary>The tree or bush that grows on a spot by itself, if any.</summary>
     private Standing? PlantOn(in Site site)
     {
-        var (i, j, x, z, h, forest, size, _, _, slope, biome) = site;
+        var (i, j, x, z, h, forest, size, _, _, slope, biome, wet) = site;
+        if (wet) return null; // only stones lie in rivers
         var flora = _floras[biome];
         float pick = Noise.Random(i, j, seed + 2);
         var tree = pick < forest * 0.9f ? TreeFor(flora, x, z, h, forest, i, j) : null;
@@ -248,7 +249,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
                 if (village.Worn(x, z) > 0.25f + 0.4f * Noise.Random(gi, gj, seed + 25)) continue;
                 if (h is < -0.5f or > 600) continue;
                 var biome = BiomeAt(x, z, gi, gj, 15);
-                if (h < 2.4f && biome != Biome.Wetlands) continue;
+                if (h < 2.4f && biome != Biome.Wetlands || island.WaterAt(x, z) is > 0 and var water && h < water + 0.15f) continue;
                 var flora = _floras[biome];
                 var (sx, sz) = island.SlopeAt(x, z);
                 float slope = MathF.Sqrt(sx * sx + sz * sz), forest = island.Sample(island.Forest, x, z), flow = island.Sample(island.Flow, x, z);

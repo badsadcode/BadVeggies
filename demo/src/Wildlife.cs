@@ -136,16 +136,18 @@ public sealed class Wildlife : IDisposable
         {
             var at = new Vector2(x + Roll(40 + i * 2), z + Roll(41 + i * 2)) * Cell;
             float h = _ground.Height(at.X, at.Y);
-            if (h is < -2.5f or > 520) continue;
-            bool shore = h < 1;
-            if (h is >= 1 and < 4) continue; // bare beach
-            if (herds.Any(o => _ground.Height(o.Home.X, o.Home.Y) < 1 == shore)) continue;
+            float water = _ground.Water(at.X, at.Y), above = h - water;
+            if (above < -2.5f || h > 520) continue;
+            bool shore = above < 1;
+            if (!shore && h < 4) continue; // bare beach
+            if (herds.Any(o => _ground.Height(o.Home.X, o.Home.Y) - _ground.Water(o.Home.X, o.Home.Y) < 1 == shore)) continue;
             if (Roll(shore ? 1u : 2u) > (shore ? 0.55f : 0.62f)) continue;
             var biome = Biomes.At(at.X, at.Y, _seed);
             var troops = shore ? Habitats.Shore[biome] : h > Habitats.MountainsFrom ? Habitats.Mountain : Habitats.Land[biome];
             var troop = Choose(troops, Roll(shore ? 3u : 4u));
             var manner = Habitats.Of(troop.Members.First().Name, false);
-            if (shore && h > 0.25f != (h < 0) && !manner.Floats && !manner.Swims) continue;
+            if (shore && water > 0 && troop.Mix.Contains("seagull")) continue;
+            if (shore && above > 0.25f != (above < 0) && !manner.Floats && !manner.Swims) continue;
             if (!_ground.Free(manner, at.X, at.Y, 0.3f)) continue;
             var perches = manner.Nocturnal || manner.Dangles ? _ground.Perches(at.X, at.Y, manner.Dangles ? 16 : 26) : null;
             if (perches is { Count: < 3 }) continue;
@@ -164,7 +166,7 @@ public sealed class Wildlife : IDisposable
         for (uint i = 1; i < 40; i++)
         {
             var at = new Vector2(x + Roll(i * 2), z + Roll(i * 2 + 1)) * Cell;
-            if (_ground.Height(at.X, at.Y) is < 0.4f or > 1.6f || Island.IsInlet(at.X, at.Y) || !Habitats.Beach.TryGetValue(Biomes.At(at.X, at.Y, _seed), out var troops)) continue;
+            if (_ground.Height(at.X, at.Y) is < 0.4f or > 1.6f || _ground.Water(at.X, at.Y) > 0 || Island.IsInlet(at.X, at.Y) || !Habitats.Beach.TryGetValue(Biomes.At(at.X, at.Y, _seed), out var troops)) continue;
             var troop = Choose(troops, Roll(1));
             if (!_ground.Free(Habitats.Of(troop.Members.First().Name, false), at.X, at.Y, 1)) continue;
             herds.Add(Gather(troop, at, 11, false, x, z + 4000));
@@ -179,7 +181,7 @@ public sealed class Wildlife : IDisposable
         {
             float Roll(uint channel) => Noise.Random(x, z, _seed + 400 + i * 10 + channel);
             var at = new Vector2(x + Roll(0), z + Roll(1)) * Cell;
-            float depth = -_ground.Height(at.X, at.Y);
+            float depth = _ground.Water(at.X, at.Y) - _ground.Height(at.X, at.Y);
             if (depth < 0.7f || Island.IsSwamp(at.X, at.Y) || Math.Max(Math.Abs(at.X), Math.Abs(at.Y)) > Island.Width / 2 - 60) continue;
             var waters = Habitats.Waters(Biomes.At(at.X, at.Y, _seed), _ground.IsFresh(at.X, at.Y)).FirstOrDefault(w => depth >= w.Least && depth < w.Most);
             if (waters.Troops == null || Roll(2) > waters.Often) continue;
@@ -272,7 +274,7 @@ public sealed class Wildlife : IDisposable
                 float away = animal.Position.DistanceTo(viewer) / animal.Scale;
                 if (animal.Splash is { } splash) { if (away < 500) Splashed?.Invoke(splash.At, splash.Size, splash.Breath); animal.Splash = null; }
                 if (away > model.Range) continue;
-                if (animal.Manner.Sea != null && Hidden(animal.Position, viewer, model.Box.End.Y * animal.Scale)) continue;
+                if (animal.Manner.Sea != null && Hidden(animal.Position + Vector3.Down * herd.Shoal!.Surface, viewer + Vector3.Down * herd.Shoal.Surface, model.Box.End.Y * animal.Scale)) continue;
                 if (animal.Tied is { } knot && away < 12) _threads.Add(animal.Position, knot);
                 if (!_crowds.TryGetValue(model.Name, out var crowd)) _crowds[model.Name] = crowd = new Crowd(model, _scenario);
                 crowd.Add(animal, away);

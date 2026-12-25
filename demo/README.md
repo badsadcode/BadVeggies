@@ -42,13 +42,20 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 ![Lilies on a pond, the loch shore, a coral reef and a kelp forest](../docs/images/world-water.jpg)
 
-The island has one water level, so there is no lake or river above the sea. The long inlet and the ponds stand in for fresh water.
+![Rivers and lakes from the air, a mountain stream among redwoods, a lake with lilies and an evening on another](../docs/images/world-rivers.jpg)
+
+**Rivers and lakes.** `Waterways.cs` lets rain run down the finished island. Hollows that collect enough of it become lakes and ponds,
+and where enough water comes together a stream starts: 34 rivers, about 25 km, and 18 lakes and ponds. It then digs the beds, bends the rivers on gentle ground
+and lets them end in a lake, a larger river or the sea. The village keeps its ground. The current carries ripples, foam and swimmers;
+steep stretches turn white. From more than 400 m away rivers are painted on the ground, lakes are always drawn.
+
+There are no waterfalls, digging does not change the water, and boats only sail on the sea.
 
 | Where | Grows |
 |---|---|
-| Shores of the inlet | cattails, bulrush, yellow iris, arrowhead |
-| Ponds and calm shallows | lilies, frogbit, duckweed; in the swamp also lotus and giant lilies |
-| Bed of the inlet | crowfoot, pondweed, milfoil, tape grass, bent towards the sea |
+| Shores of rivers, lakes and the inlet | cattails, bulrush, yellow iris, arrowhead |
+| Lakes, ponds and calm shallows | lilies, frogbit, duckweed; in the swamp also lotus and giant lilies |
+| Beds of rivers and the inlet | crowfoot, pondweed, milfoil, tape grass, bent by the current |
 | Southern and eastern coast | coral reefs, sponges, anemones, seagrass, sargassum |
 | Northern and western coast | kelp forests, bladderwrack, red algae, sea lettuce, eelgrass |
 
@@ -206,6 +213,7 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | File | Job |
 |---|---|
 | `Island.cs` | Heights from simulated uplift and river erosion, plus where forest grows. No Godot types. |
+| `Waterways.cs`, `FreshWater.cs` | Where rivers and lakes are, their level and current, and the meshes of their surface. The first has no Godot types. |
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
 | `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |
@@ -219,7 +227,7 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
 | `Harvest.cs`, `Picker.cs` | What each plant gives and what is left of it; aiming, grabbing and the basket. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. Under water the fog turns blue-green. |
-| `water.gdshader` | Refraction, reflection and foam, with `swell`, `surf` and `wake.gdshaderinc`; from below, a window onto the sky. |
+| `water.gdshaderinc` | The sea (`water.gdshader`) and fresh water (`river.gdshader`). Refraction, reflection and foam, with `swell`, `surf` and `wake.gdshaderinc`; from below, a window onto the sky. |
 | `Textures.cs` | Ground materials painted from noise at startup. |
 
 Shadows cost the most, so trees cast them with LOD2 up close and with the 10-triangle billboard further out.

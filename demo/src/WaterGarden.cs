@@ -4,8 +4,7 @@ using static BadVeggies.World.Noise;
 namespace BadVeggies.World;
 
 /// <summary>
-/// What grows in and on the water. The island has one water level, so fresh and salt water are told apart by place:
-/// the long inlet and the ponds count as fresh, the open coast as sea, warm in the south and east and cold elsewhere.
+/// What grows in and on the water. Rivers, lakes and ponds are fresh, and so is the long inlet; the open coast is sea, warm in the south and east and cold elsewhere.
 /// Like <see cref="Planting"/>, every answer depends on the position alone.
 /// </summary>
 public sealed class WaterGarden(Island island, uint seed, float quality)
@@ -44,9 +43,10 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
                 int gi = cx * n + i, gj = cz * n + j;
                 float x = cx * Cell + (i + Noise.Random(gi, gj, seed + 200)) * Cell / n, z = cz * Cell + (j + Noise.Random(gi, gj, seed + 201)) * Cell / n;
                 if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
-                float depth = -island.HeightAt(x, z);
+                float water = island.WaterAt(x, z), depth = water - island.HeightAt(x, z);
                 if (depth is < -0.35f or > 17) continue;
-                var spot = new Spot(x, z, depth, Noise.Random(gi, gj, seed + 202), Noise.Random(gi, gj, seed + 203), Noise.Random(gi, gj, seed + 204));
+                var (fx, fz) = island.CurrentAt(x, z);
+                var spot = new Spot(x, z, depth, water, MathF.Sqrt(fx * fx + fz * fz), Noise.Random(gi, gj, seed + 202), Noise.Random(gi, gj, seed + 203), Noise.Random(gi, gj, seed + 204));
                 if (island.IsFresh(x, z)) Fresh(sorter, spot); else Salt(sorter, spot);
             }
         return sorter.Finish(3);
@@ -54,7 +54,7 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
 
     /// <param name="Pick">Decides whether anything grows here.</param>
     /// <param name="Kind">Decides what.</param>
-    private readonly record struct Spot(float X, float Z, float Depth, float Pick, float Kind, float Size)
+    private readonly record struct Spot(float X, float Z, float Depth, float Water, float Current, float Pick, float Kind, float Size)
     {
         /// <summary>True in a share of all places.</summary>
         public bool Takes(float share) => Pick < share;
@@ -68,6 +68,7 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
         var biome = Biomes.At(s.X, s.Z, seed);
         float d = s.Depth, stands = Patches(s, 26, 210), pads = Patches(s, 34, 211), weeds = Patches(s, 30, 212);
         float share = 0;
+        if (s.Current > 1.3f) return; // nothing holds on in a rapid
 
         // A belt of tall plants along the shore, with gaps to look through. The swamp has its reeds already.
         if (d < 0.75f && biome != Biome.Wetlands && s.Takes(0.42f * Smooth(0.02f, 0.2f, stands) * Smooth(-0.35f, -0.1f, d)))
@@ -77,7 +78,7 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
             return;
         }
         // Leaves on the water want a calm place that isn't too deep.
-        if (d is > 0.25f and < 3.2f && pads > 0.06f)
+        if (d is > 0.25f and < 3.2f && pads > 0.06f && s.Current < 0.25f)
         {
             share = 0.24f * Smooth(0.06f, 0.2f, pads) * (1 - Smooth(2.2f, 3.2f, d));
             bool warm = biome == Biome.Wetlands;
@@ -91,7 +92,7 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
                 return;
             }
         }
-        if (d is > 0.05f and < 1.3f && s.Takes(share + 0.2f * Smooth(0.14f, 0.3f, Patches(s, 17, 215)))) { Float(sorter, "duckweed", s); return; }
+        if (d is > 0.05f and < 1.3f && s.Current < 0.15f && s.Takes(share + 0.2f * Smooth(0.14f, 0.3f, Patches(s, 17, 215)))) { Float(sorter, "duckweed", s); return; }
         if (d is > 0.7f and < 6.5f && s.Takes(share + 0.3f * Smooth(-0.05f, 0.25f, weeds) * (1 - Smooth(4, 6.5f, d))))
             Weed(sorter, s.Kind switch { < 0.3f => "crowfoot", < 0.55f => "pondweed", < 0.8f => "milfoil", _ => "tape_grass" }, s, 0.7f, 1.3f);
     }
@@ -126,10 +127,10 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
     }
 
     private void Stand(Planting.Sorter sorter, string name, in Spot s, float small, float large) =>
-        sorter.Add(_plants[name], s.X, -s.Depth - 0.05f, s.Z, Lerp(small, large, s.Size), s.Kind * 70, Vector3.Up);
+        sorter.Add(_plants[name], s.X, s.Water - s.Depth - 0.05f, s.Z, Lerp(small, large, s.Size), s.Kind * 70, Vector3.Up);
 
     private void Float(Planting.Sorter sorter, string name, in Spot s) =>
-        sorter.Add(_plants[name], s.X, Afloat + s.Size * 0.01f, s.Z, Lerp(0.75f, 1.3f, s.Size), s.Kind * 70, Vector3.Up);
+        sorter.Add(_plants[name], s.X, s.Water + Afloat + s.Size * 0.01f, s.Z, Lerp(0.75f, 1.3f, s.Size), s.Kind * 70, Vector3.Up);
 
     /// <summary>Something that grows up from the bottom but never out of the water, and leans with the current.</summary>
     private void Weed(Planting.Sorter sorter, string name, in Spot s, float small, float large)
@@ -138,8 +139,9 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
         float scale = Math.Min(Lerp(small, large, s.Size), s.Depth * 0.92f / plant.Height);
         if (scale < small * 0.45f) return;
         // The inlet flows south to the sea; along the coast the current wanders. +X of the export has to point downstream.
-        float flow = Island.IsInlet(s.X, s.Z) ? -Mathf.Pi / 2 : Fbm(s.X / 260, s.Z / 260, seed + 230, 2) * 7;
-        sorter.Add(plant, s.X, -s.Depth - 0.04f, s.Z, scale, flow + (s.Kind - 0.5f) * 0.9f, Vector3.Up);
+        var (cx, cz) = island.CurrentAt(s.X, s.Z);
+        float flow = s.Current > 0.05f ? -MathF.Atan2(cz, cx) : Island.IsInlet(s.X, s.Z) ? -Mathf.Pi / 2 : Fbm(s.X / 260, s.Z / 260, seed + 230, 2) * 7;
+        sorter.Add(plant, s.X, s.Water - s.Depth - 0.04f, s.Z, scale, flow + (s.Kind - 0.5f) * 0.9f, Vector3.Up);
     }
 
     /// <summary>A coral, tilted with the ground.</summary>

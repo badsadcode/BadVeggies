@@ -200,7 +200,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     }
 
     /// <summary>Wood floats, just.</summary>
-    private static float Floor(Island island, Vector3 p) => Math.Max(island.HeightAt(p.X, p.Z), Island.SeaLevel - 0.25f);
+    private static float Floor(Island island, Vector3 p) => Math.Max(island.HeightAt(p.X, p.Z), island.WaterAt(p.X, p.Z) - 0.25f);
 
     private void Split(Tree tree)
     {

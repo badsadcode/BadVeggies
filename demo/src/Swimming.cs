@@ -45,19 +45,22 @@ public sealed class Shoal
         _agility = Math.Min(0.7f / MathF.Sqrt(length), 1.2f);
         _heading = _want = _dice.NextSingle() * MathF.Tau;
         _level = _dice.NextSingle();
+        Surface = ground.Water(home.X, home.Y);
         At = new Vector3(home.X, 0, home.Y);
         At = At with { Y = Level() };
     }
 
     public Vector3 At { get; private set; }
+    /// <summary>How high the water stands that they live in.</summary>
+    public float Surface { get; }
     public float Speed => _cruise;
     public Vector2 Forward => new(MathF.Sin(_heading), MathF.Cos(_heading));
 
-    private float Bed(Vector2 p) => _ground.Height(p.X, p.Y);
+    private float Bed(Vector2 p) => _ground.Bed(p.X, p.Y, Surface);
     private float Level()
     {
-        float bed = _ground.Height(At.X, At.Z), low = Math.Max(bed + Math.Min(0.3f, -bed * 0.2f), -_waters.Low), top = Math.Max(-_waters.Top, low);
-        return _waters.Floor ? low : Mathf.Lerp(low, top, _level);
+        float bed = Bed(new Vector2(At.X, At.Z)), low = Math.Max(bed + Math.Min(0.3f, -bed * 0.2f), -_waters.Low), top = Math.Max(-_waters.Top, low);
+        return Surface + (_waters.Floor ? low : Mathf.Lerp(low, top, _level));
     }
 
     public void Step(float delta)
@@ -111,6 +114,9 @@ public sealed partial class Animal
     private float Length => _model.Box.Size.Z * Scale;
     private float Crest => _model.Box.End.Y * Scale;
     private float Keel => -_model.Box.Position.Y * Scale;
+    private float Water => _herd.Shoal!.Surface;
+    /// <summary>The bottom, seen from the surface: below zero.</summary>
+    private float Bed(float x, float z) => _ground.Bed(x, z, Water);
     private bool CanLeap => _model.Clips.ContainsKey("Leap");
 
     /// <summary>Puts it in the water with the others.</summary>
@@ -139,8 +145,8 @@ public sealed partial class Animal
     /// <summary>The nearest place with water all around it.</summary>
     private Vector3 Fit(Vector3 p)
     {
-        float low = _ground.Height(p.X, p.Z) + Keel + 0.03f;
-        return p with { Y = Math.Max(Math.Min(p.Y, -Crest - 0.05f), low) };
+        float low = Bed(p.X, p.Z) + Keel + 0.03f;
+        return p with { Y = Water + Math.Max(Math.Min(p.Y - Water, -Crest - 0.05f), low) };
     }
 
     private void Swim(float delta, in Threat threat)
@@ -165,7 +171,7 @@ public sealed partial class Animal
 
         // Nobody swims onto the beach.
         float need = Crest + Keel + 0.1f, look = length * 0.8f + _speed;
-        bool shallow = -_ground.Height(Position.X + Forward.X * look, Position.Z + Forward.Y * look) < need * 1.2f;
+        bool shallow = -Bed(Position.X + Forward.X * look, Position.Z + Forward.Y * look) < need * 1.2f;
         if (shallow) aim = flat;
 
         float off = aim.LengthSquared() < 1e-6f ? 0 : Mathf.AngleDifference(_heading, MathF.Atan2(aim.X, aim.Y));
@@ -179,7 +185,7 @@ public sealed partial class Animal
         _heading += turn * delta;
 
         // Up for air, or for a leap, and down again.
-        float height = Position.Y + to.Y, ground = _ground.Height(Position.X, Position.Z);
+        float deep = Position.Y - Water, height = deep + to.Y, ground = Bed(Position.X, Position.Z);
         float up = -Crest * 0.45f;
         if ((_breath -= delta) < 0 && _panic <= 0 && !shallow)
         {
@@ -192,10 +198,10 @@ public sealed partial class Animal
             if (_rising)
             {
                 height = up;
-                if (_jumps && Position.Y > -LeapDepth * 1.1f) { Leap(); return; }
-                if (!_jumps && Position.Y > up - 0.15f)
+                if (_jumps && deep > -LeapDepth * 1.1f) { Leap(); return; }
+                if (!_jumps && deep > up - 0.15f)
                 {
-                    if (sea.Blows) Stir(new Vector3(Position.X, 0, Position.Z) + new Vector3(Forward.X, 0, Forward.Y) * length * 0.3f, length * 0.35f, true);
+                    if (sea.Blows) Stir(new Vector3(Position.X, Water, Position.Z) + new Vector3(Forward.X, 0, Forward.Y) * length * 0.3f, length * 0.35f, true);
                     (_rising, _breath) = (false, Pause());
                 }
             }
@@ -203,12 +209,12 @@ public sealed partial class Animal
         float low = ground + Keel + 0.03f + (sea.Floor ? 0 : Math.Min(Keel, 0.4f)), top = _rising ? up : -Crest - 0.05f;
         height = sea.Floor && !_rising ? low : Math.Max(Math.Min(height, top), low);
         float steep = 0.5f * Math.Max(_speed, cruise * 0.35f);
-        _vertical = Mathf.Lerp(_vertical, Math.Clamp((height - Position.Y) * 0.8f, -steep, steep), 1 - MathF.Exp(-(1 + agility) * delta));
+        _vertical = Mathf.Lerp(_vertical, Math.Clamp((height - deep) * 0.8f, -steep, steep), 1 - MathF.Exp(-(1 + agility) * delta));
 
         var next = Position + new Vector3(Forward.X * _speed, _vertical, Forward.Y * _speed) * delta;
-        float bed = _ground.Height(next.X, next.Z);
+        float bed = Bed(next.X, next.Z);
         if (-bed < need && bed > ground) next = Position; // it turns first
-        Position = next with { Y = Math.Max(next.Y, Math.Min(_ground.Height(next.X, next.Z) + Keel + 0.02f, -0.02f)) };
+        Position = next with { Y = Math.Max(next.Y, Water + Math.Min(Bed(next.X, next.Z) + Keel + 0.02f, -0.02f)) };
 
         float smooth = 1 - MathF.Exp(-(1.5f + agility) * delta), slope = 0;
         if (sea.Floor) { var (sx, sz) = _ground.Slope(Position.X, Position.Z); slope = MathF.Atan(sx * Forward.X + sz * Forward.Y); }
@@ -227,7 +233,7 @@ public sealed partial class Animal
 
     private void Leap()
     {
-        (State, _leapFrom, _rising) = (Mood.Leaping, Position.Y, false);
+        (State, _leapFrom, _rising) = (Mood.Leaping, Position.Y - Water, false);
         Play("Leap", 0.25f);
     }
 
@@ -238,17 +244,17 @@ public sealed partial class Animal
         float speed = _now.Speed * Scale;
         _speed = Mathf.MoveToward(_speed, speed, speed * 3 * delta);
         var next = Flat + Forward * _speed * delta;
-        if (-_ground.Height(next.X, next.Y) > LeapDepth + Keel) Position = new Vector3(next.X, 0, next.Y);
-        Position = Position with { Y = _leapFrom * (1 - _shows) };
+        if (-Bed(next.X, next.Y) > LeapDepth + Keel) Position = new Vector3(next.X, 0, next.Y);
+        Position = Position with { Y = Water + _leapFrom * (1 - _shows) };
         float level = 1 - MathF.Exp(-6 * delta);
         (_pitch, _roll) = (Mathf.Lerp(_pitch, 0, level), Mathf.Lerp(_roll, 0, level));
         foreach (float moment in (ReadOnlySpan<float>)[breaks, 1 - breaks])
-            if (before < moment && _phase >= moment) Stir(new Vector3(Position.X, 0, Position.Z), Length * (moment < 0.5f ? 0.5f : 0.8f), false);
+            if (before < moment && _phase >= moment) Stir(new Vector3(Position.X, Water, Position.Z), Length * (moment < 0.5f ? 0.5f : 0.8f), false);
         if (_phase < 1) return;
         // And back the same way.
         (State, _breath, _dive, _vertical) = (Mood.Swimming, Pause(), 1, 0);
         Play("Swim", Math.Min(0.3f + Length * 0.06f, 1.2f));
-        Position = Position with { Y = 0 };
+        Position = Position with { Y = Water };
     }
 
     /// <summary>1 right after a leap, until the swimming pose has taken over from the last one of the clip.</summary>
@@ -259,7 +265,7 @@ public sealed partial class Animal
         if (_dive <= 0) return false;
         _dive = 1 - _shows;
         var next = Flat + Forward * _speed * delta;
-        Position = new Vector3(next.X, -LeapDepth * _shows, next.Y);
+        Position = new Vector3(next.X, Water - LeapDepth * _shows, next.Y);
         return true;
     }
 }

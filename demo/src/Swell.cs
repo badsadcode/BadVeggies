@@ -7,8 +7,10 @@ public static class Swell
 {
     private static readonly (float X, float Z, float Length, float Height)[] Waves = [(0.864f, 0.503f, 38, 0.26f), (0.419f, 0.908f, 23, 0.13f), (0.941f, -0.339f, 13, 0.065f), (0.704f, 0.710f, 7.5f, 0.03f)];
 
-    /// <summary>Height of the water in metres.</summary>
-    public static float At(Island island, float x, float z)
+    /// <summary>Height of the water in metres, in a river or lake as in the sea.</summary>
+    public static float At(Island island, float x, float z) => island.WaterAt(x, z) is > 0 and var fresh && fresh > island.HeightAt(x, z) ? fresh : Sea(island, x, z);
+
+    public static float Sea(Island island, float x, float z)
     {
         float bed = island.HeightAt(x, z);
         return Open(bed, x, z) + Surf(island.Shore.At(x, z), bed, x, z);

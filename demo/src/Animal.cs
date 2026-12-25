@@ -76,7 +76,7 @@ public sealed partial class Animal
     private Vector2 Forward => new(MathF.Sin(_heading), MathF.Cos(_heading));
     /// <summary>Metres of it under water when it swims or paddles.</summary>
     private float Draught => (Manner.Swims ? _model.Box.End.Y * 0.72f : _model.Hips * 0.8f) * Scale;
-    private bool Wet => (Manner.Swims || Manner.Floats) && _ground.Height(Position.X, Position.Z) < Island.SeaLevel - Draught;
+    private bool Wet => (Manner.Swims || Manner.Floats) && _ground.Height(Position.X, Position.Z) < _ground.Water(Position.X, Position.Z) - Draught;
 
     /// <summary>A frog or a seal in the water lies there stretched out until it feels like another kick.</summary>
     private bool Drifts => Wet && (_model.Clips.ContainsKey("Croak") || _model.Clips.ContainsKey("Bark"));
@@ -375,7 +375,7 @@ public sealed partial class Animal
     private float Surface(float x, float z)
     {
         float h = _ground.Height(x, z);
-        return Manner.Swims || Manner.Floats ? Math.Max(h, Island.SeaLevel - Draught) : h;
+        return Manner.Swims || Manner.Floats ? Math.Max(h, _ground.Water(x, z) - Draught) : h;
     }
 
     /// <summary>Legs keep a body level from side to side; without any it lies on the slope as it is.</summary>
@@ -461,7 +461,7 @@ public sealed partial class Animal
         _speed = Mathf.MoveToward(_speed, cruise * (turn == 0 ? 1 : 1 - Math.Min(Math.Abs(turn) / Manner.Agility, 1) * 0.2f), 6 * delta);
         _vertical = Mathf.Lerp(_vertical, Math.Clamp((height - Position.Y) * 0.8f - sink, _air < 0 ? -6 : -3, 5.5f), 1 - MathF.Exp(-2.5f * delta));
         var next = Position + new Vector3(Forward.X * _speed, _vertical, Forward.Y * _speed) * delta;
-        Position = next with { Y = Math.Max(next.Y, Math.Max(_ground.Height(next.X, next.Z), Island.SeaLevel) + 0.3f) };
+        Position = next with { Y = Math.Max(next.Y, Math.Max(_ground.Height(next.X, next.Z), _ground.Water(next.X, next.Z)) + 0.3f) };
         float smooth = 1 - MathF.Exp(-4 * delta);
         (_pitch, _roll) = (Mathf.Lerp(_pitch, MathF.Atan2(_vertical, _speed) * 0.7f, smooth), Mathf.Lerp(_roll, turn * 0.72f / Manner.Agility, smooth));
         if (_patience < 0)
@@ -477,7 +477,7 @@ public sealed partial class Animal
     private float Cruise()
     {
         var ahead = Flat + Forward * 25;
-        return Math.Max(Math.Max(_ground.Height(Position.X, Position.Z), _ground.Height(ahead.X, ahead.Y)), Island.SeaLevel) + Above * (1 + 0.2f * MathF.Sin(_orbit * 0.8f + _tint));
+        return Math.Max(Math.Max(_ground.Height(Position.X, Position.Z), _ground.Height(ahead.X, ahead.Y)), _ground.Water(Position.X, Position.Z)) + Above * (1 + 0.2f * MathF.Sin(_orbit * 0.8f + _tint));
     }
 
     private float Above => Manner.Height;

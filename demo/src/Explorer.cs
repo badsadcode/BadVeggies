@@ -25,7 +25,7 @@ public sealed partial class Explorer : Camera3D
     public Func<Vector3, Vector3> Crowd { get; set; } = feet => feet;
     /// <summary>Metres between the camera and whatever is below it.</summary>
     public float Altitude => Position.Y - Floor;
-    private float Floor => Math.Max(_island.HeightAt(Position.X, Position.Z), Island.SeaLevel - 0.9f);
+    private float Floor => Math.Max(_island.HeightAt(Position.X, Position.Z), _island.WaterAt(Position.X, Position.Z) - 0.9f);
 
     /// <summary>Boats, once there are any.</summary>
     public Fleet? Fleet { get; set; }
@@ -85,7 +85,7 @@ public sealed partial class Explorer : Camera3D
         if (Flying)
         {
             var direction = Basis * wish + Vector3.Up * Axis(Key.E, Key.Q);
-            _velocity = _velocity.Lerp(direction.LimitLength() * _flySpeed * (fast ? 4 : 1) * (Position.Y < 0 ? 0.15f : 1), 1 - MathF.Exp(-6 * delta));
+            _velocity = _velocity.Lerp(direction.LimitLength() * _flySpeed * (fast ? 4 : 1) * (Position.Y < _island.WaterAt(Position.X, Position.Z) ? 0.15f : 1), 1 - MathF.Exp(-6 * delta));
             Position += _velocity * delta;
             Position = Position with { Y = Math.Max(Position.Y, _island.HeightAt(Position.X, Position.Z) + 0.5f) };
             _lag = 0;
@@ -107,6 +107,11 @@ public sealed partial class Explorer : Camera3D
         // Going down steps or a slope the feet stay on them; only a real drop is a fall.
         Grounded = _velocity.Y <= 0 && above <= Solids.Knee;
         _leaping = Grounded ? jump : _leaping;
+        if (Swimming)
+        {
+            var (cx, cz) = _island.CurrentAt(feet.X, feet.Z);
+            flat += new Vector3(cx, 0, cz) * 0.8f;
+        }
         var ground = new Vector3(_velocity.X, 0, _velocity.Z).Lerp(flat, 1 - MathF.Exp(-(Grounded ? 10 : 2) * delta));
         float fall = Grounded ? jump ? Swimming ? 2.5f : 6.5f : 0 : _velocity.Y - Gravity * delta;
 

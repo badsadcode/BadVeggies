@@ -12,6 +12,8 @@ public sealed class Settlement
 {
     /// <summary>The middle of the square of land that village/land.r32 was cut from.</summary>
     public const float X = 640, Z = 720;
+    /// <summary>Whether a sample of the island lies in that square. Its ground was graded with the houses on it, so rivers go round.</summary>
+    public static bool Owns(int i, int j) => Math.Abs(i * Island.Spacing - Island.Width / 2 - X) <= 128 && Math.Abs(j * Island.Spacing - Island.Width / 2 - Z) <= 128;
     private const string Folder = "res://village/";
 
     /// <param name="Kind">House, Tavern, Smithy, Barn, Chapel or PostMill.</param>

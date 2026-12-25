@@ -221,7 +221,7 @@ public sealed class AnimalTour(string folder, string wanted)
                     if (!m.Position.IsFinite()) l.Trouble = "got lost in numbers";
                     float ground = wildlife.Ground.Height(m.Position.X, m.Position.Z);
                     if (m.State == Animal.Mood.Leaping) { l.Flew = true; life[m] = l; continue; }
-                    if (m.Manner.Sea != null && m.Position.Y > 0.02f) l.Trouble = $"swims {m.Position.Y:0.00} m above the water";
+                    if (m.Manner.Sea != null && m.Position.Y - wildlife.Ground.Water(m.Position.X, m.Position.Z) is > 0.02f and var high) l.Trouble = $"swims {high:0.00} m above the water";
                     if (m.Position.Y < ground - 0.05f) l.Trouble = $"{ground - m.Position.Y:0.00} m under the ground";
                     if (!m.Airborne && m.Perch == null && !m.Manner.Floats && !m.Manner.Swims && m.Manner.Sea == null && m.Position.Y > ground + 0.6f) l.Trouble = "walks on air";
                     l.Stuck = !m.Airborne && m.Perch == null && m.Manner.Sea == null && time > 8 && !wildlife.Ground.Free(m.Manner, m.Position.X, m.Position.Z, m.Room * 0.6f) ? l.Stuck + delta : 0;

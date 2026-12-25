@@ -27,8 +27,11 @@ public sealed class Island
 
     /// <summary>Distance to the waterline and how open the coast is.</summary>
     public Shore Shore { get; private set; } = null!;
+    /// <summary>Rivers, lakes and ponds.</summary>
+    public Waterways Waterways { get; private set; } = null!;
 
-    public static Island LoadOrCreate(string cache, uint seed, Action<string, float> progress)
+    /// <param name="keep">Ground that no river may touch, by sample.</param>
+    public static Island LoadOrCreate(string cache, uint seed, Func<int, int, bool> keep, Action<string, float> progress)
     {
         var island = new Island();
         if (!File.Exists(cache) || !island.TryLoad(cache, seed))
@@ -36,6 +39,9 @@ public sealed class Island
             island.Build(seed, progress);
             island.Save(cache, seed);
         }
+        progress("Filling the rivers", 1);
+        island.Waterways = new Waterways(island.Height, island.Climate, keep);
+        island.Moisten();
         island.Shore = new Shore(island);
         return island;
     }
@@ -53,16 +59,43 @@ public sealed class Island
         return Noise.Lerp(Noise.Lerp(map[p], map[p + 1], fu), Noise.Lerp(map[p + Size], map[p + Size + 1], fu), fv);
     }
 
+    /// <summary>Height of still water here: a river's or lake's in it and on its banks, the sea's everywhere else.</summary>
+    public float WaterAt(float x, float z)
+    {
+        float level = Waterways.LevelAt(x, z);
+        return level > 0.04f && level > HeightAt(x, z) - 0.6f ? level : SeaLevel;
+    }
+
+    /// <summary>How deep the water is; negative is how far above it the ground rises.</summary>
+    public float DepthAt(float x, float z) => WaterAt(x, z) - HeightAt(x, z);
+
+    /// <summary>The current of a river, metres a second along x and z.</summary>
+    public (float X, float Z) CurrentAt(float x, float z) => WaterAt(x, z) > 0 ? (Sample(Waterways.FlowX, x, z), Sample(Waterways.FlowZ, x, z)) : (0, 0);
+
+    /// <summary>Trees keep out of the rivers, and their banks turn to gravel.</summary>
+    private void Moisten()
+    {
+        Parallel.For(0, Height.Length, p =>
+        {
+            float edge = Waterways.Edge[p];
+            Forest[p] *= Noise.Smooth(1.5f, 6, edge);
+            Flow[p] = Math.Max(Flow[p], 0.97f * (1 - Noise.Smooth(0.5f, 11, edge)));
+            if (Waterways.Level[p] < Height[p] - 0.4f || edge < 11) return;
+            Forest[p] = 0;
+            Flow[p] = Math.Max(Flow[p], 0.75f);
+        });
+    }
+
     /// <summary>In the long inlet from the south, up to where it opens into the sea.</summary>
     public static bool IsInlet(float x, float z) => x * x + z * z < 2150 * 2150;
 
     /// <summary>Among the ponds of the swamp.</summary>
     public static bool IsSwamp(float x, float z) => (x - 2970) * (x - 2970) + (z + 430) * (z + 430) < 220 * 220;
 
-    /// <summary>Whether water here is fresh: in the inlet, or in a pond with land on all sides.</summary>
+    /// <summary>Whether water here is fresh: in a river or lake, in the inlet, or in a pond with land on all sides.</summary>
     public bool IsFresh(float x, float z)
     {
-        if (IsInlet(x, z)) return true;
+        if (IsInlet(x, z) || WaterAt(x, z) > 0) return true;
         for (int i = 0; i < 8; i++)
         {
             float a = i * MathF.Tau / 8;

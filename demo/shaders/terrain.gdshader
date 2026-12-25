@@ -8,6 +8,7 @@ uniform sampler2D control_map : filter_linear_mipmap_anisotropic, repeat_disable
 uniform sampler2DArray layer_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // a = height
 uniform sampler2DArray layer_normal : filter_linear_mipmap_anisotropic, repeat_enable;              // xy, roughness, cavity
 uniform sampler2D village_ground : source_color, filter_linear_mipmap_anisotropic, repeat_disable; // a = how much grass is gone
+uniform sampler2D water_map : filter_linear_mipmap_anisotropic, repeat_disable; // 0.5 along the banks of rivers, 1 in them
 uniform vec3 village_area; // middle x and z, size
 uniform float world_width = 8192.0;
 uniform float lod_reach = 4.0; // a patch is used up to this many times its own size
@@ -122,6 +123,14 @@ void fragment() {
 	SPECULAR = mix(0.35, 0.5, wet);
 	AO = control.b * mix(1.0, g.cavity, 0.8);
 	AO_LIGHT_AFFECT = 0.25;
+
+	// From far off, where this ground is too coarse to have a river bed.
+	float river = smoothstep(0.3, 0.6, texture(water_map, uv).r) * smoothstep(340.0, 420.0, dist);
+	ALBEDO = mix(ALBEDO, vec3(0.012, 0.035, 0.035), river);
+	ROUGHNESS = mix(ROUGHNESS, 0.12, river);
+	SPECULAR = mix(SPECULAR, 0.5, river);
+	up = mix(up, vec3(0.0, 1.0, 0.0), river);
+	g.bump *= 1.0 - river;
 
 	vec3 bump = vec3(g.bump.x, 0.0, g.bump.z) * mix(1.0, 0.7, far);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(up + bump), 0.0)).xyz);

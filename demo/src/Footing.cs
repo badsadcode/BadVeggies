@@ -21,6 +21,10 @@ public sealed class Footing(Island island, Settlement village, Planting planting
     private readonly ILookup<(int, int), Vector3> _built = Built(village).ToLookup(Key);
 
     public float Height(float x, float z) => island.HeightAt(x, z);
+    /// <summary>Height of the water: a river's or lake's near one, the sea's elsewhere.</summary>
+    public float Water(float x, float z) => island.WaterAt(x, z);
+    /// <summary>Height of the bottom under water that stands this high. Where the water stands at another height, it is as good as land.</summary>
+    public float Bed(float x, float z, float level) => Math.Abs(Water(x, z) - level) > 0.15f ? 9 : Height(x, z) - level;
     public bool IsFresh(float x, float z) => island.IsFresh(x, z);
     public (float X, float Z) Slope(float x, float z) => island.SlopeAt(x, z);
 
@@ -30,7 +34,7 @@ public sealed class Footing(Island island, Settlement village, Planting planting
     /// <param name="room">Metres it needs around it.</param>
     public bool Free(Manner manner, float x, float z, float room)
     {
-        float h = island.HeightAt(x, z);
+        float h = -island.DepthAt(x, z);
         if (h < (manner.Floats ? -9 : manner.Swims ? -4 : 0.25f)) return false;
         var (sx, sz) = island.SlopeAt(x, z);
         if (h > 0 && sx * sx + sz * sz > manner.Climbs * manner.Climbs) return false;

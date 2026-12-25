@@ -6,7 +6,7 @@ namespace BadVeggies.World;
 /// <param name="Yaw">Degrees; 0 looks north, 90 west.</param>
 public sealed record Viewpoint(string Name, float X, float Z, float Above, float Yaw, float Pitch, float Hour)
 {
-    public Vector3 Resolve(Island island) => new(X, Math.Max(island.HeightAt(X, Z), 0) + Above, Z);
+    public Vector3 Resolve(Island island) => new(X, Math.Max(island.HeightAt(X, Z), island.WaterAt(X, Z)) + Above, Z);
 }
 
 public static class Viewpoints
