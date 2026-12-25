@@ -146,10 +146,10 @@ public sealed partial class Mesher
 
     // ---------------------------------------------------------------- wood
 
-    private readonly record struct StemPlan(Stem Stem, List<int> Points, int Sides)
+    private readonly record struct StemPlan(Stem Stem, List<int> Points, int Sides, bool Bears)
     {
         public int Triangles => Sides == 0
-            ? 2 * (Points.Count - 2) + 1                // ribbon ending in a point
+            ? 2 * (Points.Count - 2) + (Bears ? 2 : 1)  // ribbon ending in a point, or as wide as a stalk under a flower or an ear
             : Sides * (2 * (Points.Count - 2) + (Stem.OpenBase ? 2 : 1));     // tube ending in a point, or in a lid at both ends
     }
 
@@ -199,10 +199,15 @@ public sealed partial class Mesher
                 float ratio = MathF.Min(error / stem.RadiusAt(0.15f), 0.9f);
                 sides = Math.Clamp((int)MathF.Ceiling(MathF.PI / MathF.Acos(1 - ratio)), 3, _style.MaxSides);
             }
-            plan.Add(new StemPlan(stem, points, sides));
+            plan.Add(new StemPlan(stem, points, sides, Bears(stem)));
         }
         return plan;
     }
+
+    /// <summary>Whether something sits on the tip of this blade. It would float if the blade ran out to nothing below it.
+    /// From afar that isn't seen, and more stems are worth more than whole ones.</summary>
+    private bool Bears(Stem stem) => _budget * 4 > _r.TriangleBudget && _r.StemForm == StemForm.Ribbon && stem.Level == _r.BranchLevels && PadPlacement.Blooms(_r, stem)
+        && (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None or FoliageKind.Pads) || _r.FruitSize > 0 && _r.FruitPlace == FruitPlace.Tip);
 
     /// <summary>Wood hidden inside a clump is never seen, so it isn't built. Returns 0 if nothing shows.</summary>
     private int VisibleEnd(Stem stem)
@@ -246,7 +251,7 @@ public sealed partial class Mesher
 
     private void AddTube(StemPlan plan)
     {
-        var (stem, points, sides) = plan;
+        var (stem, points, sides, _) = plan;
         var (n, _) = Geo.Frame(stem.DirectionAt(0));
         float brightness = Vary(stem.Key);
         int columns = _textured ? sides + 1 : sides; // the texture needs a seam
@@ -324,9 +329,10 @@ public sealed partial class Mesher
 
     private void AddRibbon(StemPlan plan, float widen)
     {
-        var (stem, points, _) = plan;
+        var (stem, points, _, bears) = plan;
         var across = Geo.SafeNormalize(Vector3.Cross(stem.DirectionAt(0.5f), Vector3.UnitY), Vector3.UnitX);
         float brightness = Vary(stem.Key);
+        float flutter = bears ? 0.1f : 0.3f; // like what it carries, or the wind pulls them apart
         int previous = -1;
         for (int k = 0; k < points.Count; k++)
         {
@@ -334,16 +340,19 @@ public sealed partial class Mesher
             float t = i / (float)(stem.Points.Length - 1);
             var dir = stem.DirectionAt(t);
             var normal = Vector3.Normalize(Vector3.Cross(across, dir));
+            var side = across;
+            // A stalk turns a quarter on its way up, so there is no side from which all of it is edge-on.
+            if (bears) (side, normal) = (across * MathF.Cos(t * MathF.PI / 2) + normal * MathF.Sin(t * MathF.PI / 2), normal * MathF.Cos(t * MathF.PI / 2) - across * MathF.Sin(t * MathF.PI / 2));
             var color = Vector3.Lerp(_foliageColor, _foliageTop, t) * brightness * (0.5f + 0.5f * MathF.Min(t * 2.5f, 1));
-            var half = across * (_r.StemRadius * widen * (1 - t * t));
-            if (k == points.Count - 1)
+            var half = side * (_r.StemRadius * widen * MathF.Max(1 - t * t, bears ? 0.4f : 0));
+            if (k == points.Count - 1 && !bears)
             {
                 int tip = _mesh.Add(stem.Points[i], normal, color, SolidAt, 0.3f);
                 _mesh.Triangle(previous, previous + 1, tip);
                 break;
             }
-            int left = _mesh.Add(stem.Points[i] - half, normal, color, SolidAt, 0.3f * t);
-            _mesh.Add(stem.Points[i] + half, normal, color, SolidAt, 0.3f * t);
+            int left = _mesh.Add(stem.Points[i] - half, normal, color, SolidAt, flutter * t);
+            _mesh.Add(stem.Points[i] + half, normal, color, SolidAt, flutter * t);
             if (previous >= 0)
             {
                 _mesh.Triangle(previous, previous + 1, left + 1);

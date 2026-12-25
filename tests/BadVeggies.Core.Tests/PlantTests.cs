@@ -294,6 +294,7 @@ public class PlantTests
     [Theory]
     [InlineData("Wheat")]
     [InlineData("Rice")]
+    [InlineData("Cattail")]
     public void NoEarFloatsWithoutItsStem(string species)
     {
         var recipe = Recipe(species, PlantStyle.Stylized);
@@ -301,10 +302,13 @@ public class PlantTests
         foreach (int budget in new[] { 60, 150, 700 })
         {
             var full = Mesher.Build(recipe, skeleton, budget);
-            var fruit = full.Vertices.Where(v => v.Wind.Y == 0.1f).ToList(); // only fruit flutters this little
-            var tips = full.Vertices.Where(v => v.Wind.Y == 0.3f).ToList(); // tips of blades
+            var fruit = full.Vertices.Where(v => v.Fruit > 0).ToList();
+            var tips = full.Vertices.Where(v => v.Fruit == 0 && v.Wind.X > 0.3f).ToList(); // upper ends of blades and stalks
             Assert.NotEmpty(fruit);
             Assert.All(fruit, f => Assert.Contains(tips, w => Vector3.Distance(f.Position, w.Position) < recipe.FruitSize * recipe.FruitLength * 2.2f));
+            // Up close the stalk still has some width where it meets the ear, and the wind moves both alike.
+            if (budget == 700)
+                Assert.All(fruit.GroupBy(f => f.Fruit), ear => Assert.True(tips.Count(w => w.Wind.Y == 0.1f && ear.Min(f => Vector3.Distance(f.Position, w.Position)) < recipe.FruitSize) >= 2));
         }
     }
 
