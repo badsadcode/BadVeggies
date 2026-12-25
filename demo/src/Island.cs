@@ -25,12 +25,18 @@ public sealed class Island
     /// <summary>0 swamp, 0.5 mild, 1 parched.</summary>
     public float[] Climate { get; private set; } = [];
 
+    /// <summary>Distance to the waterline and how open the coast is.</summary>
+    public Shore Shore { get; private set; } = null!;
+
     public static Island LoadOrCreate(string cache, uint seed, Action<string, float> progress)
     {
         var island = new Island();
-        if (File.Exists(cache) && island.TryLoad(cache, seed)) return island;
-        island.Build(seed, progress);
-        island.Save(cache, seed);
+        if (!File.Exists(cache) || !island.TryLoad(cache, seed))
+        {
+            island.Build(seed, progress);
+            island.Save(cache, seed);
+        }
+        island.Shore = new Shore(island);
         return island;
     }
 
@@ -50,7 +56,7 @@ public sealed class Island
     /// <summary>In the long inlet from the south, up to where it opens into the sea.</summary>
     public static bool IsInlet(float x, float z) => x * x + z * z < 2150 * 2150;
 
-    /// <summary>Among the ponds of the swamp. The water shader keeps the surf out of the same circle.</summary>
+    /// <summary>Among the ponds of the swamp.</summary>
     public static bool IsSwamp(float x, float z) => (x - 2970) * (x - 2970) + (z + 430) * (z + 430) < 220 * 220;
 
     /// <summary>Whether water here is fresh: in the inlet, or in a pond with land on all sides.</summary>

@@ -39,6 +39,16 @@ public sealed class ShipModel
         float width = Mathf.Lerp(Mathf.Lerp(_widths[j][i], _widths[j][i + 1], u - i), Mathf.Lerp(_widths[j + 1][i], _widths[j + 1][i + 1], u - i), v - j);
         return _raft ? Beam / 2 : width;
     }
+    /// <summary>Where the stem meets the water, and the length from there to the stern.</summary>
+    public Vector2 Waterline
+    {
+        get
+        {
+            float bow = InsideRange.Y;
+            while (bow > 0 && HalfWidth(bow, 0) < 0.03f) bow -= 0.05f;
+            return new Vector2(bow, bow - InsideRange.X);
+        }
+    }
     private readonly float[][] _widths;
     private readonly bool _raft;
 

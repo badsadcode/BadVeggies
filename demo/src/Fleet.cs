@@ -152,18 +152,21 @@ public sealed partial class Fleet : Node3D
         var range = new Vector4[4];
         var way = new Vector4[4]; // layer or -1, speed, how much the wake bends, half the beam
         for (int i = 0; i < 4; i++) way[i] = new Vector4(-1, 0, 0, 0);
+        var line = new Vector2[4]; // where the stem meets the water, and the length from there to the stern
         int n = 0;
         foreach (var ship in _ships.Where(s => s.Visible).OrderBy(s => s.Position.DistanceSquaredTo(_explorer.Position)).Take(4))
         {
             var back = ship.Transform.AffineInverse();
             for (int r = 0; r < 3; r++) rows[n * 3 + r] = new Vector4(back.Basis.Column0[r], back.Basis.Column1[r], back.Basis.Column2[r], back.Origin[r]);
             range[n] = ship.Model.InsideRange;
+            line[n] = ship.Model.Waterline;
             way[n] = new Vector4(_layers[ship.Model.Kind], ship.Speed, Math.Abs(ship.Speed) > 0.5f ? ship.Turning / ship.Speed : 0, ship.Model.Beam / 2);
             n++;
         }
         _water.SetShaderParameter("ship_rows", rows);
         _water.SetShaderParameter("ship_range", range);
         _water.SetShaderParameter("ship_way", way);
+        _water.SetShaderParameter("ship_line", line);
     }
 
     // ---------------------------------------------------------------- hands

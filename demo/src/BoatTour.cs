@@ -99,6 +99,16 @@ public sealed class BoatTour(string folder, string what)
             explorer.Face(Mathf.RadToDeg(ship.Yaw) + 180, -22);
             yield return 40;
             Save(view, kind + "_d");
+            foreach (var (name, side) in new[] { ("_bow", 1.0f), ("_vee", 0.35f) })
+            {
+                // The bow from close by, and the V from above.
+                var line = ship.Model.Waterline;
+                explorer.Position = ship.Transform * new Vector3(side * line.Y * 0.45f, line.Y * (side > 0.5f ? 0.22f : 1.1f), line.X + line.Y * (side > 0.5f ? 0.25f : 0.5f));
+                Face(explorer.Position, ship.Transform * new Vector3(0, 0, line.X - line.Y * (side > 0.5f ? 0.15f : 0.8f)));
+                yield return 40;
+                Save(view, kind + name);
+            }
+            GD.Print($"{kind,-15} {ship.Speed:0.0} m/s, stem {ship.Model.Waterline}");
 
             // A full circle, then a walk on deck while she sails on.
             fleet.Pilot = s => (s.Model.Sails ? 1 : 0, s.Model.Sails ? 0 : 1, 1);

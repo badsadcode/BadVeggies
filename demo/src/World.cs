@@ -99,6 +99,7 @@ public sealed partial class World : Node3D
 		var water = _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
 		water.SetShaderParameter("waves", ImageTexture.CreateFromImage(waves));
 		water.SetShaderParameter("height_map", _terrain.HeightMap);
+		water.SetShaderParameter("shore_map", island.Shore.Texture());
 		AddChild(_water = new MeshInstance3D { Mesh = Swell.Sheet(24000), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
 		AddChild(_fleet = new Fleet(island, _explorer, water));

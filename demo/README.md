@@ -55,6 +55,10 @@ The island has one water level, so there is no lake or river above the sea. The 
 Weeds shrink to fit the depth and are left out where they would stick out of the water. Submerged plants are drawn up to
 80 m (kelp 120 m), since water hides anything beyond. You can dive, but only while flying; on foot you wade in and then swim at the surface.
 
+![Waves breaking and running up a beach, and a longship with its bow wave and wake](../docs/images/world-surf.jpg)
+
+**Surf.** On open beaches waves slow down, bend towards the shore, break in stretches and run up the sand. `Shore.cs` works out the distance to the waterline and how open each coast is, so the inlet and the swamp stay calm. `surf.gdshaderinc` draws the waves and `Swell.cs` repeats them, so boats and swimmers go up and down with them.
+
 ## The village
 
 ![The village green with the chapel, the tavern, a cottage and the smithy](../docs/images/world-village.jpg)
@@ -145,6 +149,7 @@ Twenty boats of ten kinds lie around the island, six of them in the bay below th
 
 - **Wind.** It always blows from the north-west, as the trees show. Nobody sails straight into it, and square sails want it from the side or behind. Sails trim themselves.
 - **Swell.** `Swell.cs` and `swell.gdshaderinc` hold the same four waves, so boats ride the water you see. There are none in the shallows and hardly any in the inlet.
+- **Bow wave and wake.** Water piles up at the bow, runs off as a V and stays white behind the stern, more so the faster you go (`wake.gdshaderinc`).
 - **Made for play, not simulated.** Boats go about twice as fast as real ones, because the island is large. They stop at the shore and at each other, and cannot sink or capsize.
 - **Water stays out.** The sea is not drawn inside the four nearest hulls.
 - **On board.** Low rails hold you unless you jump. The sloop has a cabin with a door, a hatch and a chest.
@@ -214,7 +219,7 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
 | `Harvest.cs`, `Picker.cs` | What each plant gives and what is left of it; aiming, grabbing and the basket. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. Under water the fog turns blue-green. |
-| `water.gdshader` | Refraction, reflection and foam; from below, a window onto the sky. |
+| `water.gdshader` | Refraction, reflection and foam, with `swell`, `surf` and `wake.gdshaderinc`; from below, a window onto the sky. |
 | `Textures.cs` | Ground materials painted from noise at startup. |
 
 Shadows cost the most, so trees cast them with LOD2 up close and with the 10-triangle billboard further out.

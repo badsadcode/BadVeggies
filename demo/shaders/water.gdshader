@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, depth_draw_always;
 #include "common.gdshaderinc"
 #include "swell.gdshaderinc"
+#include "surf.gdshaderinc"
+#include "wake.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -15,41 +17,45 @@ uniform vec3 water_light; // colour of the deep, seen from below
 
 uniform float surface = 0.0;  // height of the water at the viewer
 
-// The nearest boats: from the world into the boat (three rows each), what its inside covers (aft, fore, lowest, highest),
-// and layer of ship_inside or -1, speed, bend of the wake, half the beam.
-uniform vec4 ship_rows[12];
-uniform vec4 ship_range[4];
-uniform vec4 ship_way[4];
-uniform sampler2DArray ship_inside : filter_linear, repeat_disable; // half the width by station and height
-
 varying vec3 world;
 varying float share; // of the swell
 
 void vertex() {
-	share = swell_share(land_height(height_map, world_width, VERTEX.xz), VERTEX.xz) * (1.0 - smoothstep(500.0, 1500.0, distance(VERTEX, viewer)));
+	float bed = land_height(height_map, world_width, VERTEX.xz), dist = distance(VERTEX, viewer), white;
+	share = swell_share(bed, VERTEX.xz) * (1.0 - smoothstep(500.0, 1500.0, dist));
+	vec2 foam;
+	vec3 flat_water = VERTEX;
 	VERTEX.y += swell(VERTEX.xz).x * share;
+	// Far away the sheet is too coarse for surf. There only its light and foam are drawn.
+	if (dist < 170.0) VERTEX.y += surf(VERTEX.xz, shore_at(VERTEX.xz), bed, foam) * (1.0 - smoothstep(90.0, 170.0, dist));
+	if (dist < 170.0) for (int i = 0; i < 4; i++) VERTEX.y += bow_wave(i, in_ship(i, flat_water).xz, white);
 	world = VERTEX;
 }
 
-// Keeps the water out of the boats. Returns the foam they stir up.
-float wash(float lap, float fine) {
+// Keeps the water out of the boats. Returns the foam they stir up, and tilts the water they push away.
+float wash(float lap, float fine, inout vec2 slope) {
 	float foam = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec4 way = ship_way[i], range = ship_range[i];
 		if (way.x < 0.0) continue;
-		vec3 s = vec3(dot(ship_rows[i * 3], vec4(world, 1.0)), dot(ship_rows[i * 3 + 1], vec4(world, 1.0)), dot(ship_rows[i * 3 + 2], vec4(world, 1.0)));
+		vec3 s = in_ship(i, world);
 		float speed = abs(way.y), pace = clamp(speed / 6.0, 0.0, 1.0);
-		if (abs(s.x) > way.w * 2.0 + 40.0 || s.z > range.y + 2.0 || s.z < range.x - 90.0) continue;
-		vec2 at = vec2((s.z - range.x) / (range.y - range.x), (s.y - range.z) / (range.w - range.z));
-		vec2 cells = vec2(textureSize(ship_inside, 0).xy);
-		float room = textureLod(ship_inside, vec3((clamp(at, 0.0, 1.0) * (cells - 1.0) + 0.5) / cells, way.x), 0.0).r;
-		if (at.x > 0.0 && at.x < 1.0 && at.y < 1.0 && abs(s.x) < room) discard;
-		// Along the hull, most of it at the bow.
-		if (at.x > 0.0 && at.x < 1.0) {
-			float off = abs(s.x) - room, broad = 0.12 + pace * (0.25 + 1.1 * (1.0 - at.x));
-			foam = max(foam, (1.0 - smoothstep(0.0, broad, off)) * (0.2 + pace * 0.8) * smoothstep(0.35, 0.6, fine * 0.6 + lap * 0.4 + 0.12 * pace) * smoothstep(0.0, 0.14, at.x));
+		if (abs(s.x) > way.w * 2.0 + 50.0 || s.z > range.y + 3.0 || s.z < range.x - 90.0) continue;
+		float room = hull_width(i, s.z, s.y);
+		bool beside = s.z > range.x && s.z < range.y;
+		if (beside && s.y < range.w && abs(s.x) < room) discard;
+		// The pile at the bow and the arms it sends out.
+		float white, other;
+		float here = bow_wave(i, s.xz, white);
+		vec2 tilt = (vec2(bow_wave(i, s.xz + vec2(0.12, 0.0), other), bow_wave(i, s.xz + vec2(0.0, 0.12), other)) - here) / 0.12;
+		slope += tilt.x * ship_rows[i * 3].xz + tilt.y * ship_rows[i * 3 + 2].xz;
+		foam = max(foam, smoothstep(0.0, 0.3, white) * smoothstep(0.0, 0.36, lap * 0.45 + fine * 0.55 - mix(0.60, 0.14, white)) * 0.9);
+		if (beside) {
+			// Along the hull.
+			float off = abs(s.x) - room, aft = clamp((ship_line[i].x - s.z) / ship_line[i].y, 0.0, 1.0), broad = 0.12 + pace * (0.25 + 0.8 * aft);
+			foam = max(foam, (1.0 - smoothstep(0.0, broad, off)) * (0.2 + pace * 0.7) * smoothstep(0.35, 0.6, fine * 0.6 + lap * 0.4 + 0.12 * pace) * smoothstep(0.0, 0.05, aft) * (1.0 - smoothstep(0.86, 1.0, aft)));
 		}
-		// Behind it a trail that widens and fades, with two arms.
+		// Behind it a white trail that widens and fades.
 		float behind = range.x + 2.2 - s.z;
 		if (behind > 0.0 && speed > 0.3) {
 			float x = abs(s.x - way.z * behind * behind * 0.5), wide = way.w * 0.7 + behind * 0.13;
@@ -57,7 +63,7 @@ float wash(float lap, float fine) {
 			float trail = 1.0 - smoothstep(wide * 0.25, wide, x), arm = 1.0 - smoothstep(0.0, 0.35 + behind * 0.03, abs(x - wide));
 			// Whole near the boat, then torn to patches.
 			float torn = smoothstep(0.0, 0.34, lap * 0.6 + fine * 0.4 - mix(0.6, 0.3, fade));
-			foam = max(foam, clamp(trail * 0.6 + arm * 0.7, 0.0, 1.0) * sqrt(fade) * torn * 0.7 * smoothstep(0.0, 2.5, behind));
+			foam = max(foam, clamp(trail * 0.65 + arm * 0.5, 0.0, 1.0) * sqrt(fade) * torn * 0.7 * smoothstep(0.0, 2.5, behind));
 		}
 	}
 	return min(foam, 1.0);
@@ -80,7 +86,16 @@ void fragment() {
 	float gust = texture(cloud_map, world.xz / 900.0 - wind_time * 0.002).g;
 	float strength = mix(0.10, 0.30, smoothstep(0.3, 0.65, gust)) / (1.0 + dist / 900.0);
 	vec2 slope = wave_slope(world.xz) * strength + swell(world.xz).yz * share;
-	float stirred = wash(texture(waves, world.xz / 5.3 + wind_time * 0.02).b, texture(waves, world.zx / 1.4 - wind_time * 0.03).b);
+	float broad = texture(waves, world.xz / 5.3 + wind_time * 0.02).b, fine = texture(waves, world.zx / 1.4 - wind_time * 0.03).b;
+	float stirred = wash(broad, fine, slope);
+	vec4 shore = shore_at(world.xz);
+	float bed_here = land_height(height_map, world_width, world.xz);
+	vec2 breakers = vec2(0.0), unused;
+	if (shore.w > 0.02 && shore.x < 130.0 && dist < 2500.0) {
+		float rise = surf(world.xz + shore.yz * 0.4, shore + vec4(0.4, 0.0, 0.0, 0.0), bed_here, unused) - surf(world.xz - shore.yz * 0.4, shore - vec4(0.4, 0.0, 0.0, 0.0), bed_here, unused);
+		slope += shore.yz * clamp(rise / 0.8, -1.0, 1.0) * (1.0 - smoothstep(250.0, 700.0, dist));
+		surf(world.xz, shore, bed_here, breakers);
+	}
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
@@ -109,16 +124,20 @@ void fragment() {
 	EMISSION = below * (1.0 - fresnel);
 	ALBEDO = scatter * (1.0 - pass);
 
-	// Foam where it gets shallow.
-	// Only the bed counts: a frog under the surface is no beach.
-	vec3 ground = (INV_VIEW_MATRIX * vec4(bed, 1.0)).xyz;
-	float level = min(ground.y, land_height(height_map, world_width, ground.xz));
-	float shallow = 1.0 - smoothstep(0.0, 0.75, -level);
-	float lap = texture(waves, world.xz / 5.0 + wind_time * 0.03).b + 0.35 * sin(level * 9.0 + wind_time * 1.1);
-	float foam = shallow * smoothstep(0.52, 0.8, lap * (0.6 + shallow * 0.6));
-	// No surf in the inlet or on the ponds of the swamp.
-	foam *= mix(0.12, 1.0, smoothstep(2000.0, 2300.0, length(world.xz)) * smoothstep(220.0, 300.0, distance(world.xz, vec2(2970.0, -430.0))));
-	foam = max(foam, stirred);
+	// Foam: what the surf leaves is torn to lace, and where water runs out over sand it has a bright, ragged edge.
+	float film = world.y - bed_here;
+	float lace = broad * 0.45 + fine * 0.55;
+	// A crest does not break all along at once.
+	float crest = floor(surf_phase(world.xz, shore.x) + 0.2);
+	float stretch = texture(waves, world.xz / 71.0 + crest * vec2(0.37, 0.61)).b * 0.6 + texture(waves, world.zx / 23.0 + crest * vec2(0.71, 0.13)).b * 0.4;
+	breakers *= mix(vec2(0.08, 0.4), vec2(1.0), smoothstep(0.40, 0.58, stretch));
+	float foam = smoothstep(0.0, 0.25, lace - mix(0.80, 0.22, breakers.x)) * smoothstep(0.0, 0.2, breakers.x);
+	foam = max(foam, 0.85 * smoothstep(0.0, 0.22, lace - mix(0.72, 0.30, breakers.y)) * smoothstep(0.0, 0.15, breakers.y));
+	float edge = (1.0 - smoothstep(0.01, 0.07, film + (fine - 0.5) * 0.05)) * mix(0.10, 0.75, shore.w);
+	foam = max(foam, edge * smoothstep(0.30, 0.55, lace + edge * 0.15));
+	// It thins out to nothing instead of ending where the ground comes through.
+	float thin = smoothstep(0.0, 0.02, film - fine * 0.012);
+	foam = max(foam * thin, stirred);
 	ALBEDO = mix(ALBEDO, vec3(0.75), foam);
 	EMISSION *= 1.0 - foam;
 
@@ -141,10 +160,10 @@ void fragment() {
 		t += stride;
 		stride *= 1.17;
 	}
-	RADIANCE = mirrored;
+	RADIANCE = mirrored * thin;
 
 	ROUGHNESS = mix(0.06 + 0.12 * smoothstep(100.0, 3000.0, dist), 0.8, foam);
-	SPECULAR = 0.25;
+	SPECULAR = 0.25 * thin;
 	METALLIC = 0.0;
 	}
 }
