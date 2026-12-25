@@ -32,5 +32,6 @@
   "fences": 0.85,
   "props": 0.7,
   "fields": 0.8,
-  "trees": 0.6
+  "trees": 0.6,
+  "styleFurniture": true
 }

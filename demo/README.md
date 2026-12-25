@@ -82,6 +82,7 @@ The village's trees are swapped for BadVeggies ones and can be chopped like any 
 fences, carts and trees do not.
 
 `make-village.ps1` rebuilds it from `village/village.village.json`; change that recipe for another village.
+Recipes from older versions of BadVillages keep the village they had; `"styleFurniture": true` in this one asks for furniture that suits the style.
 Its buildings share one texture and a normal map. The models carry no tangents, so `building.gdshader` works out the direction of the bumps itself.
 If the island itself changes, `land.r32` has to be cut anew, and the game says so at the start.
 
@@ -92,6 +93,7 @@ If the island itself changes, `land.r32` has to be cut anew, and the game says s
 Every building but the windmill can be walked into: homes, barns, tavern, smithy and chapel, 37 rooms in all.
 
 - **Models.** BadVillages exports a second model with rooms for each building (`_inside.glb`). It stands in for the closed one within 34 m, so houses further away cost what they did before.
+- **Furniture.** It follows the Slavic style of the village, with cupboards and chests painted with flowers.
 - **Walls.** `Solids.cs` stops you at the real triangles, without the physics engine. Furniture counts as boxes. Knee-high steps are climbed.
 - **Light.** The sky would light a closed room as if it had no roof. At the start, `Interior.cs` sends rays through each building and stores in a small 3D texture how much daylight comes in with the door shut and open, and how far the fires shine. It takes about two seconds. The amounts are raised a lot, since real rooms with such windows are nearly black. No lamps, no extra shadow maps.
 - **Eyes.** The exposure rises when you step inside, so the view through the window gets brighter too.
