@@ -275,6 +275,7 @@ public sealed partial class Ship : Node3D
     private void Pose() => Transform = new Transform3D(new Basis(Vector3.Up, Yaw) * new Basis(Vector3.Right, -_pitch) * new Basis(Vector3.Back, _roll), new Vector3(Position.X, _heave, Position.Z));
 
     /// <summary>For pictures and tests.</summary>
+    public void Keep(float speed) => Speed = speed;
     public void Put(Vector2 at, float yaw)
     {
         (Position, Yaw, Speed, Turning, _heave) = (new Vector3(at.X, 0, at.Y), yaw, 0, 0, Swell.At(_island, at.X, at.Y));

@@ -31,6 +31,8 @@ public sealed class Interior
     public IReadOnlyList<Door> Doors { get; }
     public IReadOnlyList<Room> Rooms { get; }
     public Solids Solids { get; }
+    /// <summary>Everything that stands in the rooms, by its name, such as Bed_1.</summary>
+    public IReadOnlyDictionary<string, (Furnishing What, Transform3D At)> Furniture { get; }
     /// <summary>The box the light was worked out for.</summary>
     public Aabb Lit { get; private set; }
     /// <summary>Daylight with the doors shut, with them open, and firelight. The colour is the direction it comes from, alpha how much.</summary>
@@ -48,6 +50,7 @@ public sealed class Interior
             .Select(r => new Room(r.Use, new Vector3(r.M[0], r.M[1], r.M[2]), new Vector2(r.H[0], r.H[1])))];
 
         var solid = new List<(Vector3, Vector3, Vector3, bool)>();
+        var furniture = new Dictionary<string, (Furnishing, Transform3D)>();
         var doors = new List<Door>();
         List<Vector3> corners = [], normals = [];
         List<Vector2> uvs = [];
@@ -65,6 +68,7 @@ public sealed class Interior
                 for (int i = 0; i < index.Length; i += 3) _leaves.Add((at * p[index[i]], at * p[index[i + 1]], at * p[index[i + 2]]));
                 continue;
             }
+            if (node.HasMeta("extras") && node.GetMeta("extras").AsGodotDictionary().TryGetValue("prop", out var prop)) furniture[node.Name] = (Furnishing.From(prop.AsGodotDictionary()), at);
             var normal = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
             var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
             var color = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
@@ -76,6 +80,7 @@ public sealed class Interior
         }
         root.Free();
         Doors = doors;
+        Furniture = furniture;
         Solids = new Solids(solid);
         _corners = [.. corners];
         _indoors = new float[_corners.Length / 3];
@@ -308,6 +313,9 @@ public sealed class Interior
         int i = Index(p);
         return (1 - MathF.Exp(-0.15f - 24 * Mathf.Lerp(_shut[i].W, _open[i].W, open)), _fire[i].W); // as in the shader
     }
+
+    /// <summary>Where the firelight at a point comes from.</summary>
+    public Vector3 FireFrom(Vector3 p) => _fire[Index(p)] is var f ? new Vector3(f.X, f.Y, f.Z) : default;
 
     private int Index(Vector3 p)
     {

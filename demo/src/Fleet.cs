@@ -93,7 +93,8 @@ public sealed partial class Fleet : Node3D
             if (!mine)
             {
                 // Nobody on board: the sails come down, and she stops.
-                (ship.Sail, ship.Row, ship.Rudder, ship.Person) = (0, 0, 0, 0);
+                if (Pilot != null && Convoy.Contains(ship)) (ship.Sail, ship.Row, ship.Rudder) = Pilot(ship);
+                else (ship.Sail, ship.Row, ship.Rudder, ship.Person) = (0, 0, 0, 0);
                 if (ship.Position.DistanceTo(_explorer.Position) > Awake) { ship.Look(_explorer.Position); continue; }
             }
             var before = ship.Transform;
@@ -111,6 +112,9 @@ public sealed partial class Fleet : Node3D
 
     /// <summary>Lets a tour hold the wheel instead of the keys: sail, oars, rudder.</summary>
     public Func<Ship, (float Sail, float Row, float Rudder)>? Pilot { get; set; }
+
+    /// <summary>Boats that the pilot sails without anybody on board. For the trailer.</summary>
+    public HashSet<Ship> Convoy { get; } = [];
 
     private void Steer(float delta)
     {

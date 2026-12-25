@@ -1,0 +1,491 @@
+{
+ "clips": [
+  {
+   "id": "idle",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "idle_relaxed",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "idle_lookaround",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "idle_stretch",
+   "loop": false,
+   "speed": 0
+  },
+  {
+   "id": "idle_old",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "idle_armscrossed",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "walk",
+   "loop": true,
+   "speed": 1.352
+  },
+  {
+   "id": "walk_casual",
+   "loop": true,
+   "speed": 0.968
+  },
+  {
+   "id": "walk_brisk",
+   "loop": true,
+   "speed": 1.759
+  },
+  {
+   "id": "walk_old",
+   "loop": true,
+   "speed": 0.365
+  },
+  {
+   "id": "jog",
+   "loop": true,
+   "speed": 2.763
+  },
+  {
+   "id": "staff_walk",
+   "loop": true,
+   "speed": 0.88
+  },
+  {
+   "id": "staff_lean",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "talk",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "talk_animated",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "listen_talk",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "laugh",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "wave",
+   "loop": false,
+   "speed": 0
+  },
+  {
+   "id": "nod",
+   "loop": false,
+   "speed": 0
+  },
+  {
+   "id": "pray",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "haggle",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "hammer_heavy",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "bellows_pump",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "bar_idle",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "bar_polish",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "bless",
+   "loop": false,
+   "speed": 0
+  },
+  {
+   "id": "sermon",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "tome_read",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "hoe_field",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "scythe_mow",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "rake_hay",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "pitch_hay",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "muck_out",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sow_seeds",
+   "loop": true,
+   "speed": 0.583
+  },
+  {
+   "id": "feed_chickens",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sweep",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "draw_well",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "bag_walk",
+   "loop": true,
+   "speed": 1.012
+  },
+  {
+   "id": "lute_play",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "lute_lively",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "lute_sit",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sit_chair",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sit_lean",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sit_drink",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sit_eat",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "toast",
+   "loop": false,
+   "speed": 0
+  },
+  {
+   "id": "fish",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sleep_back",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sleep_side",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sleep_sitting",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "sit_ground",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "spin_wool",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "warm_hands",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "pick_fruit",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "helm_steer",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "tiller_steer",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "tiller_sit",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "steering_oar",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "row_pair",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "row_long",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "row_long_l",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "deck_idle",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "deck_walk",
+   "loop": true,
+   "speed": 0.753
+  },
+  {
+   "id": "lookout",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "land_ho",
+   "loop": false,
+   "speed": 0
+  },
+  {
+   "id": "haul_halyard",
+   "loop": true,
+   "speed": 0
+  },
+  {
+   "id": "rail_lean",
+   "loop": true,
+   "speed": 0
+  }
+ ],
+ "people": [
+  {
+   "name": "smith",
+   "frame": "people_m",
+   "held": [
+    "Held_Hammer"
+   ]
+  },
+  {
+   "name": "innkeeper",
+   "frame": "people_f",
+   "held": [
+    "Held_Mug"
+   ]
+  },
+  {
+   "name": "priest",
+   "frame": "people_m",
+   "held": [
+    "Held_Spell_book"
+   ]
+  },
+  {
+   "name": "miller",
+   "frame": "people_m",
+   "held": []
+  },
+  {
+   "name": "hoer",
+   "frame": "people_m",
+   "held": [
+    "Held_Hoe"
+   ]
+  },
+  {
+   "name": "mower",
+   "frame": "people_m",
+   "held": [
+    "Held_Scythe"
+   ]
+  },
+  {
+   "name": "raker",
+   "frame": "people_f",
+   "held": [
+    "Held_Wooden_rake"
+   ]
+  },
+  {
+   "name": "haymaker",
+   "frame": "people_m",
+   "held": [
+    "Held_Pitchfork"
+   ]
+  },
+  {
+   "name": "sower",
+   "frame": "people_f",
+   "held": [
+    "Held_Woven_basket"
+   ]
+  },
+  {
+   "name": "sweeper",
+   "frame": "people_f",
+   "held": [
+    "Held_Broom"
+   ]
+  },
+  {
+   "name": "bard",
+   "frame": "people_m",
+   "held": [
+    "Held_Lute"
+   ]
+  },
+  {
+   "name": "guest",
+   "frame": "people_m",
+   "held": [
+    "Held_Tankard"
+   ]
+  },
+  {
+   "name": "guest2",
+   "frame": "people_m",
+   "held": [
+    "Held_Tankard"
+   ]
+  },
+  {
+   "name": "merchant",
+   "frame": "people_m",
+   "held": []
+  },
+  {
+   "name": "gossip",
+   "frame": "people_f",
+   "held": []
+  },
+  {
+   "name": "gossip2",
+   "frame": "people_f",
+   "held": []
+  },
+  {
+   "name": "elder",
+   "frame": "people_m",
+   "held": []
+  },
+  {
+   "name": "fisher",
+   "frame": "people_m",
+   "held": [
+    "Held_Fishing_rod"
+   ]
+  },
+  {
+   "name": "shepherd",
+   "frame": "people_f",
+   "held": [
+    "Held_Shepherd_s_crook"
+   ]
+  },
+  {
+   "name": "watercarrier",
+   "frame": "people_f",
+   "held": []
+  },
+  {
+   "name": "groom",
+   "frame": "people_m",
+   "held": [
+    "Held_Pitchfork"
+   ]
+  },
+  {
+   "name": "skipper",
+   "frame": "people_m",
+   "held": []
+  },
+  {
+   "name": "sailor",
+   "frame": "people_f",
+   "held": []
+  },
+  {
+   "name": "sailor2",
+   "frame": "people_m",
+   "held": []
+  }
+ ]
+}

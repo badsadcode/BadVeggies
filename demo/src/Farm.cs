@@ -39,11 +39,18 @@ public sealed class Farm
     private readonly Dictionary<string, Species> _plants = [];
     private readonly Dictionary<(int, int), Planting.Sorter> _cells = [];
     private readonly Vector2[] _obstacles;
+    private readonly (Vector2 Feet, Vector2 Back)[] _mown;
 
     public Farm(Settlement village, Island island, uint seed, float quality)
     {
         (_village, _island, _seed, _quality) = (village, island, seed, quality);
         _obstacles = [.. village.Objects.Where(o => o.Key is "Haystack" or "Cart" or "Barrel" or "Trough").SelectMany(o => o.Value).Select(t => new Vector2(t.Origin.X, t.Origin.Z))];
+        _mown = [.. Cast.Everyone.SelectMany(r => r.Day).SelectMany(d => d.Doings).Where(d => d.Clip == "scythe_mow" && d.Place[0] == '@').Distinct().Select(d =>
+        {
+            float[] n = [.. d.Place[1..].Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture))];
+            float yaw = Mathf.DegToRad(n[2]);
+            return (new Vector2(n[0], n[1]), -new Vector2(MathF.Sin(yaw), MathF.Cos(yaw)));
+        })];
         PlantFields();
         PlantGardens();
         PlantWalls();
@@ -116,7 +123,7 @@ public sealed class Farm
                     float a = Noise.Random(s, r, _seed + 300 + (uint)count), b = Noise.Random(s, r, _seed + 340 + (uint)count), c = Noise.Random(s, r, _seed + 380 + (uint)count);
                     if (c < 0.03f) continue; // some always fail
                     var at = strip.Along * (strip.Start + (s + 0.3f + a * 0.4f) * crop.Step) + strip.Across * (first + r * crop.Row + (b - 0.5f) * 0.1f);
-                    if (SoilAt(at) == Soil.None || _obstacles.Any(o => o.DistanceSquaredTo(at) < 3.2f)) continue;
+                    if (SoilAt(at) == Soil.None || _obstacles.Any(o => o.DistanceSquaredTo(at) < 3.2f) || Mown(at)) continue;
                     // Vines lean along their wire; everything else may face anywhere.
                     float yaw = crop.Plant == "grapevine" ? facing + (a < 0.5f ? 0 : MathF.PI) : c * 90;
                     Stand(plant, at, yaw, Vector3.One * Lerp(0.85f, 1.15f, b));
@@ -124,6 +131,9 @@ public sealed class Farm
                 }
         }
     }
+
+    /// <summary>As far as a scythe reaches around whoever mows there, and behind them where they came from.</summary>
+    private bool Mown(Vector2 at) => _mown.Any(m => at.DistanceSquaredTo(m.Feet + m.Back * Math.Clamp((at - m.Feet).Dot(m.Back), 0, 4)) < 1.5f * 1.5f);
 
     private void Stand(Species plant, Vector2 at, float yaw, Vector3 scale) =>
         Add(plant, new Transform3D(new Basis(Vector3.Up, yaw) * Basis.FromScale(scale), new Vector3(at.X, _island.HeightAt(at.X, at.Y) - 0.03f, at.Y)));

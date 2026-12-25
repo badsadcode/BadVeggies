@@ -101,7 +101,7 @@ public sealed partial class Animal
     private bool _rising, _jumps;
 
     /// <summary>Something that stirred up the water a moment ago, for whoever draws it: where, metres across, and whether it was a breath.</summary>
-    public (Vector3 At, float Size, bool Breath)? Splash { get; set; }
+    public (Vector3 At, float Size, bool Breath, Vector3 Ahead)? Splash { get; set; }
 
     /// <summary>For pictures: comes up now, with a leap if it can.</summary>
     public void Rise() { if (!_rising) (_breath, _rising, _jumps) = (0, true, CanLeap); }
@@ -109,7 +109,7 @@ public sealed partial class Animal
     /// <summary>For pictures: how often it has breathed or splashed.</summary>
     public int Stirs { get; private set; }
 
-    private void Stir(Vector3 at, float size, bool breath) { Splash = (at, size, breath); Stirs++; }
+    private void Stir(Vector3 at, float size, bool breath) { Splash = (at, size, breath, new Vector3(Forward.X, 0, Forward.Y) * _speed); Stirs++; }
 
     private float Length => _model.Box.Size.Z * Scale;
     private float Crest => _model.Box.End.Y * Scale;
@@ -240,7 +240,7 @@ public sealed partial class Animal
     private void Leaping(float delta)
     {
         // The pose starts below its origin, so the origin goes up as fast as the pose takes over.
-        float before = _phase - delta / _now.Duration, breaks = (Lift - MathF.Sqrt(2 * Gravity * LeapHeight)) / Gravity / _now.Duration;
+        float before = _phase - delta / _now.Duration;
         float speed = _now.Speed * Scale;
         _speed = Mathf.MoveToward(_speed, speed, speed * 3 * delta);
         var next = Flat + Forward * _speed * delta;
@@ -248,13 +248,29 @@ public sealed partial class Animal
         Position = Position with { Y = Water + _leapFrom * (1 - _shows) };
         float level = 1 - MathF.Exp(-6 * delta);
         (_pitch, _roll) = (Mathf.Lerp(_pitch, 0, level), Mathf.Lerp(_roll, 0, level));
-        foreach (float moment in (ReadOnlySpan<float>)[breaks, 1 - breaks])
-            if (before < moment && _phase >= moment) Stir(new Vector3(Position.X, Water, Position.Z), Length * (moment < 0.5f ? 0.5f : 0.8f), false);
+        // The snout breaks the surface, then the middle, then the tail: each where the body goes through it then.
+        float was = Out(before, out _), now = Out(_phase, out float along);
+        foreach (var (part, up, down) in (ReadOnlySpan<(float, float, float)>)[(0, 0.42f, 0.95f), (-0.8f, 0.3f, 0.35f), (0.8f, 0.3f, 0.55f)])
+            if (_phase < 0.5f ? was < part && now >= part : was > part && now <= part)
+            {
+                Stir(new Vector3(Position.X, Water, Position.Z) + new Vector3(Forward.X, 0, Forward.Y) * along, Length * (_phase < 0.5f ? up : down), false);
+                break;
+            }
         if (_phase < 1) return;
         // And back the same way.
         (State, _breath, _dive, _vertical) = (Mood.Swimming, Pause(), 1, 0);
         Play("Swim", Math.Min(0.3f + Length * 0.06f, 1.2f));
         Position = Position with { Y = Water };
+    }
+
+    /// <summary>How far the body is out of the water in the clip: -1 when the first of it comes up, 0 when it is halfway, 1 when it is free.</summary>
+    /// <param name="along">Metres ahead of its middle where it goes through the surface.</param>
+    private float Out(float phase, out float along)
+    {
+        float time = phase * _now.Duration, half = _model.Box.Size.Z / 2, y = Lift * time - Gravity * time * time / 2 - LeapDepth / Scale;
+        float steep = MathF.Atan2(Lift - Gravity * time, _now.Speed) * 0.92f;
+        along = Math.Clamp(-y / MathF.Tan(Math.Abs(steep) < 0.2f ? 0.2f * (steep < 0 ? -1 : 1) : steep), -half, half) * Scale;
+        return y / (half * Math.Max(MathF.Sin(Math.Abs(steep)), 0.2f));
     }
 
     /// <summary>1 right after a leap, until the swimming pose has taken over from the last one of the clip.</summary>

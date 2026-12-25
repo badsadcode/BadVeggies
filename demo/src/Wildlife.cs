@@ -50,8 +50,8 @@ public sealed class Wildlife : IDisposable
     public List<Herd> Stage { get; } = [];
     public IEnumerable<Animal> Animals => Herds.SelectMany(h => h.Members);
     public Footing Ground => _ground;
-    /// <summary>Told when something splashes: where, how many metres across, and whether it is a breath.</summary>
-    public Action<Vector3, float, bool>? Splashed { get; set; }
+    /// <summary>Told when something splashes: where, how many metres across, whether it is a breath, and how whoever did it moves.</summary>
+    public Action<Vector3, float, bool, Vector3>? Splashed { get; set; }
     /// <summary>Animals drawn in this frame.</summary>
     public int Shown { get; private set; }
     /// <summary>For pictures: nobody moves by themselves.</summary>
@@ -272,7 +272,7 @@ public sealed class Wildlife : IDisposable
             {
                 var model = animal.Model;
                 float away = animal.Position.DistanceTo(viewer) / animal.Scale;
-                if (animal.Splash is { } splash) { if (away < 500) Splashed?.Invoke(splash.At, splash.Size, splash.Breath); animal.Splash = null; }
+                if (animal.Splash is { } splash) { if (away < 500) Splashed?.Invoke(splash.At, splash.Size, splash.Breath, splash.Ahead); animal.Splash = null; }
                 if (away > model.Range) continue;
                 if (animal.Manner.Sea != null && Hidden(animal.Position + Vector3.Down * herd.Shoal!.Surface, viewer + Vector3.Down * herd.Shoal.Surface, model.Box.End.Y * animal.Scale)) continue;
                 if (animal.Tied is { } knot && away < 12) _threads.Add(animal.Position, knot);

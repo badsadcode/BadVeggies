@@ -33,6 +33,8 @@ public sealed class Settlement
     public Texture2D AtlasNormal { get; }
     /// <summary>Every model with its transforms in the world, trees left out.</summary>
     public IReadOnlyDictionary<string, List<Transform3D>> Objects { get; }
+    /// <summary>What is known about some of the objects.</summary>
+    public IReadOnlyDictionary<string, Furnishing> About { get; }
     /// <summary>Trees and bushes the village wants. BadVeggies has nicer ones than BadVillages.</summary>
     public IReadOnlyList<(string Kind, Transform3D At)> Trees { get; }
 
@@ -49,14 +51,16 @@ public sealed class Settlement
 
         var objects = new Dictionary<string, List<Transform3D>>();
         var trees = new List<(string, Transform3D)>();
+        var about = new Dictionary<string, Furnishing>();
         foreach (var group in layout.RootElement.GetProperty("objects").EnumerateArray())
         {
             string model = group.GetProperty("model").GetString()!;
             var places = group.GetProperty("at").EnumerateArray().Select(Place).ToList();
             if (model.StartsWith("Tree") || model == "Bush") trees.AddRange(places.Select(p => (model, p)));
             else objects[model] = places;
+            if (group.TryGetProperty("prop", out var prop)) about[model] = Furnishing.From(Json.ParseString(prop.GetRawText()).AsGodotDictionary());
         }
-        (Objects, Trees) = (objects, trees);
+        (Objects, Trees, About) = (objects, trees, about);
         foreach (var building in layout.RootElement.GetProperty("buildings").EnumerateArray())
         {
             float[] w = [.. building.GetProperty("walls").EnumerateArray().Select(v => v.GetSingle())];

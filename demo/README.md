@@ -100,6 +100,24 @@ Every building but the windmill can be walked into: homes, barns, tavern, smithy
 
 From more than 34 m a house looks shut even if you left the door open. Trees and crops can be reached through walls. Stained glass glows, but throws no light into the room.
 
+## The villagers
+
+Twenty-one people live in the village. The smith hammers and works the bellows, the bard plays by the well and in the tavern, the
+fisher stands on the shore, and in the evening they go home, eat and sleep. They open doors for themselves, walk around whatever is in
+the way, and wave when you come close.
+
+They come from AvatarLab, and again only files are used. `make-people.ps1` exports everybody named in `people/recipe/people.json`, in
+three levels of detail; it needs Node.js and an AvatarLab checkout. Who does what, where and from which hour is a table in `Cast.cs`:
+
+```csharp
+new("miller", [
+    (6, [D("@715,615,-115", "idle_armscrossed", 60), D("Cart.3", "idle_relaxed", 30)]),
+    (18, [D("Tavern/TableSet_2#1", "sit_eat", 200)]),
+    Sleep(21.5f, "HouseF.2/Bed_1")]),
+```
+
+A place is a piece of furniture in a house, a seat at it, a door, or a spot in the open; `Places.cs` explains how to write each.
+
 ## The animals
 
 ![Cows by the tavern, sheep at the windmill, elephants and giraffes in the savanna, an Asian elephant in the rainforest, zebras](../docs/images/world-animals.jpg)
@@ -160,10 +178,11 @@ Twenty boats of ten kinds lie around the island, six of them in the bay below th
 - **Swell.** `Swell.cs` and `swell.gdshaderinc` hold the same four waves, so boats ride the water you see. There are none in the shallows and hardly any in the inlet.
 - **Bow wave and wake.** Water piles up at the bow, runs off as a V and stays white behind the stern, more so the faster you go (`wake.gdshaderinc`).
 - **Made for play, not simulated.** Boats go about twice as fast as real ones, because the island is large. They stop at the shore and at each other, and cannot sink or capsize.
+- **Splashes.** Whoever leaps throws up water where their body breaks the surface, on the way out and again on landing, and leaves rings. The nearest and biggest splashes come first; there are eight at a time.
 - **Water stays out.** The sea is not drawn inside the four nearest hulls.
 - **On board.** Low rails hold you unless you jump. The sloop has a cabin with a door, a hatch and a chest.
 
-There is no crew, no jetty and no saving where you left a boat. Animals swim straight through hulls.
+There is no crew except in the trailer, no jetty and no saving where you left a boat. Animals swim straight through hulls.
 
 `-- --shots folder --boats all` tries every boat on every course and walks about on deck, `--boats voyage` sails two of them from the village to the open sea.
 
@@ -224,10 +243,16 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `PlantLibrary.cs` | Loads the `.glb` files. Switch distances come from each node's `maxDistance` property. |
 | `PlantField.cs`, `plant.gdshaderinc` | Cells of multimeshes. The shader picks the level for every single plant and dithers the switch. Wind uses `TEXCOORD_1`. |
 | `Settlement.cs`, `building.gdshader` | The village: where it stands, what it cleared, and one multimesh per model and level. |
+| `Villagers.cs`, `Person.cs`, `Cast.cs`, `Places.cs`, `Paths.cs` | The people: who they are, what they do, where that is, and how they get there. |
+| `PersonModel.cs`, `person.gdshader` | Their meshes and movements. All movements are in one texture and the shader bends the body; it also tells skin, cloth, leather, hair and metal apart. |
+| `Trailer.cs` | Films the trailer shot by shot: `--fixed-fps 60 -- --shots folder --film all`. Needs ffmpeg. |
+| `Sparks.cs` | What flies off the anvil when the hammer lands. |
 | `Homes.cs`, `Interior.cs`, `Rays.cs` | Rooms: the near models, doors, and the light in them. |
 | `Solids.cs`, `Explorer.cs` | Walking: floors, steps, walls, ceilings and jumping. |
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
 | `Harvest.cs`, `Picker.cs` | What each plant gives and what is left of it; aiming, grabbing and the basket. |
+| `Spray.cs`, `drops.gdshader`, `splash.gdshaderinc` | Splashes, breath and the rings they leave on the water. |
+| `Shafts.cs`, `shafts.gdshader` | Shafts of sunlight under water. The bright net on the sea floor is `caustics` in `common.gdshaderinc`. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. Under water the fog turns blue-green. |
 | `water.gdshaderinc` | The sea (`water.gdshader`) and fresh water (`river.gdshader`). Refraction, reflection and foam, with `swell`, `surf` and `wake.gdshaderinc`; from below, a window onto the sky. |
 | `Textures.cs` | Ground materials painted from noise at startup. |

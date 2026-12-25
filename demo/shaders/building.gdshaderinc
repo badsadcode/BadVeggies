@@ -96,7 +96,8 @@ void light() {
 	float shade = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_shadow(world) : 1.0);
 	DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), 0.0) * shade * LIGHT_COLOR / PI;
 #ifdef CLOTH
-	DIFFUSE_LIGHT += max(-dot(NORMAL, LIGHT), 0.0) * 0.45 * shade * LIGHT_COLOR / PI; // the sun shines through sails
+	// The sun shines through sails. They would lie in their own shadow there, so only the clouds count.
+	if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += max(-dot(NORMAL, LIGHT), 0.0) * 0.45 * cloud_shadow(world) * LIGHT_COLOR / PI;
 #endif
 	SPECULAR_LIGHT += ggx(NORMAL, VIEW, LIGHT, ROUGHNESS) * shade * LIGHT_COLOR * SPECULAR_AMOUNT;
 }

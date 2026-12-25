@@ -21,6 +21,9 @@ public sealed partial class Homes : Node3D
         public required (MeshInstance3D Node, Interior.Door Door)[] Leaves;
         public float Open;
         public bool Opening;
+        /// <summary>Seconds a villager still needs the door for. They close what they opened.</summary>
+        public float Needed;
+        public bool Borrowed;
     }
 
     private readonly List<Home> _homes = [];
@@ -87,6 +90,12 @@ public sealed partial class Homes : Node3D
         {
             bool near = home.At.Origin.DistanceTo(viewer) < Range;
             if (home.House.Visible != near) { home.House.Visible = near; foreach (var (node, _) in home.Leaves) node.Visible = near; }
+            if (home.Needed > 0)
+            {
+                home.Needed -= delta;
+                if (!home.Opening) home.Opening = home.Borrowed = true;
+            }
+            else if (home.Borrowed && !Blocked(home, viewer)) home.Opening = home.Borrowed = false;
             float goal = home.Opening ? 1 : 0;
             if (home.Open == goal) continue;
             home.Open = Mathf.MoveToward(home.Open, goal, Swing * delta);
@@ -130,7 +139,14 @@ public sealed partial class Homes : Node3D
     /// <summary>Opens or closes the door last looked at.</summary>
     public void Use(Vector3 eye)
     {
-        if (_door is { } home && !(home.Opening && Blocked(home, eye))) home.Opening = !home.Opening;
+        if (_door is { } home && !(home.Opening && Blocked(home, eye))) (home.Opening, home.Borrowed) = (!home.Opening, false);
+    }
+
+    /// <summary>A villager comes to a door, or goes through it.</summary>
+    public void LetThrough(Vector3 feet)
+    {
+        foreach (var home in _homes)
+            if (home.At.Origin.DistanceSquaredTo(feet) < 200 && home.Leaves.Any(l => home.At * l.Door.At * l.Door.Leaf.GetCenter() is var d && new Vector2(d.X - feet.X, d.Z - feet.Z).Length() < 1.7f)) home.Needed = 0.8f;
     }
 
     /// <summary>For pictures and tests.</summary>
@@ -165,18 +181,20 @@ public sealed partial class Homes : Node3D
     public float Headroom(Vector3 from) => Around(from).Select(h => h.Inside.Solids.Ceiling(h.Back * from) + h.At.Origin.Y - from.Y).DefaultIfEmpty(float.PositiveInfinity).Min();
 
     /// <summary>Moves someone out of walls, furniture and doors.</summary>
-    public Vector3 PushOut(Vector3 feet)
+    /// <param name="open">How far to take the doors for open, instead of how far they are.</param>
+    public Vector3 PushOut(Vector3 feet, float? open = null)
     {
         foreach (var home in Around(feet))
         {
             var p = home.Back * feet;
             foreach (var door in home.Inside.Doors)
             {
-                if (home.Open is > 0 and < 1 || p.Y > door.At.Origin.Y + door.Leaf.End.Y || p.Y < door.At.Origin.Y - 1) continue; // a door on the move lets you through
-                var gap = Apart(door, home.Open, p);
+                float ajar = open ?? home.Open;
+                if (ajar is > 0 and < 1 || p.Y > door.At.Origin.Y + door.Leaf.End.Y || p.Y < door.At.Origin.Y - 1) continue; // a door on the move lets you through
+                var gap = Apart(door, ajar, p);
                 float d = gap.Length();
                 if (d is 0 or >= Solids.Shoulder) continue;
-                var turn = door.At.Basis * new Basis(Vector3.Up, door.OpenBy * home.Open);
+                var turn = door.At.Basis * new Basis(Vector3.Up, door.OpenBy * ajar);
                 p += turn * new Vector3(gap.X, 0, gap.Y) * ((Solids.Shoulder - d) / d);
             }
             feet = home.At * home.Inside.Solids.PushOut(p);
@@ -240,5 +258,13 @@ public sealed partial class Homes : Node3D
         foreach (var home in Around(p))
             if (home.Back * p is var local && home.Inside.Contains(local)) return home.Inside.LightAt(local, home.Open);
         return null;
+    }
+
+    /// <summary>The direction that firelight comes from.</summary>
+    public Vector3 FireFrom(Vector3 p)
+    {
+        foreach (var home in Around(p))
+            if (home.Back * p is var local && home.Inside.Contains(local)) return home.At.Basis * home.Inside.FireFrom(local);
+        return Vector3.Zero;
     }
 }

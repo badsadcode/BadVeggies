@@ -28,6 +28,9 @@ public sealed class Footing(Island island, Settlement village, Planting planting
     public bool IsFresh(float x, float z) => island.IsFresh(x, z);
     public (float X, float Z) Slope(float x, float z) => island.SlopeAt(x, z);
 
+    /// <summary>Waits until everything around a point is known. Not for the main thread.</summary>
+    public void Learn(float x, float z) => At(Key(new Vector3(x, z, 0))).Wait();
+
     /// <summary>Whether everything around a point is known already. Asking gets it started.</summary>
     public bool Knows(float x, float z) => At(Key(new Vector3(x, z, 0))).IsCompleted;
 

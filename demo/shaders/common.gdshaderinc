@@ -22,9 +22,35 @@ float cloud_coverage(vec2 xz, float lod) {
 	return smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.32, shape);
 }
 
+// The way to the sun as seen from under water, where its light comes in steeper.
+vec3 under_sun() {
+	vec2 flat_part = sun_direction.xz / 1.33;
+	return vec3(flat_part.x, sqrt(max(1.0 - dot(flat_part, flat_part), 0.05)), flat_part.y);
+}
+
+// The net of light that waves throw on whatever lies below them. 1 on average.
+float caustics(vec3 world) {
+	float down = -world.y;
+	vec3 sun = under_sun();
+	vec2 p = (world.xz + sun.xz / sun.y * down) * 1.5;
+	p = mod(p, TAU) - 250.0;
+	vec2 i = p;
+	float c = 1.0, t = wind_time * 0.7;
+	for (int n = 0; n < 4; n++) {
+		float s = t * (1.0 - 3.5 / float(n + 1));
+		i = p + vec2(cos(s - i.x) + sin(s + i.y), sin(s - i.y) + cos(s + i.x));
+		c += 1.0 / length(vec2(p.x / (sin(i.x + s) / 0.005), p.y / (cos(i.y + s) / 0.005)));
+	}
+	c = pow(abs(1.17 - pow(c / 4.0, 1.4)), 8.0);
+	// Sharp where it is shallow, washed out in the deep, and gone when the sun is.
+	float shows = smoothstep(0.15, 0.9, down) * exp(-down * 0.03) * smoothstep(0.05, 0.3, sun_direction.y);
+	return mix(1.0, 0.45 + 4.2 * min(c, 1.5), shows);
+}
+
 float cloud_shadow(vec3 world) {
 	vec3 d = sun_direction / max(sun_direction.y, 0.08);
-	return 1.0 - 0.8 * cloud_coverage(world.xz + d.xz * (CLOUD_BASE + 250.0 - world.y), 1.0);
+	float net = world.y < -0.15 && distance(world, viewer) < 90.0 ? mix(caustics(world), 1.0, smoothstep(45.0, 90.0, distance(world, viewer))) : 1.0;
+	return net * (1.0 - 0.8 * cloud_coverage(world.xz + d.xz * (CLOUD_BASE + 250.0 - world.y), 1.0));
 }
 
 // Broad colour drift over the land. Ground and grass both use it, so they agree.

@@ -3,6 +3,7 @@
 #include "swell.gdshaderinc"
 #include "surf.gdshaderinc"
 #include "wake.gdshaderinc"
+#include "splash.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -52,6 +53,7 @@ void vertex() {
 	// Far away the sheet is too coarse for surf. There only its light and foam are drawn.
 	if (dist < 170.0) VERTEX.y += surf(VERTEX.xz, shore_at(VERTEX.xz), bed, foam) * (1.0 - smoothstep(90.0, 170.0, dist));
 	if (dist < 170.0) for (int i = 0; i < 4; i++) VERTEX.y += bow_wave(i, in_ship(i, flat_water).xz, white);
+	if (dist < 170.0) VERTEX.y += splash(flat_water.xz, white);
 	world = VERTEX;
 }
 
@@ -127,6 +129,11 @@ void fragment() {
 	vec2 slope = wave_slope(world.xz) * strength + swell(world.xz).yz * share;
 	float broad = texture(waves, world.xz / 5.3 + wind_time * 0.02).b, fine = texture(waves, world.zx / 1.4 - wind_time * 0.03).b;
 	float stirred = wash(broad, fine, slope);
+	if (splash_count > 0 && dist < 500.0) {
+		float white, other, here = splash(world.xz, white);
+		slope += (vec2(splash(world.xz + vec2(0.06, 0.0), other), splash(world.xz + vec2(0.0, 0.06), other)) - here) / 0.06;
+		stirred = max(stirred, smoothstep(0.0, 0.25, white) * smoothstep(0.0, 0.34, broad * 0.35 + fine * 0.65 - mix(0.62, 0.12, white)) * 0.95);
+	}
 	vec4 shore = shore_at(world.xz);
 	float bed_here = land_height(height_map, world_width, world.xz);
 	vec2 breakers = vec2(0.0), unused;
@@ -229,7 +236,7 @@ void fragment() {
 }
 
 void light() {
-	float shade = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_shadow(world) : 1.0);
+	float shade = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_shadow(vec3(world.x, max(world.y, 0.0), world.z)) : 1.0);
 	DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), 0.0) * shade * LIGHT_COLOR / PI;
 	SPECULAR_LIGHT += ggx(NORMAL, VIEW, LIGHT, max(ROUGHNESS, 0.12)) * shade * LIGHT_COLOR * SPECULAR_AMOUNT;
 }
