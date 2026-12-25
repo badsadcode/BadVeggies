@@ -1,0 +1,983 @@
+{
+  "format": "badshipyard",
+  "version": 1,
+  "name": "Log raft",
+  "model": "log_raft.glb",
+  "axes": "metres, \u002BY up, bow \u002BZ, port \u002BX, waterline Y=0",
+  "size": {
+    "length": 5.0252,
+    "beam": 3.0151,
+    "draft": 0.29,
+    "freeboard": 0.1414
+  },
+  "levels": [
+    {
+      "model": "log_raft.glb",
+      "triangles": 3152,
+      "until": 12.563
+    },
+    {
+      "model": "log_raft_lod1.glb",
+      "triangles": 444,
+      "until": 40.2015
+    },
+    {
+      "model": "log_raft_lod2.glb",
+      "triangles": 152,
+      "until": 201.0076
+    }
+  ],
+  "collision": {
+    "model": "log_raft_collision.glb",
+    "walk": "walk",
+    "blocks": 5,
+    "person": {
+      "height": 1.8,
+      "radius": 0.25,
+      "step": 0.35
+    }
+  },
+  "physics": {
+    "mass": 3232.9104,
+    "centreOfGravity": [
+      0,
+      -0.0486,
+      0
+    ],
+    "centreOfBuoyancy": [
+      0,
+      -0.13,
+      0
+    ],
+    "inertia": [
+      5102.4478,
+      5357.5698,
+      4243.9307
+    ],
+    "displacement": 3.1541,
+    "metacentricHeight": 2.8323,
+    "waterline": {
+      "height": 0,
+      "length": 5.0292,
+      "beam": 3.0151
+    },
+    "buoyancy": [
+      {
+        "id": "buoyancy_port_1",
+        "position": [
+          0.7538,
+          -0.26,
+          -1.2573
+        ],
+        "area": 3.0327,
+        "height": 0.4014
+      },
+      {
+        "id": "buoyancy_starboard_1",
+        "position": [
+          -0.7538,
+          -0.26,
+          -1.2573
+        ],
+        "area": 3.0327,
+        "height": 0.4014
+      },
+      {
+        "id": "buoyancy_port_2",
+        "position": [
+          0.7538,
+          -0.26,
+          1.2573
+        ],
+        "area": 3.0327,
+        "height": 0.4014
+      },
+      {
+        "id": "buoyancy_starboard_2",
+        "position": [
+          -0.7538,
+          -0.26,
+          1.2573
+        ],
+        "area": 3.0327,
+        "height": 0.4014
+      }
+    ],
+    "waterCutOut": {
+      "aft": -2.5126,
+      "fore": 2.5126,
+      "heights": [
+        -0.26,
+        -0.2266,
+        -0.1931,
+        -0.1597,
+        -0.1262,
+        -0.0928,
+        -0.0593,
+        -0.0259,
+        0.0076,
+        0.041,
+        0.0745,
+        0.1079,
+        0.1414
+      ],
+      "halfWidths": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    }
+  },
+  "parts": [
+    {
+      "id": "hull",
+      "type": "hull",
+      "label": "Raft",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "boarding_port",
+      "type": "boarding",
+      "label": "Port side",
+      "position": [
+        1.5076,
+        0.1414,
+        0.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Board",
+        "stand": [
+          0,
+          0.2714,
+          0.5
+        ],
+        "look": [
+          1.5076,
+          0,
+          0.5
+        ],
+        "facing": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "boarding_starboard",
+      "type": "boarding",
+      "label": "Starboard side",
+      "position": [
+        -1.5076,
+        0.1414,
+        0.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Board",
+        "stand": [
+          0,
+          0.2714,
+          0.5
+        ],
+        "look": [
+          -1.5076,
+          0,
+          0.5
+        ],
+        "facing": [
+          -1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "rudder",
+      "type": "rudder",
+      "label": "Swivel",
+      "position": [
+        0,
+        1.0714,
+        -2.2126
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "sweep",
+      "type": "oar",
+      "label": "Sweep oar",
+      "parent": "rudder",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        -0.2034,
+        0.0432,
+        0.2034,
+        0.9568
+      ],
+      "box": {
+        "min": [
+          -0.12,
+          -0.12,
+          -3.4945
+        ],
+        "max": [
+          0.12,
+          0.12,
+          1.4677
+        ]
+      },
+      "use": {
+        "verb": "Steer",
+        "stand": [
+          0.4,
+          0.2714,
+          -1.0384
+        ],
+        "look": [
+          0,
+          1.0714,
+          -2.2126
+        ],
+        "facing": [
+          -0.3225,
+          0,
+          -0.9466
+        ]
+      }
+    },
+    {
+      "id": "mooring_bow_port",
+      "type": "mooring",
+      "label": "Cleat, bow, port",
+      "position": [
+        1.2922,
+        0.1714,
+        1.7588
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          0,
+          0.2714,
+          1.7103
+        ],
+        "look": [
+          1.2922,
+          0.1714,
+          1.7588
+        ],
+        "facing": [
+          0.9993,
+          0,
+          0.0375
+        ]
+      }
+    },
+    {
+      "id": "mooring_bow_starboard",
+      "type": "mooring",
+      "label": "Cleat, bow, starboard",
+      "position": [
+        -1.2922,
+        0.1714,
+        1.7588
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          0,
+          0.2714,
+          1.7103
+        ],
+        "look": [
+          -1.2922,
+          0.1714,
+          1.7588
+        ],
+        "facing": [
+          -0.9993,
+          0,
+          0.0375
+        ]
+      }
+    },
+    {
+      "id": "mooring_stern_port",
+      "type": "mooring",
+      "label": "Cleat, stern, port",
+      "position": [
+        1.2922,
+        0.1714,
+        -2.2613
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          0,
+          0.2714,
+          -1.7103
+        ],
+        "look": [
+          1.2922,
+          0.1714,
+          -2.2613
+        ],
+        "facing": [
+          0.9199,
+          0,
+          -0.3922
+        ]
+      }
+    },
+    {
+      "id": "mooring_stern_starboard",
+      "type": "mooring",
+      "label": "Cleat, stern, starboard",
+      "position": [
+        -1.2922,
+        0.1714,
+        -2.2613
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          0,
+          0.2714,
+          -1.7103
+        ],
+        "look": [
+          -1.2922,
+          0.1714,
+          -2.2613
+        ],
+        "facing": [
+          -0.9199,
+          0,
+          -0.3922
+        ]
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "steer",
+      "label": "Sweep oar",
+      "part": "rudder",
+      "usedAt": "sweep",
+      "kind": "turn",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": -35,
+      "max": 35,
+      "rest": 0,
+      "unit": "degrees",
+      "loop": false,
+      "animation": "steer",
+      "seconds": 1.8,
+      "moves": [
+        "rudder"
+      ]
+    },
+    {
+      "id": "scull",
+      "label": "Scull",
+      "part": "sweep",
+      "usedAt": "sweep",
+      "kind": "cycle",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": 0,
+      "max": 1,
+      "rest": 0,
+      "unit": "strokes",
+      "loop": true,
+      "animation": "scull",
+      "seconds": 1.8,
+      "moves": [
+        "sweep"
+      ]
+    }
+  ],
+  "decks": [
+    {
+      "id": "floor",
+      "label": "Floor",
+      "height": 0.2714,
+      "aft": -2.0603,
+      "fore": 2.0603
+    }
+  ],
+  "recipe": {
+    "version": 1,
+    "name": "Log raft",
+    "seed": 2,
+    "variation": 0.5,
+    "hull": "raft",
+    "cover": "planks",
+    "length": 5.2,
+    "beam": 3,
+    "draft": 0.26,
+    "freeboard": 0.14,
+    "keel": 0.03,
+    "sheerBow": 0,
+    "sheerStern": 0,
+    "rockerBow": 0,
+    "rockerStern": 0,
+    "bowRake": 0,
+    "bowCurve": 1.6,
+    "sternRake": 0,
+    "transom": 0.95,
+    "bowWidth": 0.95,
+    "fullness": 0.45,
+    "bilge": 0.45,
+    "deadrise": 0.25,
+    "flare": 0.35,
+    "strakes": 6,
+    "clinker": false,
+    "layout": "open",
+    "thwarts": 0,
+    "bulwark": 0.4,
+    "headroom": 2,
+    "cabinLength": 0.3,
+    "ramps": false,
+    "awning": false,
+    "load": "cargo",
+    "cable": false,
+    "lifelines": false,
+    "rig": "none",
+    "mastHeight": 1,
+    "sailSize": 1,
+    "sailBelly": 0.5,
+    "oarPairs": 0,
+    "paddles": false,
+    "steering": "sweep",
+    "anchor": false,
+    "shields": false,
+    "figurehead": "none",
+    "look": "stylized",
+    "palette": "",
+    "sailPattern": "bySeed",
+    "hullColor": "",
+    "trimColor": "",
+    "sailColor": "",
+    "accentColor": "",
+    "weathering": 0.35,
+    "wear": 0,
+    "wreck": "none",
+    "buried": 0.3,
+    "triangleBudget": 7000
+  }
+}

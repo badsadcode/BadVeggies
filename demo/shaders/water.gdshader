@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, depth_draw_always;
 #include "common.gdshaderinc"
+#include "swell.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -12,9 +13,55 @@ uniform sampler2D height_map : filter_nearest, repeat_disable;
 uniform float world_width = 8192.0;
 uniform vec3 water_light; // colour of the deep, seen from below
 
-varying vec3 world;
+uniform float surface = 0.0;  // height of the water at the viewer
 
-void vertex() { world = VERTEX; }
+// The nearest boats: from the world into the boat (three rows each), what its inside covers (aft, fore, lowest, highest),
+// and layer of ship_inside or -1, speed, bend of the wake, half the beam.
+uniform vec4 ship_rows[12];
+uniform vec4 ship_range[4];
+uniform vec4 ship_way[4];
+uniform sampler2DArray ship_inside : filter_linear, repeat_disable; // half the width by station and height
+
+varying vec3 world;
+varying float share; // of the swell
+
+void vertex() {
+	share = swell_share(land_height(height_map, world_width, VERTEX.xz), VERTEX.xz) * (1.0 - smoothstep(500.0, 1500.0, distance(VERTEX, viewer)));
+	VERTEX.y += swell(VERTEX.xz).x * share;
+	world = VERTEX;
+}
+
+// Keeps the water out of the boats. Returns the foam they stir up.
+float wash(float lap, float fine) {
+	float foam = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec4 way = ship_way[i], range = ship_range[i];
+		if (way.x < 0.0) continue;
+		vec3 s = vec3(dot(ship_rows[i * 3], vec4(world, 1.0)), dot(ship_rows[i * 3 + 1], vec4(world, 1.0)), dot(ship_rows[i * 3 + 2], vec4(world, 1.0)));
+		float speed = abs(way.y), pace = clamp(speed / 6.0, 0.0, 1.0);
+		if (abs(s.x) > way.w * 2.0 + 40.0 || s.z > range.y + 2.0 || s.z < range.x - 90.0) continue;
+		vec2 at = vec2((s.z - range.x) / (range.y - range.x), (s.y - range.z) / (range.w - range.z));
+		vec2 cells = vec2(textureSize(ship_inside, 0).xy);
+		float room = textureLod(ship_inside, vec3((clamp(at, 0.0, 1.0) * (cells - 1.0) + 0.5) / cells, way.x), 0.0).r;
+		if (at.x > 0.0 && at.x < 1.0 && at.y < 1.0 && abs(s.x) < room) discard;
+		// Along the hull, most of it at the bow.
+		if (at.x > 0.0 && at.x < 1.0) {
+			float off = abs(s.x) - room, broad = 0.12 + pace * (0.25 + 1.1 * (1.0 - at.x));
+			foam = max(foam, (1.0 - smoothstep(0.0, broad, off)) * (0.2 + pace * 0.8) * smoothstep(0.35, 0.6, fine * 0.6 + lap * 0.4 + 0.12 * pace) * smoothstep(0.0, 0.14, at.x));
+		}
+		// Behind it a trail that widens and fades, with two arms.
+		float behind = range.x + 2.2 - s.z;
+		if (behind > 0.0 && speed > 0.3) {
+			float x = abs(s.x - way.z * behind * behind * 0.5), wide = way.w * 0.7 + behind * 0.13;
+			float fade = exp(-behind / (3.0 + speed * 5.0)) * pace;
+			float trail = 1.0 - smoothstep(wide * 0.25, wide, x), arm = 1.0 - smoothstep(0.0, 0.35 + behind * 0.03, abs(x - wide));
+			// Whole near the boat, then torn to patches.
+			float torn = smoothstep(0.0, 0.34, lap * 0.6 + fine * 0.4 - mix(0.6, 0.3, fade));
+			foam = max(foam, clamp(trail * 0.6 + arm * 0.7, 0.0, 1.0) * sqrt(fade) * torn * 0.7 * smoothstep(0.0, 2.5, behind));
+		}
+	}
+	return min(foam, 1.0);
+}
 
 vec2 wave_slope(vec2 p) {
 	vec2 s = texture(waves, p / 9.0 + wind_time * vec2(0.030, 0.014)).rg - 0.5;
@@ -32,11 +79,12 @@ void fragment() {
 	float dist = distance(world, viewer);
 	float gust = texture(cloud_map, world.xz / 900.0 - wind_time * 0.002).g;
 	float strength = mix(0.10, 0.30, smoothstep(0.3, 0.65, gust)) / (1.0 + dist / 900.0);
-	vec2 slope = wave_slope(world.xz) * strength;
+	vec2 slope = wave_slope(world.xz) * strength + swell(world.xz).yz * share;
+	float stirred = wash(texture(waves, world.xz / 5.3 + wind_time * 0.02).b, texture(waves, world.zx / 1.4 - wind_time * 0.03).b);
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 
-	if (viewer.y < 0.0) {
+	if (viewer.y < surface) {
 		// Looking up from below: a round window onto the sky and shore, and around it the deep mirrored.
 		vec3 up = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope.x * 1.6, 1.0, -slope.y * 1.6)), 0.0)).xyz);
 		float steep = clamp(dot(-VIEW, up), 0.0, 1.0);
@@ -70,6 +118,7 @@ void fragment() {
 	float foam = shallow * smoothstep(0.52, 0.8, lap * (0.6 + shallow * 0.6));
 	// No surf in the inlet or on the ponds of the swamp.
 	foam *= mix(0.12, 1.0, smoothstep(2000.0, 2300.0, length(world.xz)) * smoothstep(220.0, 300.0, distance(world.xz, vec2(2970.0, -430.0))));
+	foam = max(foam, stirred);
 	ALBEDO = mix(ALBEDO, vec3(0.75), foam);
 	EMISSION *= 1.0 - foam;
 

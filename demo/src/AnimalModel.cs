@@ -20,7 +20,7 @@ public sealed record AnimalLevel(ArrayMesh Mesh, float From, float To);
 public sealed class AnimalModel
 {
     /// <summary>Everything the demo plays. Attacks and deaths are in the files, but nobody here fights.</summary>
-    private static readonly string[] Played = ["Idle", "Walk", "Trot", "Run", "Eat", "Look", "Fly", "Glide", "TakeOff", "Land", "Swim", "Crow", "Trumpet", "Croak", "Roost"];
+    private static readonly string[] Played = ["Idle", "Walk", "Trot", "Run", "Eat", "Look", "Fly", "Glide", "TakeOff", "Land", "Swim", "Crow", "Trumpet", "Croak", "Roost", "Dangle", "Bark", "Dash", "Leap"];
 
     public required string Name { get; init; }
     public required IReadOnlyList<AnimalLevel> Levels { get; init; }
@@ -120,8 +120,11 @@ public sealed class AnimalModel
                 {
                     AddSurface(mesh, part);
                     if (levels.Count == 0) (box, range) = (mesh.GetAabb(), Math.Clamp(mesh.GetAabb().Size[(int)mesh.GetAabb().GetLongestAxisIndex()] * 220, clips.ContainsKey("Fly") ? 70 : 25, 460));
-                    bool cutout = root.GetProperty("materials")[part.GetProperty("material").GetInt32()].TryGetProperty("alphaMode", out _);
+                    var surface = root.GetProperty("materials")[part.GetProperty("material").GetInt32()];
+                    bool cutout = surface.TryGetProperty("alphaMode", out _);
                     var material = new ShaderMaterial { Shader = ShaderFor(cutout && fur != null) };
+                    // Wet and polished skins shine. A dry coat says 0.85, which is a little duller than fur looks in this light.
+                    material.SetShaderParameter("roughness", Math.Min(surface.GetProperty("pbrMetallicRoughness").GetProperty("roughnessFactor").GetSingle(), 0.8f));
                     material.SetShaderParameter("poses", poses);
                     material.SetShaderParameter("clips", starts);
                     material.SetShaderParameter("shown_from", from);

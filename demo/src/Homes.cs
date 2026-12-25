@@ -212,6 +212,28 @@ public sealed partial class Homes : Node3D
         return lofts;
     }
 
+    /// <summary>For each of the other houses, places at the ceiling near the walls of its rooms.</summary>
+    public List<List<Vector3>> Corners()
+    {
+        var corners = new List<List<Vector3>>();
+        foreach (var home in _homes.Where(h => !h.Model.StartsWith("Barn") && h.Model != "Chapel"))
+        {
+            var found = new List<Vector3>();
+            foreach (var room in home.Inside.Rooms)
+                for (int i = 0; i < 12; i++)
+                {
+                    // Around the room, a hand's breadth or two from the wall.
+                    float turn = i * MathF.Tau / 12, x = MathF.Sin(turn), z = MathF.Cos(turn), wide = 1 / Math.Max(Math.Abs(x), Math.Abs(z));
+                    var p = room.Middle + new Vector3(x * wide * (room.Half.X - 0.4f), 1, z * wide * (room.Half.Y - 0.4f));
+                    // Only where nothing stands in the way below.
+                    float ceiling = home.Inside.Solids.Ceiling(p);
+                    if (ceiling > room.Middle.Y + 1.9f && ceiling < room.Middle.Y + 4) found.Add(home.At * (p with { Y = ceiling }));
+                }
+            if (found.Count > 0) corners.Add(found);
+        }
+        return corners;
+    }
+
     /// <summary>The share of daylight and the firelight at a point in a room, or null under the open sky.</summary>
     public (float Day, float Fire)? LightAt(Vector3 p)
     {

@@ -53,7 +53,7 @@ The island has one water level, so there is no lake or river above the sea. The 
 | Northern and western coast | kelp forests, bladderwrack, red algae, sea lettuce, eelgrass |
 
 Weeds shrink to fit the depth and are left out where they would stick out of the water. Submerged plants are drawn up to
-80 m (kelp 120 m), since water hides anything beyond. You can dive, but only while flying; on foot you wade in to the chest.
+80 m (kelp 120 m), since water hides anything beyond. You can dive, but only while flying; on foot you wade in and then swim at the surface.
 
 ## The village
 
@@ -91,7 +91,7 @@ From more than 34 m a house looks shut even if you left the door open. Trees and
 
 ![Cows by the tavern, sheep at the windmill, elephants and giraffes in the savanna, an Asian elephant in the rainforest, zebras](../docs/images/world-animals.jpg)
 
-About 5,700 animals of 81 kinds live here, each where it belongs: bison, boar, deer and wolves around the inlet, elk and bears
+About 31,000 animals of 118 kinds live here, most of them in the sea, each where it belongs: bison, boar, deer and wolves around the inlet, elk and bears
 among the redwoods, elephants, giraffes and lions in the savanna, ibex in the mountains, crocodiles, ducks and gulls at the water.
 The village keeps cows, sheep, horses, goats, pigs, hens, geese, two dogs and three cats.
 They are [BadWildlife](https://github.com/badsadcode/BadWildlife) exports, and again only files are used.
@@ -110,11 +110,48 @@ Frogs sit by the water and drift in it with their legs out, toads and dart frogs
 in trees and under the beams of the chapel and some barns. They leave around sunset and come home one by one at dawn. Chop their tree and they move to another.
 `Wind.cs` repeats the wind of the plant shader, so that a bat stays on its branch when it sways. They are as small as real ones, so look closely.
 
+![An orca and a sailfish leaping, sea lions, koi, clownfish, salmon in the kelp, hammerheads, and two spiders on their threads](../docs/images/world-sea-spiders.jpg)
+
+The sea is full too. Clownfish, angelfish and rays live on the coral side of the island, salmon, belugas and orcas on the kelp side, koi, pike and
+catfish in the inlet, and piranhas in the one deep pond of the swamp. Sharks, dolphins and whales swim farther out. Dolphins and whales come up to breathe, and
+whoever can leap does so now and then. Seals, sea lions, walruses and elephant seals lie on the northern and western beaches. Fly under water (F, then Q) to meet the rest.
+
+- **Shoals.** `Swimming.cs` lets one point wander through water that is deep enough, and the fish keep a place around it. What the murk hides is not drawn, and most of it is not moved either.
+- **Spiders.** Garden spiders and black widows hang on threads from branches, house spiders from the ceilings of the village. Come close and they climb up. Tarantulas, wolf and jumping spiders walk. All are life-size, so most are easy to miss.
+
+Nobody hunts: sharks and tuna ignore each other. Leaping animals pass through each other, and seals don't fish.
+
 Bats leave a barn straight through the roof. Birds and bats may fly through a treetop, a chopped tree still gets walked around until you have been away, and the tall savanna grass hides whatever is small.
 
 To change an animal, edit its recipe in `animals/recipes` and run `make-animals.ps1`; it needs the BadWildlife repository next to this one.
-`-- --shots folder --animals census` counts everybody and looks for animals stuck in trees or walls, `--animals wild` photographs every kind at home (`--hour 20` for the night shift),
+`-- --shots folder --animals census` counts everybody and looks for animals stuck in trees or walls, `--animals wild` photographs every kind at home (`--hour 20` for the night shift), `--animals leaps` waits for those that come out of the water,
 and `--animals none` leaves them out, to measure what they cost.
+
+## The boats
+
+![A sloop and a longship under sail, the bay below the village, on board a knarr, a rowboat in the shallows, and a fishing boat](../docs/images/world-boats.jpg)
+
+Twenty boats of ten kinds lie around the island, six of them in the bay below the village. They come from [BadShipyard](https://github.com/badsadcode/BadShipyard);
+`make-boats.ps1` makes them again from `boats/recipes/`. Swim or wade to one and press E to climb aboard, then E again at the helm.
+
+| Key | At the helm |
+|---|---|
+| W S | More or less sail; in a boat without sails, row ahead or back |
+| A D | Steer |
+| Space | Row, on ships with both sails and oars |
+| V | Look from outside |
+| E | Let go. She sails on while you walk about |
+| X | Go ashore |
+
+- **Wind.** It always blows from the north-west, as the trees show. Nobody sails straight into it, and square sails want it from the side or behind. Sails trim themselves.
+- **Swell.** `Swell.cs` and `swell.gdshaderinc` hold the same four waves, so boats ride the water you see. There are none in the shallows and hardly any in the inlet.
+- **Made for play, not simulated.** Boats go about twice as fast as real ones, because the island is large. They stop at the shore and at each other, and cannot sink or capsize.
+- **Water stays out.** The sea is not drawn inside the four nearest hulls.
+- **On board.** Low rails hold you unless you jump. The sloop has a cabin with a door, a hatch and a chest.
+
+There is no crew, no jetty and no saving where you left a boat. Animals swim straight through hulls.
+
+`-- --shots folder --boats all` tries every boat on every course and walks about on deck, `--boats voyage` sails two of them from the village to the open sea.
 
 ## Crops and vines
 

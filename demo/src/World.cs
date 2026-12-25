@@ -31,6 +31,9 @@ public sealed partial class World : Node3D
 	private HouseTour? _houseTour;
 	private Wildlife _wildlife = null!;
 	private AnimalTour? _animalTour;
+	private Spray _spray = null!;
+	private Fleet _fleet = null!;
+	private BoatTour? _boatTour;
 	private Settlement _settlement = null!;
 	private readonly Label _basket = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, GrowHorizontal = Control.GrowDirection.Begin, GrowVertical = Control.GrowDirection.Begin };
 	private volatile string _progress = "";
@@ -96,7 +99,11 @@ public sealed partial class World : Node3D
 		var water = _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
 		water.SetShaderParameter("waves", ImageTexture.CreateFromImage(waves));
 		water.SetShaderParameter("height_map", _terrain.HeightMap);
-		AddChild(_water = new MeshInstance3D { Mesh = new PlaneMesh { Size = new Vector2(48000, 48000), SubdivideWidth = 24, SubdivideDepth = 24 }, MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+		AddChild(_water = new MeshInstance3D { Mesh = Swell.Sheet(24000), MaterialOverride = water, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+
+		AddChild(_fleet = new Fleet(island, _explorer, water));
+		_explorer.Fleet = _fleet;
+		if (Capture.Option("--boats") is { } boats && Capture.Option("--shots") is { } log) _boatTour = new BoatTour(log, boats);
 
 		var planting = _planting = new Planting(island, village, Seed, Quality);
 		var garden = new WaterGarden(island, Seed, Quality);
@@ -120,8 +127,10 @@ public sealed partial class World : Node3D
 			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		if (Capture.Option("--houses") is { } houses && Capture.Option("--shots") is { } rooms)
 			_houseTour = new HouseTour(rooms, houses, float.Parse(Capture.Option("--hour") ?? "15", System.Globalization.CultureInfo.InvariantCulture));
-		_wildlife = new Wildlife(scenario, new Footing(island, village, planting, rocks), Seed, Quality * 2.6f, _homes.Lofts(), p => _homes.LightAt(p)?.Day);
+		_wildlife = new Wildlife(scenario, new Footing(island, village, planting, rocks), Seed, Quality * 2.6f, _homes.Lofts(), _homes.Corners(), p => _homes.LightAt(p)?.Day);
 		_explorer.Crowd = _wildlife.PushOut;
+		AddChild(_spray = new Spray());
+		_wildlife.Splashed = _spray.Burst;
 		_wildlife.Away = Capture.Option("--animals") == "none"; // to measure what they cost
 		if (Capture.Option("--animals") is { } animals and not "none" && Capture.Option("--shots") is { } zoo) _animalTour = new AnimalTour(zoo, animals);
 		_settlement = village;
@@ -133,8 +142,12 @@ public sealed partial class World : Node3D
 		if (_island == null) { _text.Text = "BadVeggies World\n\n" + _progress; return; }
 		float step = Math.Min((float)delta, 0.1f);
 		_frame++;
-		if (_capture == null) _explorer.Move(step);
-		_atmosphere.Depth = Math.Max(-_explorer.GlobalPosition.Y, 0);
+		if (_boatTour == null) _fleet.Update(step);
+		if (_capture == null && !_fleet.AtHelm) _explorer.Move(step);
+		float surface = Swell.At(_island, _explorer.GlobalPosition.X, _explorer.GlobalPosition.Z);
+		_atmosphere.Depth = Math.Max(surface - _explorer.GlobalPosition.Y, 0);
+		_waterMaterial.SetShaderParameter("surface", surface);
+		_water.Position = _explorer.GlobalPosition with { Y = 0 };
 		_atmosphere.Room = _homes.LightAt(_explorer.GlobalPosition);
 		_atmosphere.Advance(step);
 		_waterMaterial.SetShaderParameter("water_light", _atmosphere.WaterLight);
@@ -160,17 +173,20 @@ public sealed partial class World : Node3D
 			if (_pickTour != null) { _basket.Text = _picker.Basket; _pickTour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _farm, _picker, _lumber, _pickings, settled); return; }
 			if (_animalTour != null) { _animalTour.Step(GetViewport(), _explorer, _atmosphere, _island, _wildlife, settled); return; }
 			if (_houseTour != null) { _houseTour.Step(GetViewport(), _explorer, _atmosphere, _island, _settlement, _homes, settled); return; }
+			if (_boatTour != null) { _boatTour.Step(GetViewport(), _explorer, _atmosphere, _island, _fleet, settled); return; }
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
 		}
-		if (!_explorer.Gliding) { _lumber.Work(step); _picker.Work(step); _homes.Look(viewer, -_explorer.GlobalBasis.Z); }
-		_hint.Text = _explorer.Gliding || _help == 0 ? "" : string.Join("\n", ((string[])[_explorer.Flying ? "" : _homes.Hint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
+		_fleet.Reach();
+		if (!_explorer.Gliding && !_fleet.AtHelm) { _lumber.Work(step); _picker.Work(step); _homes.Look(viewer, -_explorer.GlobalBasis.Z); }
+		_hint.Text = _help == 0 ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _explorer.Flying ? "" : _homes.Hint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
 		_basket.Text = _help == 0 ? "" : _picker.Basket;
 		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
 	}
 
 	private void Visit(Viewpoint spot)
 	{
+		_fleet.Leave();
 		_explorer.Place(spot.Resolve(_island!), spot.Yaw, spot.Pitch);
 		_explorer.Flying = spot.Above is > 3 or < 0;
 		_explorer.Gliding = false;
@@ -184,7 +200,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -201,9 +217,11 @@ public sealed partial class World : Node3D
 				if (Input.MouseMode == Input.MouseModeEnum.Captured) Input.MouseMode = Input.MouseModeEnum.Visible;
 				else GetTree().Quit();
 				break;
-			case Key.E when !_explorer.Flying: _homes.Use(_explorer.GlobalPosition); break;
-			case Key.F: _explorer.Flying = !_explorer.Flying; _explorer.Gliding = false; break;
-			case Key.G: _explorer.Gliding = !_explorer.Gliding; _explorer.Flying = true; break;
+			case Key.E when !_explorer.Flying: if (!_fleet.Use()) _homes.Use(_explorer.GlobalPosition); break;
+			case Key.X: _fleet.GoAshore(); break;
+			case Key.V: _fleet.LookFromOutside(); break;
+			case Key.F: _fleet.Leave(); _explorer.Flying = !_explorer.Flying; _explorer.Gliding = false; break;
+			case Key.G: _fleet.Leave(); _explorer.Gliding = !_explorer.Gliding; _explorer.Flying = true; break;
 			case Key.T: _atmosphere.Speed = _atmosphere.Speed > 0 ? 0 : 0.1f; break;
 			case Key.C: _atmosphere.CloudCover = _atmosphere.CloudCover > 0.65f ? 0.2f : _atmosphere.CloudCover + 0.1f; break;
 			case Key.H: _help = (_help + 1) % 3; break;

@@ -1,0 +1,1642 @@
+{
+  "format": "badshipyard",
+  "version": 1,
+  "name": "Knarr",
+  "model": "knarr.glb",
+  "axes": "metres, \u002BY up, bow \u002BZ, port \u002BX, waterline Y=0",
+  "size": {
+    "length": 14.9789,
+    "beam": 5.0284,
+    "draft": 1.13,
+    "freeboard": 1.1611
+  },
+  "levels": [
+    {
+      "model": "knarr.glb",
+      "triangles": 8324,
+      "until": 37.4473
+    },
+    {
+      "model": "knarr_lod1.glb",
+      "triangles": 1546,
+      "until": 119.8314
+    },
+    {
+      "model": "knarr_lod2.glb",
+      "triangles": 642,
+      "until": 599.1572
+    }
+  ],
+  "collision": {
+    "model": "knarr_collision.glb",
+    "walk": "walk",
+    "blocks": 5,
+    "person": {
+      "height": 1.8,
+      "radius": 0.25,
+      "step": 0.35
+    }
+  },
+  "physics": {
+    "mass": 15783.8154,
+    "centreOfGravity": [
+      0,
+      0.0158,
+      -0.141
+    ],
+    "centreOfBuoyancy": [
+      0,
+      -0.3395,
+      -0.141
+    ],
+    "inertia": [
+      221336.7969,
+      232403.6406,
+      57629.6758
+    ],
+    "displacement": 15.3988,
+    "metacentricHeight": 1.6326,
+    "waterline": {
+      "height": 0,
+      "length": 11.0996,
+      "beam": 4.2238
+    },
+    "buoyancy": [
+      {
+        "id": "buoyancy_port_1",
+        "position": [
+          0.4905,
+          -0.3382,
+          -3.5504
+        ],
+        "area": 1.705,
+        "height": 1.6861
+      },
+      {
+        "id": "buoyancy_starboard_1",
+        "position": [
+          -0.4905,
+          -0.3382,
+          -3.5504
+        ],
+        "area": 1.705,
+        "height": 1.6861
+      },
+      {
+        "id": "buoyancy_port_2",
+        "position": [
+          0.9737,
+          -0.6042,
+          -1.4316
+        ],
+        "area": 5.3104,
+        "height": 1.7856
+      },
+      {
+        "id": "buoyancy_starboard_2",
+        "position": [
+          -0.9737,
+          -0.6042,
+          -1.4316
+        ],
+        "area": 5.3104,
+        "height": 1.7856
+      },
+      {
+        "id": "buoyancy_port_3",
+        "position": [
+          0.9885,
+          -0.604,
+          1.064
+        ],
+        "area": 5.4048,
+        "height": 1.7731
+      },
+      {
+        "id": "buoyancy_starboard_3",
+        "position": [
+          -0.9885,
+          -0.604,
+          1.064
+        ],
+        "area": 5.4048,
+        "height": 1.7731
+      },
+      {
+        "id": "buoyancy_port_4",
+        "position": [
+          0.527,
+          -0.3307,
+          3.2036
+        ],
+        "area": 1.9647,
+        "height": 1.6139
+      },
+      {
+        "id": "buoyancy_starboard_4",
+        "position": [
+          -0.527,
+          -0.3307,
+          3.2036
+        ],
+        "area": 1.9647,
+        "height": 1.6139
+      }
+    ],
+    "waterCutOut": {
+      "aft": -7.4895,
+      "fore": 7.4895,
+      "heights": [
+        -0.95,
+        -0.6842,
+        -0.4185,
+        -0.1527,
+        0.1131,
+        0.3788,
+        0.6446,
+        0.9104,
+        1.1761,
+        1.4419,
+        1.7077,
+        1.9734,
+        2.2392
+      ],
+      "halfWidths": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.175,
+          0.4222,
+          0.6663,
+          0.8702,
+          1.0161,
+          1.1026,
+          1.1388,
+          1.1424,
+          1.1197,
+          1.0521,
+          0.9276,
+          0.7434,
+          0.5106,
+          0.2586,
+          0.0346,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.1078,
+          0.3418,
+          0.6387,
+          0.9418,
+          1.2069,
+          1.4115,
+          1.5507,
+          1.6308,
+          1.6639,
+          1.6672,
+          1.6465,
+          1.5844,
+          1.4674,
+          1.287,
+          1.0432,
+          0.7509,
+          0.4457,
+          0.1815,
+          0.0115,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0.1232,
+          0.3662,
+          0.6831,
+          1.0167,
+          1.3195,
+          1.5651,
+          1.7458,
+          1.8652,
+          1.9326,
+          1.9603,
+          1.9634,
+          1.9478,
+          1.8985,
+          1.8026,
+          1.6494,
+          1.4327,
+          1.1541,
+          0.8306,
+          0.4997,
+          0.2167,
+          0.0338,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0.0086,
+          0.1739,
+          0.4393,
+          0.7634,
+          1.0963,
+          1.3993,
+          1.6512,
+          1.8454,
+          1.9843,
+          2.0748,
+          2.1258,
+          2.1473,
+          2.1505,
+          2.1414,
+          2.1095,
+          2.0444,
+          1.9367,
+          1.7782,
+          1.5635,
+          1.2929,
+          0.977,
+          0.6424,
+          0.3329,
+          0.0985,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0.1825,
+          0.458,
+          0.785,
+          1.1178,
+          1.4225,
+          1.6805,
+          1.8858,
+          2.0399,
+          2.1483,
+          2.2182,
+          2.2574,
+          2.274,
+          2.2769,
+          2.2716,
+          2.2503,
+          2.2049,
+          2.1273,
+          2.01,
+          1.8463,
+          1.6314,
+          1.3648,
+          1.0541,
+          0.7197,
+          0.3979,
+          0.1349,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0.153,
+          0.4325,
+          0.7617,
+          1.097,
+          1.4064,
+          1.6723,
+          1.8887,
+          2.0566,
+          2.1804,
+          2.2664,
+          2.3212,
+          2.3516,
+          2.3645,
+          2.3668,
+          2.3637,
+          2.3493,
+          2.3168,
+          2.2595,
+          2.1709,
+          2.0444,
+          1.8741,
+          1.6558,
+          1.3886,
+          1.0785,
+          0.7427,
+          0.4131,
+          0.1338,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0.0868,
+          0.366,
+          0.6983,
+          1.0397,
+          1.3579,
+          1.6349,
+          1.8642,
+          2.0463,
+          2.185,
+          2.2859,
+          2.3551,
+          2.3985,
+          2.4222,
+          2.4319,
+          2.4337,
+          2.4318,
+          2.422,
+          2.3984,
+          2.3553,
+          2.2868,
+          2.1872,
+          2.0505,
+          1.8713,
+          1.6456,
+          1.3725,
+          1.0573,
+          0.7158,
+          0.3785,
+          0.0893,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0.2573,
+          0.5936,
+          0.9454,
+          1.2775,
+          1.5701,
+          1.8158,
+          2.0142,
+          2.1689,
+          2.285,
+          2.3682,
+          2.4243,
+          2.4589,
+          2.4757,
+          2.4819,
+          2.4829,
+          2.482,
+          2.4762,
+          2.4606,
+          2.4275,
+          2.3737,
+          2.2936,
+          2.1818,
+          2.0327,
+          1.8411,
+          1.6031,
+          1.3178,
+          0.9905,
+          0.6374,
+          0.2904,
+          0,
+          0
+        ],
+        [
+          0,
+          0.1016,
+          0.4417,
+          0.8084,
+          1.1607,
+          1.4751,
+          1.7422,
+          1.9606,
+          2.1117,
+          2.2309,
+          2.3216,
+          2.3877,
+          2.4329,
+          2.4611,
+          2.4761,
+          2.4819,
+          2.4829,
+          2.4822,
+          2.4769,
+          2.4628,
+          2.4359,
+          2.3922,
+          2.328,
+          2.2394,
+          2.1228,
+          1.9744,
+          1.7819,
+          1.525,
+          1.2196,
+          0.8717,
+          0.4996,
+          0.14,
+          0
+        ],
+        [
+          0,
+          0.2309,
+          0.6166,
+          0.9971,
+          1.3419,
+          1.5969,
+          1.8111,
+          1.988,
+          2.1312,
+          2.2441,
+          2.3301,
+          2.3927,
+          2.4355,
+          2.4622,
+          2.4764,
+          2.482,
+          2.4829,
+          2.4822,
+          2.4772,
+          2.4639,
+          2.4384,
+          2.3971,
+          2.3363,
+          2.2525,
+          2.1421,
+          2.0016,
+          1.8277,
+          1.6169,
+          1.3658,
+          1.0658,
+          0.6856,
+          0.2854,
+          0
+        ],
+        [
+          0,
+          0.3492,
+          0.7574,
+          1.0921,
+          1.381,
+          1.6274,
+          1.8344,
+          2.0055,
+          2.1439,
+          2.2529,
+          2.3359,
+          2.3963,
+          2.4375,
+          2.4632,
+          2.4768,
+          2.4821,
+          2.4829,
+          2.4822,
+          2.4772,
+          2.4641,
+          2.4392,
+          2.3988,
+          2.3395,
+          2.2578,
+          2.1502,
+          2.0134,
+          1.8441,
+          1.639,
+          1.3947,
+          1.1081,
+          0.7759,
+          0.3948,
+          0
+        ],
+        [
+          0,
+          0.3999,
+          0.7793,
+          1.1103,
+          1.396,
+          1.6395,
+          1.8441,
+          2.013,
+          2.1495,
+          2.257,
+          2.3388,
+          2.3982,
+          2.4387,
+          2.4638,
+          2.477,
+          2.4821,
+          2.4829,
+          2.4821,
+          2.477,
+          2.4638,
+          2.4387,
+          2.3982,
+          2.3388,
+          2.257,
+          2.1495,
+          2.013,
+          1.8441,
+          1.6395,
+          1.396,
+          1.1103,
+          0.7793,
+          0.3999,
+          0
+        ]
+      ]
+    }
+  },
+  "parts": [
+    {
+      "id": "hull",
+      "type": "hull",
+      "label": "Hull",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "boarding_port",
+      "type": "boarding",
+      "label": "Port side",
+      "position": [
+        2.5138,
+        1.1617,
+        0.3699
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Board",
+        "stand": [
+          1.4473,
+          -0.2391,
+          0.3699
+        ],
+        "look": [
+          2.1045,
+          0,
+          0.3699
+        ],
+        "facing": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "boarding_starboard",
+      "type": "boarding",
+      "label": "Starboard side",
+      "position": [
+        -2.5138,
+        1.1617,
+        0.3699
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Board",
+        "stand": [
+          -1.4473,
+          -0.2391,
+          0.3699
+        ],
+        "look": [
+          -2.1045,
+          0,
+          0.3699
+        ],
+        "facing": [
+          -1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "flag",
+      "type": "flag",
+      "label": "Pennant",
+      "position": [
+        0,
+        8.952,
+        0.3193
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "yard",
+      "type": "yard",
+      "label": "Yard",
+      "position": [
+        0,
+        8.6184,
+        0.5575
+      ],
+      "rotation": [
+        0,
+        0.0872,
+        0,
+        0.9962
+      ],
+      "use": {
+        "verb": "Haul",
+        "stand": [
+          0.35,
+          -0.2391,
+          -0.3807
+        ],
+        "look": [
+          0,
+          0.9609,
+          0.3193
+        ],
+        "facing": [
+          -0.4472,
+          0,
+          0.8944
+        ]
+      }
+    },
+    {
+      "id": "sail_main",
+      "type": "sail",
+      "label": "Square sail",
+      "parent": "yard",
+      "position": [
+        0,
+        -0.0809,
+        0.02
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "rudder",
+      "type": "rudder",
+      "label": "Steering oar",
+      "position": [
+        -2.3037,
+        1.3555,
+        -3.4499
+      ],
+      "rotation": [
+        0.0695,
+        0,
+        0,
+        0.9976
+      ],
+      "box": {
+        "min": [
+          -0.05,
+          -2.7355,
+          -0.3
+        ],
+        "max": [
+          0.05,
+          0.4,
+          0.15
+        ]
+      }
+    },
+    {
+      "id": "tiller",
+      "type": "tiller",
+      "label": "Tiller",
+      "parent": "rudder",
+      "position": [
+        0,
+        0.36,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Steer",
+        "stand": [
+          -0.1202,
+          -0.2391,
+          -3.2999
+        ],
+        "look": [
+          -1.7037,
+          1.7155,
+          -3.4499
+        ],
+        "facing": [
+          -0.9955,
+          0,
+          -0.0943
+        ]
+      }
+    },
+    {
+      "id": "oar_port_1",
+      "type": "oar",
+      "label": "Oar 1, port",
+      "position": [
+        2.4611,
+        1.2524,
+        -0.4638
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.1189,
+        0.9929
+      ],
+      "use": {
+        "verb": "Row",
+        "stand": [
+          0.8902,
+          -0.2391,
+          -0.1038
+        ],
+        "look": [
+          1.3902,
+          0.1009,
+          -0.1038
+        ],
+        "facing": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "seat_port_1",
+      "type": "seat",
+      "label": "Rower\u0027s chest 1, port",
+      "position": [
+        1.3902,
+        0.1009,
+        -0.1038
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Sit",
+        "stand": [
+          0.8902,
+          -0.2391,
+          -0.1038
+        ],
+        "look": [
+          1.3902,
+          0.1009,
+          -0.1038
+        ],
+        "facing": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "oar_port_2",
+      "type": "oar",
+      "label": "Oar 2, port",
+      "position": [
+        2.461,
+        1.2523,
+        0.4962
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.1189,
+        0.9929
+      ],
+      "use": {
+        "verb": "Row",
+        "stand": [
+          0.8268,
+          -0.2391,
+          0.8562
+        ],
+        "look": [
+          1.3268,
+          0.1009,
+          0.8562
+        ],
+        "facing": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "seat_port_2",
+      "type": "seat",
+      "label": "Rower\u0027s chest 2, port",
+      "position": [
+        1.3268,
+        0.1009,
+        0.8562
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Sit",
+        "stand": [
+          0.8268,
+          -0.2391,
+          0.8562
+        ],
+        "look": [
+          1.3268,
+          0.1009,
+          0.8562
+        ],
+        "facing": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "oar_starboard_1",
+      "type": "oar",
+      "label": "Oar 1, starboard",
+      "position": [
+        -2.4611,
+        1.2524,
+        -0.4638
+      ],
+      "rotation": [
+        -0.1189,
+        0.9929,
+        0,
+        0
+      ],
+      "use": {
+        "verb": "Row",
+        "stand": [
+          -0.8902,
+          -0.2391,
+          -0.1038
+        ],
+        "look": [
+          -1.3902,
+          0.1009,
+          -0.1038
+        ],
+        "facing": [
+          -1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "seat_starboard_1",
+      "type": "seat",
+      "label": "Rower\u0027s chest 1, starboard",
+      "position": [
+        -1.3902,
+        0.1009,
+        -0.1038
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Sit",
+        "stand": [
+          -0.8902,
+          -0.2391,
+          -0.1038
+        ],
+        "look": [
+          -1.3902,
+          0.1009,
+          -0.1038
+        ],
+        "facing": [
+          -1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "oar_starboard_2",
+      "type": "oar",
+      "label": "Oar 2, starboard",
+      "position": [
+        -2.461,
+        1.2523,
+        0.4962
+      ],
+      "rotation": [
+        -0.1189,
+        0.9929,
+        0,
+        0
+      ],
+      "use": {
+        "verb": "Row",
+        "stand": [
+          -0.8268,
+          -0.2391,
+          0.8562
+        ],
+        "look": [
+          -1.3268,
+          0.1009,
+          0.8562
+        ],
+        "facing": [
+          -1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "seat_starboard_2",
+      "type": "seat",
+      "label": "Rower\u0027s chest 2, starboard",
+      "position": [
+        -1.3268,
+        0.1009,
+        0.8562
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Sit",
+        "stand": [
+          -0.8268,
+          -0.2391,
+          0.8562
+        ],
+        "look": [
+          -1.3268,
+          0.1009,
+          0.8562
+        ],
+        "facing": [
+          -1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "anchor",
+      "type": "anchor",
+      "label": "Anchor",
+      "position": [
+        -1.6888,
+        1.5515,
+        5.4417
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "box": {
+        "min": [
+          -0.2692,
+          -0.923,
+          -0.3846
+        ],
+        "max": [
+          0.2692,
+          0,
+          0.3846
+        ]
+      },
+      "use": {
+        "verb": "Drop anchor",
+        "stand": [
+          0,
+          0.0609,
+          4.1259
+        ],
+        "look": [
+          -1.6888,
+          1.6115,
+          5.4417
+        ],
+        "facing": [
+          -0.7888,
+          0,
+          0.6146
+        ]
+      }
+    },
+    {
+      "id": "anchor_line",
+      "type": "rope",
+      "label": "Anchor line",
+      "position": [
+        -1.6888,
+        1.6115,
+        5.4417
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "mooring_bow_port",
+      "type": "mooring",
+      "label": "Cleat, bow, port",
+      "position": [
+        1.5731,
+        1.5675,
+        5.1388
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          0.1935,
+          0.0609,
+          4.1259
+        ],
+        "look": [
+          1.5731,
+          1.5675,
+          5.1388
+        ],
+        "facing": [
+          0.8061,
+          0,
+          0.5918
+        ]
+      }
+    },
+    {
+      "id": "mooring_bow_starboard",
+      "type": "mooring",
+      "label": "Cleat, bow, starboard",
+      "position": [
+        -1.5731,
+        1.5675,
+        5.1388
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          -0.1935,
+          0.0609,
+          4.1259
+        ],
+        "look": [
+          -1.5731,
+          1.5675,
+          5.1388
+        ],
+        "facing": [
+          -0.8061,
+          0,
+          0.5918
+        ]
+      }
+    },
+    {
+      "id": "mooring_middle_port",
+      "type": "mooring",
+      "label": "Cleat, middle, port",
+      "position": [
+        2.462,
+        1.1911,
+        0.0101
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          1.4594,
+          -0.2391,
+          0.0101
+        ],
+        "look": [
+          2.462,
+          1.1911,
+          0.0101
+        ],
+        "facing": [
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mooring_middle_starboard",
+      "type": "mooring",
+      "label": "Cleat, middle, starboard",
+      "position": [
+        -2.462,
+        1.1911,
+        0.0101
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          -1.4594,
+          -0.2391,
+          0.0101
+        ],
+        "look": [
+          -2.462,
+          1.1911,
+          0.0101
+        ],
+        "facing": [
+          -1,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "mooring_stern_port",
+      "type": "mooring",
+      "label": "Cleat, stern, port",
+      "position": [
+        1.6451,
+        1.6022,
+        -4.9638
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          0.1944,
+          0.0609,
+          -4.3112
+        ],
+        "look": [
+          1.6451,
+          1.6022,
+          -4.9638
+        ],
+        "facing": [
+          0.912,
+          0,
+          -0.4102
+        ]
+      }
+    },
+    {
+      "id": "mooring_stern_starboard",
+      "type": "mooring",
+      "label": "Cleat, stern, starboard",
+      "position": [
+        -1.6451,
+        1.6022,
+        -4.9638
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "use": {
+        "verb": "Tie up",
+        "stand": [
+          -0.1944,
+          0.0609,
+          -4.3112
+        ],
+        "look": [
+          -1.6451,
+          1.6022,
+          -4.9638
+        ],
+        "facing": [
+          -0.912,
+          0,
+          -0.4102
+        ]
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "flag_turn",
+      "label": "Pennant",
+      "part": "flag",
+      "usedAt": "flag",
+      "kind": "turn",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": -180,
+      "max": 180,
+      "rest": 12,
+      "unit": "degrees",
+      "loop": false,
+      "animation": "flag_turn",
+      "seconds": 6,
+      "moves": [
+        "flag"
+      ]
+    },
+    {
+      "id": "sail_raise",
+      "label": "Raise sail",
+      "part": "yard",
+      "usedAt": "yard",
+      "kind": "slide",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": -5.779,
+      "max": 0,
+      "rest": 0,
+      "unit": "metres",
+      "loop": false,
+      "animation": "sail_raise",
+      "seconds": 3.5,
+      "moves": [
+        "yard",
+        "sail_main"
+      ]
+    },
+    {
+      "id": "sail_swing",
+      "label": "Turn yard",
+      "part": "yard",
+      "usedAt": "yard",
+      "kind": "turn",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": -40,
+      "max": 40,
+      "rest": 10,
+      "unit": "degrees",
+      "loop": false,
+      "animation": "sail_swing",
+      "seconds": 2.5,
+      "moves": [
+        "yard"
+      ]
+    },
+    {
+      "id": "sail_fill",
+      "label": "Fill sail",
+      "part": "sail_main",
+      "usedAt": "sail_main",
+      "kind": "fill",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "min": 0,
+      "max": 1,
+      "rest": 0,
+      "unit": "share",
+      "loop": false,
+      "animation": "sail_fill",
+      "seconds": 1.2,
+      "moves": [
+        "sail_main"
+      ]
+    },
+    {
+      "id": "steer",
+      "label": "Steering oar",
+      "part": "rudder",
+      "usedAt": "tiller",
+      "kind": "turn",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": -40,
+      "max": 40,
+      "rest": 0,
+      "unit": "degrees",
+      "loop": false,
+      "animation": "steer",
+      "seconds": 1.8,
+      "moves": [
+        "rudder"
+      ]
+    },
+    {
+      "id": "row_port",
+      "label": "Oars, port",
+      "part": "oar_port_1",
+      "usedAt": "oar_port_1",
+      "kind": "cycle",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": 0,
+      "max": 1,
+      "rest": 0,
+      "unit": "strokes",
+      "loop": true,
+      "animation": "row_port",
+      "seconds": 2.6,
+      "moves": [
+        "oar_port_1",
+        "oar_port_2"
+      ]
+    },
+    {
+      "id": "row_starboard",
+      "label": "Oars, starboard",
+      "part": "oar_starboard_1",
+      "usedAt": "oar_starboard_1",
+      "kind": "cycle",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "min": 0,
+      "max": 1,
+      "rest": 0,
+      "unit": "strokes",
+      "loop": true,
+      "animation": "row_starboard",
+      "seconds": 2.6,
+      "moves": [
+        "oar_starboard_1",
+        "oar_starboard_2"
+      ]
+    },
+    {
+      "id": "anchor_drop",
+      "label": "Anchor",
+      "part": "anchor",
+      "usedAt": "anchor",
+      "kind": "slide",
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "min": 0,
+      "max": 8,
+      "rest": 0,
+      "unit": "metres",
+      "loop": false,
+      "animation": "anchor_drop",
+      "seconds": 3,
+      "moves": [
+        "anchor",
+        "anchor_line"
+      ]
+    }
+  ],
+  "decks": [
+    {
+      "id": "floor",
+      "label": "Deck",
+      "height": -0.2391,
+      "aft": -3.7999,
+      "fore": 3.5023
+    },
+    {
+      "id": "foredeck",
+      "label": "Foredeck",
+      "height": 0.0609,
+      "aft": 3.5023,
+      "fore": 4.4759
+    },
+    {
+      "id": "afterdeck",
+      "label": "Afterdeck",
+      "height": 0.0609,
+      "aft": -4.6612,
+      "fore": -3.7999
+    }
+  ],
+  "recipe": {
+    "version": 1,
+    "name": "Knarr",
+    "seed": 2,
+    "variation": 0.5,
+    "hull": "round",
+    "cover": "planks",
+    "length": 15.5,
+    "beam": 4.9,
+    "draft": 0.95,
+    "freeboard": 1.15,
+    "keel": 0.18,
+    "sheerBow": 1.05,
+    "sheerStern": 0.95,
+    "rockerBow": 0.75,
+    "rockerStern": 0.75,
+    "bowRake": 2.5,
+    "bowCurve": 2,
+    "sternRake": 2.2,
+    "transom": 0,
+    "bowWidth": 0,
+    "fullness": 0.75,
+    "bilge": 0.55,
+    "deadrise": 0.3,
+    "flare": 0.3,
+    "strakes": 10,
+    "clinker": true,
+    "layout": "open",
+    "thwarts": 0,
+    "bulwark": 0.4,
+    "headroom": 2,
+    "cabinLength": 0.3,
+    "ramps": false,
+    "awning": false,
+    "load": "none",
+    "cable": false,
+    "lifelines": false,
+    "rig": "square",
+    "mastHeight": 1,
+    "sailSize": 1,
+    "sailBelly": 0.5,
+    "oarPairs": 2,
+    "paddles": false,
+    "steering": "steeringOar",
+    "anchor": true,
+    "shields": false,
+    "figurehead": "curl",
+    "look": "stylized",
+    "palette": "",
+    "sailPattern": "bySeed",
+    "hullColor": "",
+    "trimColor": "",
+    "sailColor": "",
+    "accentColor": "",
+    "weathering": 0.35,
+    "wear": 0,
+    "wreck": "none",
+    "buried": 0.3,
+    "triangleBudget": 13000
+  }
+}

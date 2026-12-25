@@ -21,6 +21,7 @@ public sealed class Footing(Island island, Settlement village, Planting planting
     private readonly ILookup<(int, int), Vector3> _built = Built(village).ToLookup(Key);
 
     public float Height(float x, float z) => island.HeightAt(x, z);
+    public bool IsFresh(float x, float z) => island.IsFresh(x, z);
     public (float X, float Z) Slope(float x, float z) => island.SlopeAt(x, z);
 
     /// <summary>Whether everything around a point is known already. Asking gets it started.</summary>

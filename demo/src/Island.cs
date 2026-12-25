@@ -47,6 +47,26 @@ public sealed class Island
         return Noise.Lerp(Noise.Lerp(map[p], map[p + 1], fu), Noise.Lerp(map[p + Size], map[p + Size + 1], fu), fv);
     }
 
+    /// <summary>In the long inlet from the south, up to where it opens into the sea.</summary>
+    public static bool IsInlet(float x, float z) => x * x + z * z < 2150 * 2150;
+
+    /// <summary>Among the ponds of the swamp. The water shader keeps the surf out of the same circle.</summary>
+    public static bool IsSwamp(float x, float z) => (x - 2970) * (x - 2970) + (z + 430) * (z + 430) < 220 * 220;
+
+    /// <summary>Whether water here is fresh: in the inlet, or in a pond with land on all sides.</summary>
+    public bool IsFresh(float x, float z)
+    {
+        if (IsInlet(x, z)) return true;
+        for (int i = 0; i < 8; i++)
+        {
+            float a = i * MathF.Tau / 8;
+            bool land = false;
+            for (int r = 1; r <= 6 && !land; r++) land = HeightAt(x + MathF.Cos(a) * r * 16, z + MathF.Sin(a) * r * 16) > 0;
+            if (!land) return false;
+        }
+        return true;
+    }
+
     /// <summary>Height change per metre along x and z.</summary>
     public (float X, float Z) SlopeAt(float x, float z) =>
         ((HeightAt(x + Spacing, z) - HeightAt(x - Spacing, z)) / (2 * Spacing), (HeightAt(x, z + Spacing) - HeightAt(x, z - Spacing)) / (2 * Spacing));

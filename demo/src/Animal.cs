@@ -14,15 +14,17 @@ public sealed class Herd(Vector2 home, float radius)
     public Vector2 Home { get; } = home;
     public Vector2 Centre { get; set; } = home;
     public float Radius { get; } = radius;
+    /// <summary>What they gather around, for those that live in the sea.</summary>
+    public Shoal? Shoal { get; set; }
     public List<Animal> Members { get; } = [];
     /// <summary>Seconds until it moves on to fresh grass.</summary>
     public float Restless { get; set; } = 40;
 }
 
 /// <summary>One animal: what it is up to, where it goes, and which moment of which movement to draw.</summary>
-public sealed class Animal
+public sealed partial class Animal
 {
-    public enum Mood { Resting, Walking, Fleeing, Leaving, Flying, Landing, Roosting }
+    public enum Mood { Resting, Walking, Fleeing, Leaving, Flying, Landing, Roosting, Swimming, Leaping, Dangling }
 
     private readonly AnimalModel _model;
     private readonly Footing _ground;
@@ -64,6 +66,8 @@ public sealed class Animal
     public Mood State { get; private set; }
     public float Heading => _heading;
     public float Speed => _speed;
+    /// <summary>How far through its movement it is, 0 to 1.</summary>
+    public float Phase => _phase;
     public string Clip => _model.Clips.First(c => c.Value == _now).Key;
     /// <summary>How much of the daylight reaches it, for whoever is under a roof.</summary>
     public float Shade { get; set; } = 1;
@@ -74,8 +78,8 @@ public sealed class Animal
     private float Draught => (Manner.Swims ? _model.Box.End.Y * 0.72f : _model.Hips * 0.8f) * Scale;
     private bool Wet => (Manner.Swims || Manner.Floats) && _ground.Height(Position.X, Position.Z) < Island.SeaLevel - Draught;
 
-    /// <summary>A frog in the water lies there with its legs out until it feels like another kick.</summary>
-    private bool Drifts => Wet && _model.Clips.ContainsKey("Croak");
+    /// <summary>A frog or a seal in the water lies there stretched out until it feels like another kick.</summary>
+    private bool Drifts => Wet && (_model.Clips.ContainsKey("Croak") || _model.Clips.ContainsKey("Bark"));
 
     /// <summary>Asleep, upside down.</summary>
     public void Hang(Perch perch)
@@ -112,8 +116,11 @@ public sealed class Animal
 
     public void Step(float delta, in Threat threat)
     {
-        if ((_think -= delta) <= 0) { _think = Between(0.1f, 0.2f); Think(threat); }
-        if (_scare >= 0 && (_scare -= delta) < 0) Run(threat);
+        if (Manner.Sea == null && State != Mood.Dangling)
+        {
+            if ((_think -= delta) <= 0) { _think = Between(0.1f, 0.2f); Think(threat); }
+            if (_scare >= 0 && (_scare -= delta) < 0) Run(threat);
+        }
         _patience -= delta;
         switch (State)
         {
@@ -121,6 +128,9 @@ public sealed class Animal
             case Mood.Flying: Fly(delta, threat); break;
             case Mood.Landing: Land(delta); break;
             case Mood.Roosting: Position = _perch!.At; break; // the wind moves it
+            case Mood.Swimming: if (!Diving(delta)) Swim(delta, threat); break;
+            case Mood.Leaping: Leaping(delta); break;
+            case Mood.Dangling: Hangs(delta, threat); break;
             default: Walk(delta); break;
         }
         float stride = State == Mood.Resting && Drifts && Clip == "Swim" ? 0 : _now.Speed > 0 && !Airborne ? Math.Clamp(_speed / (_now.Speed * Scale), 0.35f, 1.6f) : 1;
@@ -177,7 +187,13 @@ public sealed class Animal
                     break;
                 }
             if (_patience < 0) Choose();
-            else if (_ground.Bump(Position.X, Position.Z, Room * 0.7f) is { } bump) Go(Flat + Out(bump) * (bump.Z + Room + 1));
+            else if (_ground.Bump(Position.X, Position.Z, Room * 0.7f) is { } bump)
+            {
+                var clear = Flat + Out(bump) * (bump.Z + Room + 1);
+                // The smallest would take an hour to walk out of a bush. They start in one when nobody is near, so nobody sees them move.
+                if (_model.Clips["Walk"].Speed < 0.1f && Out(bump) is var way) { var edge = new Vector2(bump.X, bump.Y) + way * (bump.Z + Room + 0.02f); Position = new Vector3(edge.X, Surface(edge.X, edge.Y), edge.Y); }
+                else Go(clear);
+            }
         }
         else if (State == Mood.Walking)
         {
@@ -219,6 +235,7 @@ public sealed class Animal
         string clip = Wet ? "Idle" : pick < eager ? "Eat" : pick < eager + 0.18f ? "Look" : _model.Clips.ContainsKey("Trumpet") && pick > 0.94f ? "Trumpet" : _model.Clips.ContainsKey("Crow") && pick > 0.8f ? "Crow" : "Idle";
         if (Drifts) clip = "Swim";
         else if (_model.Clips.ContainsKey("Croak") && pick > 0.55f) clip = "Croak";
+        else if (_model.Clips.ContainsKey("Bark") && pick > 0.8f) clip = "Bark";
         Play(clip, clip == "Eat" || _now == _model.Clips["Eat"] ? 0.5f : 0.35f);
         _patience = clip == "Swim" ? Between(3, 9) : _now.Duration * (clip is "Eat" or "Idle" ? _dice.Next(1, 4) : 1);
     }
@@ -333,7 +350,7 @@ public sealed class Animal
         float follow = 1 - MathF.Exp(-9 * delta);
         (_pitch, _roll) = (Mathf.Lerp(_pitch, pitch, follow), Mathf.Lerp(_roll, roll, follow));
 
-        if (_speed > 0.03f || turning)
+        if (_speed > Math.Min(0.03f, _model.Clips["Walk"].Speed * Scale * 0.5f) || turning)
         {
             string gait = Wet ? _model.Clips.ContainsKey("Swim") ? "Swim" : "Idle" : "Walk";
             if (gait == "Walk")
@@ -545,7 +562,7 @@ public sealed class Animal
     /// <summary>Moves somebody out of its body, which is a rounded box along its heading.</summary>
     public Vector3 PushOut(Vector3 feet, float shoulder)
     {
-        if (Airborne || State == Mood.Roosting || Room < 0.2f || Math.Abs(feet.Y - Position.Y) > 2) return feet;
+        if (Airborne || State is Mood.Roosting or Mood.Swimming or Mood.Leaping || Room < 0.2f || Math.Abs(feet.Y - Position.Y) > 2) return feet;
         var f = Forward;
         float along = Math.Clamp((feet.X - Position.X) * f.X + (feet.Z - Position.Z) * f.Y, -(_half - Room), _half - Room);
         var away = new Vector2(feet.X, feet.Z) - Flat - f * along;

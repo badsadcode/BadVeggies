@@ -13,7 +13,7 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
     public const float Cell = 40, Range = 150;
     /// <summary>Nobody sees further than this through water, from above or from below.</summary>
     private const float Murk = 80;
-    private const float Spacing = 1.05f, InletReach = 2150;
+    private const float Spacing = 1.05f;
 
     /// <summary>Floating leaves are drawn this much above the surface, or the two would flicker in the distance.</summary>
     private const float Afloat = 0.015f;
@@ -47,7 +47,7 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
                 float depth = -island.HeightAt(x, z);
                 if (depth is < -0.35f or > 17) continue;
                 var spot = new Spot(x, z, depth, Noise.Random(gi, gj, seed + 202), Noise.Random(gi, gj, seed + 203), Noise.Random(gi, gj, seed + 204));
-                if (IsFresh(x, z)) Fresh(sorter, spot); else Salt(sorter, spot);
+                if (island.IsFresh(x, z)) Fresh(sorter, spot); else Salt(sorter, spot);
             }
         return sorter.Finish(3);
     }
@@ -58,20 +58,6 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
     {
         /// <summary>True in a share of all places.</summary>
         public bool Takes(float share) => Pick < share;
-    }
-
-    /// <summary>In the inlet, or in a pond with land on all sides.</summary>
-    private bool IsFresh(float x, float z)
-    {
-        if (x * x + z * z < InletReach * InletReach) return true;
-        for (int i = 0; i < 8; i++)
-        {
-            float a = i * Mathf.Tau / 8;
-            bool land = false;
-            for (int r = 1; r <= 6 && !land; r++) land = island.HeightAt(x + MathF.Cos(a) * r * 16, z + MathF.Sin(a) * r * 16) > 0;
-            if (!land) return false;
-        }
-        return true;
     }
 
     /// <summary>-0.6 to 0.6 or so, in patches of about this many metres.</summary>
@@ -152,11 +138,9 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
         float scale = Math.Min(Lerp(small, large, s.Size), s.Depth * 0.92f / plant.Height);
         if (scale < small * 0.45f) return;
         // The inlet flows south to the sea; along the coast the current wanders. +X of the export has to point downstream.
-        float flow = IsInlet(s) ? -Mathf.Pi / 2 : Fbm(s.X / 260, s.Z / 260, seed + 230, 2) * 7;
+        float flow = Island.IsInlet(s.X, s.Z) ? -Mathf.Pi / 2 : Fbm(s.X / 260, s.Z / 260, seed + 230, 2) * 7;
         sorter.Add(plant, s.X, -s.Depth - 0.04f, s.Z, scale, flow + (s.Kind - 0.5f) * 0.9f, Vector3.Up);
     }
-
-    private static bool IsInlet(in Spot s) => s.X * s.X + s.Z * s.Z < InletReach * InletReach;
 
     /// <summary>A coral, tilted with the ground.</summary>
     private void Rest(Planting.Sorter sorter, string name, in Spot s, float small, float large)

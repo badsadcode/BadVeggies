@@ -9,6 +9,7 @@ uniform sampler2D poses : filter_nearest, repeat_disable;   // a row per moment,
 uniform vec2 clips[16];             // first row, number of rows
 uniform float shown_from = 0.0;     // metres for an animal at scale 1
 uniform float shown_to = 1000.0;
+uniform float roughness = 0.8;
 #ifdef FUR
 uniform sampler2D fur : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
@@ -68,7 +69,7 @@ void fragment() {
 	// No two coats are the same shade.
 	ALBEDO = color * mix(vec3(0.86, 0.85, 0.84), vec3(1.12, 1.09, 1.04), self.x);
 	AO = self.z;
-	ROUGHNESS = 0.8;
+	ROUGHNESS = roughness;
 	SPECULAR = 0.25;
 }
 

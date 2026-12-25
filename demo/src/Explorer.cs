@@ -27,6 +27,27 @@ public sealed partial class Explorer : Camera3D
     public float Altitude => Position.Y - Floor;
     private float Floor => Math.Max(_island.HeightAt(Position.X, Position.Z), Island.SeaLevel - 0.9f);
 
+    /// <summary>Boats, once there are any.</summary>
+    public Fleet? Fleet { get; set; }
+    /// <summary>How high the feet of a swimmer are.</summary>
+    public const float Afloat = -1.45f;
+    public Vector3 Feet => Position + Vector3.Up * (_lag - EyeHeight);
+
+    /// <summary>Puts the feet somewhere.</summary>
+    public void Stand(Vector3 feet) => (Position, _velocity, _lag) = (feet + Vector3.Up * EyeHeight, Vector3.Zero, 0);
+    public void Face(float yaw, float pitch) => RotationDegrees = new Vector3(pitch, yaw, 0);
+    /// <summary>Keeps the eye in one place while the head still turns.</summary>
+    public void Hold(Vector3 eye, float roll) { (Position, _velocity, _lag, VOffset) = (eye, Vector3.Zero, 0, 0); RotationDegrees = RotationDegrees with { Z = roll }; }
+
+    /// <summary>Takes somebody along with the boat they stand on.</summary>
+    /// <param name="turned">Radians.</param>
+    public void Carry(Transform3D moved, float turned)
+    {
+        Position += moved * Feet - Feet;
+        RotationDegrees += Vector3.Up * Mathf.RadToDeg(turned);
+        _velocity = new Basis(Vector3.Up, turned) * _velocity;
+    }
+
     public void Place(Vector3 position, float yaw, float pitch)
     {
         Position = position;
@@ -40,7 +61,7 @@ public sealed partial class Explorer : Camera3D
         if (e is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured)
         {
             var r = RotationDegrees;
-            RotationDegrees = new Vector3(Math.Clamp(r.X - motion.Relative.Y * 0.1f, -89, 89), r.Y - motion.Relative.X * 0.1f, 0);
+            RotationDegrees = new Vector3(Math.Clamp(r.X - motion.Relative.Y * 0.1f, -89, 89), r.Y - motion.Relative.X * 0.1f, r.Z);
             Gliding = false;
         }
         else if (e is InputEventMouseButton { Pressed: true } button)
@@ -70,11 +91,13 @@ public sealed partial class Explorer : Camera3D
             _lag = 0;
             return;
         }
-        Walk((new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1), Input.IsPhysicalKeyPressed(Key.Space), delta);
+        Walk((new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1) * (Swimming ? 0.45f : 1), Input.IsPhysicalKeyPressed(Key.Space), delta);
     }
 
     /// <summary>Whether the feet are on something.</summary>
     public bool Grounded { get; private set; }
+    public bool Swimming { get; private set; }
+    private bool _leaping; // in the air by their own will
 
     /// <param name="flat">Where to and how fast, in the plane.</param>
     public void Walk(Vector3 flat, bool jump, float delta)
@@ -83,8 +106,9 @@ public sealed partial class Explorer : Camera3D
         float above = feet.Y - Standing(feet);
         // Going down steps or a slope the feet stay on them; only a real drop is a fall.
         Grounded = _velocity.Y <= 0 && above <= Solids.Knee;
+        _leaping = Grounded ? jump : _leaping;
         var ground = new Vector3(_velocity.X, 0, _velocity.Z).Lerp(flat, 1 - MathF.Exp(-(Grounded ? 10 : 2) * delta));
-        float fall = Grounded ? jump ? 6.5f : 0 : _velocity.Y - Gravity * delta;
+        float fall = Grounded ? jump ? Swimming ? 2.5f : 6.5f : 0 : _velocity.Y - Gravity * delta;
 
         // In short steps, or a run would go straight through a wall.
         var move = ground * delta;
@@ -93,20 +117,20 @@ public sealed partial class Explorer : Camera3D
         for (int i = 0; i < steps; i++)
         {
             var next = _homes.PushOut(_village.KeepOut(Crowd(feet + move / steps)));
-            // Wade in up to the chest, no further.
-            if (_island.HeightAt(next.X, next.Z) < -1.1f && _island.HeightAt(next.X, next.Z) < _island.HeightAt(feet.X, feet.Z)) { ground = Vector3.Zero; break; }
+            if (Fleet != null) next = Fleet.PushOut(next, !_leaping);
             feet = next;
             if (Grounded && fall <= 0) feet.Y = Settle(feet);
         }
         if (Grounded && fall <= 0) _lag = Math.Clamp(_lag + feet.Y - start.Y, -0.45f, 0.45f);
         else
         {
-            float rise = fall * delta, room = _homes.Headroom(feet + Vector3.Up * 0.5f) + 0.5f - Solids.Tall;
+            float rise = fall * delta, room = Math.Min(_homes.Headroom(feet + Vector3.Up * 0.5f), Fleet?.Headroom(feet + Vector3.Up * 0.5f) ?? 99) + 0.5f - Solids.Tall;
             if (rise > room) (rise, fall) = (Math.Max(room, 0), 0);
             feet.Y += rise;
             float floor = Standing(feet);
             if (feet.Y < floor) { _lag += floor - feet.Y; (feet.Y, fall) = (floor, 0); }
         }
+        Swimming = feet.Y < Water(feet) + 0.1f && feet.Y > _island.HeightAt(feet.X, feet.Z) + 0.05f;
         _lag *= MathF.Exp(-18 * delta);
         _velocity = ground with { Y = fall };
         Position = feet + Vector3.Up * (EyeHeight - _lag);
@@ -119,7 +143,8 @@ public sealed partial class Explorer : Camera3D
     }
 
     /// <summary>The height somebody's feet rest at: the ground, a step or a floor.</summary>
-    private float Standing(Vector3 feet) => Math.Max(Math.Max(_island.HeightAt(feet.X, feet.Z), Island.SeaLevel - 0.9f), _homes.Floor(feet));
+    private float Standing(Vector3 feet) => Math.Max(Math.Max(_island.HeightAt(feet.X, feet.Z), Water(feet)), Math.Max(_homes.Floor(feet), Fleet?.Floor(feet) ?? float.NegativeInfinity));
+    private float Water(Vector3 feet) => Afloat + Swell.At(_island, feet.X, feet.Z);
 
     /// <summary>Drifts forward in a slow curve, keeping its distance from the ground ahead.</summary>
     private void Glide(float delta)

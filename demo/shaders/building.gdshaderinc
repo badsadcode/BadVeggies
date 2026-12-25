@@ -95,5 +95,8 @@ void fragment() {
 void light() {
 	float shade = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_shadow(world) : 1.0);
 	DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), 0.0) * shade * LIGHT_COLOR / PI;
+#ifdef CLOTH
+	DIFFUSE_LIGHT += max(-dot(NORMAL, LIGHT), 0.0) * 0.45 * shade * LIGHT_COLOR / PI; // the sun shines through sails
+#endif
 	SPECULAR_LIGHT += ggx(NORMAL, VIEW, LIGHT, ROUGHNESS) * shade * LIGHT_COLOR * SPECULAR_AMOUNT;
 }

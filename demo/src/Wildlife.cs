@@ -18,14 +18,19 @@ public sealed class Wildlife : IDisposable
     private readonly uint _seed;
     private Vector3 _last = Vector3.Inf, _seen;
     private readonly Func<Vector3, float?> _light;
+    private readonly Threads _threads;
+    /// <summary>Nobody sees further than this under water.</summary>
+    private const float Murk = 110;
     private float _pace, _hour = 12;
 
     /// <param name="stretch">Multiplies the exported switch distances.</param>
     /// <param name="lofts">Where bats may sleep in the village.</param>
+    /// <param name="corners">Where spiders may hang in the houses.</param>
     /// <param name="light">Share of daylight at a point in a house, null outside.</param>
-    public Wildlife(Rid scenario, Footing ground, uint seed, float stretch, List<List<Vector3>> lofts, Func<Vector3, float?> light)
+    public Wildlife(Rid scenario, Footing ground, uint seed, float stretch, List<List<Vector3>> lofts, List<List<Vector3>> corners, Func<Vector3, float?> light)
     {
         _light = light;
+        _threads = new Threads(scenario);
         (_scenario, _ground, _seed) = (scenario, ground, seed);
         foreach (var finish in Habitats.Everyone.AsParallel().Select(name => AnimalModel.Read(name, stretch)).ToList()) { var model = finish(); _models[model.Name] = model; }
         int n = 0;
@@ -35,6 +40,8 @@ public sealed class Wildlife : IDisposable
             var middle = lofts[i].Aggregate((a, b) => a + b) / lofts[i].Count;
             _village.Add(Gather(new Troop(Habitats.Lofts[i / 2 % Habitats.Lofts.Length]), new Vector2(middle.X, middle.Z), 10, false, i, -2000, [.. lofts[i].Select(p => new Perch(p, null))]));
         }
+        for (int i = 0; i < corners.Count; i++)
+            _village.Add(Gather(new Troop(Habitats.Corners), new Vector2(corners[i][0].X, corners[i][0].Z), 4, false, i, -3000, [.. corners[i].Select(p => new Perch(p, null))]));
     }
 
     public IReadOnlyDictionary<string, AnimalModel> Models => _models;
@@ -43,6 +50,8 @@ public sealed class Wildlife : IDisposable
     public List<Herd> Stage { get; } = [];
     public IEnumerable<Animal> Animals => Herds.SelectMany(h => h.Members);
     public Footing Ground => _ground;
+    /// <summary>Told when something splashes: where, how many metres across, and whether it is a breath.</summary>
+    public Action<Vector3, float, bool>? Splashed { get; set; }
     /// <summary>Animals drawn in this frame.</summary>
     public int Shown { get; private set; }
     /// <summary>For pictures: nobody moves by themselves.</summary>
@@ -64,9 +73,9 @@ public sealed class Wildlife : IDisposable
             if (pace < 90) _pace = Mathf.Lerp(_pace, pace, 1 - MathF.Exp(-4 * delta)); // faster is a jump to somewhere else
             var threat = new Threat(viewer + Vector3.Down * (flying ? 0 : 1.75f) + Vector3.Up * (Unseen ? 9000 : 0), Math.Clamp(_pace / 4.2f, 0.4f, 1.8f) * (flying ? 0.6f : 1), hour);
             foreach (var herd in Herds) Step(herd, threat, viewer, delta);
-            // Only bats go indoors.
-            foreach (var bat in _village.SelectMany(h => h.Members))
-                if (bat.Manner.Nocturnal) bat.Shade = bat.Position.DistanceSquaredTo(viewer) < 80 * 80 ? _light(bat.Position + Vector3.Down * 0.2f) ?? 1 : 1;
+            // Only bats and house spiders are indoors.
+            foreach (var guest in _village.SelectMany(h => h.Members))
+                if (guest.Manner.Nocturnal || guest.Manner.Dangles) guest.Shade = guest.Position.DistanceSquaredTo(viewer) < 80 * 80 ? _light(guest.Position + Vector3.Down * 0.2f) ?? 1 : 1;
         }
         _seen = viewer;
         Draw(viewer);
@@ -85,7 +94,13 @@ public sealed class Wildlife : IDisposable
         }
         // Far away nobody sees whether it moves every frame.
         float far = new Vector2(viewer.X - herd.Centre.X, viewer.Z - herd.Centre.Y).Length();
-        if (far > Range + 120) return;
+        if (herd.Shoal is { } shoal)
+        {
+            if (herd.Members.Count == 0 || far > (herd.Members[0].Manner.Sea!.Surfaces ? Range + 120 : Murk + 60)) return;
+            shoal.Step(delta);
+            herd.Centre = new Vector2(shoal.At.X, shoal.At.Z);
+        }
+        else if (far > Range + 120) return;
         foreach (var animal in herd.Members) animal.Step(delta, threat);
     }
 
@@ -132,11 +147,55 @@ public sealed class Wildlife : IDisposable
             var manner = Habitats.Of(troop.Members.First().Name, false);
             if (shore && h > 0.25f != (h < 0) && !manner.Floats && !manner.Swims) continue;
             if (!_ground.Free(manner, at.X, at.Y, 0.3f)) continue;
-            var perches = manner.Nocturnal ? _ground.Perches(at.X, at.Y, 26) : null;
+            var perches = manner.Nocturnal || manner.Dangles ? _ground.Perches(at.X, at.Y, manner.Dangles ? 16 : 26) : null;
             if (perches is { Count: < 3 }) continue;
-            herds.Add(Gather(troop, at, manner.Nature == Nature.Crawler ? 9 : 14, false, x, z, perches));
+            herds.Add(Gather(troop, at, troop.Mix.Contains("spider") || troop.Mix.Contains("tarantula") ? 2.5f : manner.Nature == Nature.Crawler ? 9 : 14, false, x, z, perches));
         }
+        Haul(herds, x, z);
+        Stock(herds, x, z);
         return herds;
+    }
+
+    /// <summary>A colony on the beach, if this square has one. Beaches are narrow, so it takes some looking.</summary>
+    private void Haul(List<Herd> herds, int x, int z)
+    {
+        float Roll(uint channel) => Noise.Random(x, z, _seed + 500 + channel);
+        if (Roll(0) > 0.35f) return;
+        for (uint i = 1; i < 40; i++)
+        {
+            var at = new Vector2(x + Roll(i * 2), z + Roll(i * 2 + 1)) * Cell;
+            if (_ground.Height(at.X, at.Y) is < 0.4f or > 1.6f || Island.IsInlet(at.X, at.Y) || !Habitats.Beach.TryGetValue(Biomes.At(at.X, at.Y, _seed), out var troops)) continue;
+            var troop = Choose(troops, Roll(1));
+            if (!_ground.Free(Habitats.Of(troop.Members.First().Name, false), at.X, at.Y, 1)) continue;
+            herds.Add(Gather(troop, at, 11, false, x, z + 4000));
+            return;
+        }
+    }
+
+    /// <summary>Who swims in one square.</summary>
+    private void Stock(List<Herd> herds, int x, int z)
+    {
+        for (uint i = 0; i < 5; i++)
+        {
+            float Roll(uint channel) => Noise.Random(x, z, _seed + 400 + i * 10 + channel);
+            var at = new Vector2(x + Roll(0), z + Roll(1)) * Cell;
+            float depth = -_ground.Height(at.X, at.Y);
+            if (depth < 0.7f || Island.IsSwamp(at.X, at.Y) || Math.Max(Math.Abs(at.X), Math.Abs(at.Y)) > Island.Width / 2 - 60) continue;
+            var waters = Habitats.Waters(Biomes.At(at.X, at.Y, _seed), _ground.IsFresh(at.X, at.Y)).FirstOrDefault(w => depth >= w.Least && depth < w.Most);
+            if (waters.Troops == null || Roll(2) > waters.Often) continue;
+            var troop = Choose(waters.Troops, Roll(3));
+            if (depth < Habitats.Of(troop.Members.First().Name, false).Sea!.Least) continue;
+            herds.Add(Gather(troop, at, 0, false, x, z + 5000 * ((int)i + 1)));
+        }
+        // The ponds of the swamp are small and have deep spots that are smaller still.
+        if (!Island.IsSwamp((x + 0.5f) * Cell, (z + 0.5f) * Cell)) return;
+        for (uint i = 0; i < 120; i++)
+        {
+            var at = new Vector2(x + Noise.Random(x, z, _seed + 600 + i * 2), z + Noise.Random(x, z, _seed + 601 + i * 2)) * Cell;
+            if (_ground.Height(at.X, at.Y) > -0.42f || !Island.IsSwamp(at.X, at.Y)) continue;
+            herds.Add(Gather(Choose(Habitats.Swamp, Noise.Random(x, z, _seed + 599)), at, 0, false, x, z + 40000));
+            return;
+        }
     }
 
     private static Troop Choose(Troop[] troops, float roll)
@@ -155,6 +214,7 @@ public sealed class Wildlife : IDisposable
         foreach (var (name, least, most) in troop.Members)
         {
             var manner = Habitats.Of(name, village);
+            if (manner.Sea != null) { School(herd, name, manner, dice.Next(least, most + 1), dice); continue; }
             for (int n = dice.Next(least, most + 1); n > 0; n--)
             {
                 // Trunks may not be known yet; whoever ends up in one walks out of it.
@@ -173,6 +233,14 @@ public sealed class Wildlife : IDisposable
                     float apart = animal.Model.Box.Size.Z * 0.9f;
                     var free = perches.Where(p => herd.Members.All(m => m.Perch is not { } taken || taken.Still.DistanceTo(p.Still) > apart)).ToList();
                     if (free.Count == 0) { herd.Members.Remove(animal); break; }
+                    if (manner.Dangles)
+                    {
+                        // Out of doors down to where somebody walks by, indoors just off the ceiling.
+                        var perch = free[dice.Next(free.Count)];
+                        float above = perch.Still.Y - _ground.Height(perch.Still.X, perch.Still.Z);
+                        animal.Dangle(perch, perch.Tree == null ? 0.25f + dice.NextSingle() * 0.4f : Math.Clamp(above - 1 - dice.NextSingle() * 0.8f, 0.3f, 5));
+                        continue;
+                    }
                     animal.Hang(free[Math.Min(dice.Next(3), free.Count - 1)]);
                     if (_hour is > 19 or < 5) animal.Soar();
                     continue;
@@ -183,27 +251,51 @@ public sealed class Wildlife : IDisposable
         return herd;
     }
 
+    /// <summary>Puts some of a kind in the water.</summary>
+    private void School(Herd herd, string name, Manner manner, int count, Random dice)
+    {
+        var model = _models[name];
+        herd.Shoal ??= new Shoal(_ground, manner.Sea!, herd.Home, model.Clips["Swim"].Speed, model.Box.Size.Z, dice.Next());
+        for (int i = 0; i < count; i++) _ = new Animal(model, manner, _ground, herd, herd.Home, dice.Next());
+        foreach (var animal in herd.Members) animal.Dive();
+    }
+
     private void Draw(Vector3 viewer)
     {
         Shown = 0;
+        _threads.Begin();
         foreach (var crowd in _crowds.Values) crowd.Begin();
         foreach (var herd in Herds)
             foreach (var animal in herd.Members)
             {
                 var model = animal.Model;
                 float away = animal.Position.DistanceTo(viewer) / animal.Scale;
+                if (animal.Splash is { } splash) { if (away < 500) Splashed?.Invoke(splash.At, splash.Size, splash.Breath); animal.Splash = null; }
                 if (away > model.Range) continue;
+                if (animal.Manner.Sea != null && Hidden(animal.Position, viewer, model.Box.End.Y * animal.Scale)) continue;
+                if (animal.Tied is { } knot && away < 12) _threads.Add(animal.Position, knot);
                 if (!_crowds.TryGetValue(model.Name, out var crowd)) _crowds[model.Name] = crowd = new Crowd(model, _scenario);
                 crowd.Add(animal, away);
                 Shown++;
             }
         foreach (var crowd in _crowds.Values) crowd.End();
+        _threads.End();
+    }
+
+    /// <summary>Whether there is too much water in between to see anything.</summary>
+    private static bool Hidden(Vector3 at, Vector3 viewer, float crest)
+    {
+        if (at.Y + crest * 2 > -1) return false;
+        float through = at.DistanceTo(viewer);
+        if (viewer.Y > 0) through *= -at.Y / (viewer.Y - at.Y);
+        return through > (viewer.Y > 0 ? 45 : Murk);
     }
 
     public void Dispose()
     {
         foreach (var crowd in _crowds.Values) crowd.Dispose();
         _crowds.Clear();
+        _threads.Dispose();
     }
 
     /// <summary>Everybody of one kind on the graphics card, one multimesh per level.</summary>

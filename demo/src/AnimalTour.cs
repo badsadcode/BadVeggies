@@ -5,7 +5,7 @@ namespace BadVeggies.World;
 /// <summary>
 /// Checks the animals. "-- --shots folder --animals census" counts everybody on the island and lets a part of them live for a
 /// minute while somebody walks through each herd, looking for animals that end up inside trees, walls or water. "--animals poses"
-/// lines up the movements of every kind, "--animals wild" visits each where it lives; "--animals wild:lion,crow" only those.
+/// lines up the movements of every kind, "--animals leaps" shows who comes out of the water, "--animals wild" visits each where it lives; "--animals wild:lion,crow" only those, and likewise for the other two.
 /// </summary>
 public sealed class AnimalTour(string folder, string wanted)
 {
@@ -21,11 +21,12 @@ public sealed class AnimalTour(string folder, string wanted)
     {
         if (_over) return;
         _kinds ??= [.. wildlife.Models.Keys.Where(k => _only.Length == 0 || _only.Contains(k)).Order()];
-        if (_mode == "census") Census(wildlife);
+        if (_mode == "census") Census(wildlife, _kinds);
         else if (_at >= _kinds.Count) GD.Print($"{_kinds.Count} kinds; frame average {_times.DefaultIfEmpty().Average():0.0} ms, worst {_times.DefaultIfEmpty().Max():0.0}");
         else
         {
-            if (_mode == "poses") Poses(view, camera, atmosphere, island, wildlife);
+            if (_mode == "leaps") Leaps(view, camera, atmosphere, island, wildlife, settled);
+            else if (_mode == "poses") Poses(view, camera, atmosphere, island, wildlife);
             else Visit(view, camera, atmosphere, island, wildlife, settled);
             return;
         }
@@ -77,10 +78,11 @@ public sealed class AnimalTour(string folder, string wanted)
             atmosphere.Hour = float.Parse(Capture.Option("--hour") ?? "16", System.Globalization.CultureInfo.InvariantCulture);
             camera.Flying = true;
             camera.Fov = 40;
-            wildlife.Unseen = ideal.Manner.Nocturnal;
+            wildlife.Unseen = ideal.Manner.Nocturnal || ideal.Manner.Sea != null || ideal.Manner.Dangles;
             Look(ideal);
         }
-        if (!settled) { _frames = 1; return; }
+        // Whoever is on the move brings new ground into view all the time, so only the start waits for it.
+        if (!settled && _frames < 3) { _frames = 1; return; }
         if (_frames++ > 20) _times.Add(view.GetProcessDeltaTime() * 1000);
         var nearest = wildlife.Animals.Where(a => a.Model.Name == name).MinBy(a => a.Position.DistanceSquaredTo(camera.Position));
         if (nearest == null)
@@ -108,7 +110,15 @@ public sealed class AnimalTour(string folder, string wanted)
                 .Select(a => animal.Position + new Vector3(MathF.Sin(a), 0, MathF.Cos(a)) * far)
                 .MinBy(p => Enumerable.Range(1, 5).Count(i => animal.Position.Lerp(p, i / 5f) is var q && wildlife.Ground.Bump(q.X, q.Z, 0.5f) != null));
             eye.Y = Math.Max(Math.Max(island.HeightAt(eye.X, eye.Z), 0) + Math.Min(far * 0.3f, 0.35f), animal.Position.Y + box.End.Y * 0.8f + far * 0.15f);
-            if (animal.Perch is { } perch && !animal.Airborne)
+            if (animal.Manner.Sea != null)
+            {
+                // Beside it, a little ahead and in the water too, unless that is shallow.
+                float side = animal.Heading + 1.1f, off = Math.Max(Math.Max(box.Size.Z, box.Size.X) * 1.5f, 0.35f);
+                eye = animal.Position + new Vector3(MathF.Sin(side), 0.12f, MathF.Cos(side)) * off;
+                eye.Y = Math.Max(Math.Min(eye.Y, -0.15f), island.HeightAt(eye.X, eye.Z) + 0.15f);
+            }
+            if (animal.State == Animal.Mood.Dangling) eye = animal.Position + new Vector3(MathF.Sin(animal.Heading), 0.1f, MathF.Cos(animal.Heading)) * 0.22f;
+            else if (animal.Perch is { } perch && !animal.Airborne)
             {
                 // From outside the crown, a little below.
                 var outwards = perch.Tree == null ? Vector3.Right : (perch.Still - perch.Root) with { Y = 0 };
@@ -117,6 +127,51 @@ public sealed class AnimalTour(string folder, string wanted)
             camera.Position = eye;
             camera.LookAt(animal.Position + Vector3.Up * box.End.Y * 0.5f);
         }
+    }
+
+    private Animal? _star;
+    private int _stirs, _shots;
+
+    /// <summary>Whoever comes out of the water, seen from just above it.</summary>
+    private void Leaps(Viewport view, Explorer camera, Atmosphere atmosphere, Island island, Wildlife wildlife, bool settled)
+    {
+        _found ??= Everybody(wildlife).SelectMany(h => h.Members).Where(a => a.Manner.Sea != null).GroupBy(a => a.Model.Name).ToDictionary(g => g.Key, g => g.First());
+        string name = _kinds![_at];
+        if (!_found.TryGetValue(name, out var ideal) || !(ideal.Manner.Sea!.Blows || ideal.Model.Clips.ContainsKey("Leap"))) { _at++; return; }
+        float far = ideal.Model.Box.Size.Z * 2.4f + 1;
+        if (_frames == 0)
+        {
+            (atmosphere.Hour, camera.Flying, camera.Fov, wildlife.Unseen, _star, _shots) = (16, true, 50, true, null, 0);
+            camera.Position = ideal.Position with { Y = 2 };
+        }
+        if (!settled && _frames < 3) { _frames = 1; return; }
+        if (_frames++ < 6) return; // until its herd is there
+        if (_star == null)
+        {
+            _star = wildlife.Animals.Where(a => a.Model.Name == name && a.Position.DistanceTo(camera.Position) < 200).MinBy(a => a.Position.DistanceSquaredTo(camera.Position));
+            _stirs = _star?.Stirs ?? 0;
+        }
+        if (_frames > 1500 || _star == null) { GD.Print($"PROBLEM {name}: {(_star == null ? "not there" : $"never came up, {_star.State} {_star.Clip} at {_star.Position}")}"); (_at, _frames) = (_at + 1, 0); return; }
+        if (_shots == 0) _star.Rise();
+        if (_star.State != Animal.Mood.Leaping && _shots == 0)
+        {
+            // Swims along on its landward side, so that the open sea is behind it.
+            float side = _star.Heading + 1.2f;
+            camera.Position = _star.Position with { Y = 0 } + new Vector3(MathF.Sin(side) * far, far * 0.16f + 0.25f, MathF.Cos(side) * far);
+            camera.LookAt(_star.Position with { Y = 0 } + Vector3.Up * far * 0.08f);
+        }
+        if (_star.Stirs > _stirs || _shots == 0 && _star.State == Animal.Mood.Leaping && _star.Phase > 0.42f)
+        {
+            if (_shots == 0) _shots = 1;
+            // The leap at its highest, and the splash or the breath a moment after it began.
+            if (_star.State == Animal.Mood.Leaping && _star.Phase < 0.42f) return;
+            if (_shots == 1 && _star.State == Animal.Mood.Leaping) { Save("a"); (_shots, _stirs) = (2, _star.Stirs); return; }
+            if (_shots++ < 14) return;
+            Save("b");
+            (_at, _frames) = (_at + 1, 0);
+        }
+
+        void Save(string which) => view.GetTexture().GetImage().SavePng(Path.Combine(folder, $"{name}_{which}.png"));
     }
 
     private static List<Herd> Everybody(Wildlife wildlife)
@@ -132,7 +187,7 @@ public sealed class AnimalTour(string folder, string wanted)
         public string Where = "";
     }
 
-    private static void Census(Wildlife wildlife)
+    private static void Census(Wildlife wildlife, List<string> kinds)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var herds = Everybody(wildlife);
@@ -140,9 +195,10 @@ public sealed class AnimalTour(string folder, string wanted)
         foreach (var herd in herds)
             foreach (var kind in herd.Members.GroupBy(m => m.Model.Name)) { tallies[kind.Key].Herds++; tallies[kind.Key].Count += kind.Count(); }
         // Up to six herds with each kind get to live.
-        var lucky = wildlife.Models.Keys.SelectMany(k => herds.Where(h => h.Members.Any(m => m.Model.Name == k)).OrderBy(h => Noise.Random((int)h.Home.X, (int)h.Home.Y, 5)).Take(6)).Distinct().ToList();
+        var lucky = kinds.SelectMany(k => herds.Where(h => h.Members.Any(m => m.Model.Name == k)).OrderBy(h => Noise.Random((int)h.Home.X, (int)h.Home.Y, 5)).Take(6)).Distinct().ToList();
         long steps = 0, ticks = 0;
-        Parallel.ForEach(lucky, herd =>
+        // A few at a time is fast enough, and leaves the computer usable.
+        Parallel.ForEach(lucky, new ParallelOptions { MaxDegreeOfParallelism = 4 }, herd =>
         {
             for (int z = -4; z <= 4; z++)
                 for (int x = -4; x <= 4; x++)
@@ -164,9 +220,11 @@ public sealed class AnimalTour(string folder, string wanted)
                     else if (l.Flew) l.Landed = true;
                     if (!m.Position.IsFinite()) l.Trouble = "got lost in numbers";
                     float ground = wildlife.Ground.Height(m.Position.X, m.Position.Z);
+                    if (m.State == Animal.Mood.Leaping) { l.Flew = true; life[m] = l; continue; }
+                    if (m.Manner.Sea != null && m.Position.Y > 0.02f) l.Trouble = $"swims {m.Position.Y:0.00} m above the water";
                     if (m.Position.Y < ground - 0.05f) l.Trouble = $"{ground - m.Position.Y:0.00} m under the ground";
-                    if (!m.Airborne && m.Perch == null && !m.Manner.Floats && !m.Manner.Swims && m.Position.Y > ground + 0.6f) l.Trouble = "walks on air";
-                    l.Stuck = !m.Airborne && m.Perch == null && time > 8 && !wildlife.Ground.Free(m.Manner, m.Position.X, m.Position.Z, m.Room * 0.6f) ? l.Stuck + delta : 0;
+                    if (!m.Airborne && m.Perch == null && !m.Manner.Floats && !m.Manner.Swims && m.Manner.Sea == null && m.Position.Y > ground + 0.6f) l.Trouble = "walks on air";
+                    l.Stuck = !m.Airborne && m.Perch == null && m.Manner.Sea == null && time > 8 && !wildlife.Ground.Free(m.Manner, m.Position.X, m.Position.Z, m.Room * 0.6f) ? l.Stuck + delta : 0;
                     if (l.Stuck > 3) l.Trouble = $"inside something ({(wildlife.Ground.Bump(m.Position.X, m.Position.Z, m.Room * 0.6f) is { } b ? $"{b.Z:0.0} m wide" : $"slope {wildlife.Ground.Slope(m.Position.X, m.Position.Z)}, height {ground:0.0}")})";
                     life[m] = l;
                 }
@@ -188,7 +246,7 @@ public sealed class AnimalTour(string folder, string wanted)
                     if (l.Trouble != "") { t.Trouble++; t.Where = $"{l.Trouble} at {m.Position.X:0.0}, {m.Position.Z:0.0}, {m.State}"; }
                 }
         });
-        foreach (var (name, t) in tallies.OrderBy(t => t.Key))
+        foreach (var (name, t) in tallies.Where(t => kinds.Contains(t.Key)).OrderBy(t => t.Key))
             GD.Print($"{name,-18} {t.Herds,4} herds {t.Count,5} animals   of {t.Lived,3}: {t.Moved,3} moved (up to {t.Farthest,3:0} m) {t.Ran,3} ran {t.Flew,3} flew {t.Landed,3} landed {(t.Slept > 0 ? $"{t.Slept,3} asleep " : "")}  {(t.Count == 0 ? "PROBLEM lives nowhere" : t.Trouble > 0 ? $"PROBLEM {t.Trouble} {t.Where}" : "")}");
         GD.Print($"{herds.Count} herds, {herds.Sum(h => h.Members.Count)} animals on the island; {ticks * 1e6 / System.Diagnostics.Stopwatch.Frequency / steps:0.00} microseconds per animal and step; {watch.Elapsed.TotalSeconds:0} s");
     }
