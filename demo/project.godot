@@ -62,6 +62,14 @@ cloud_cover={
 "type": "float",
 "value": 0.45
 }
+dig_pages={
+"type": "sampler2D",
+"value": ""
+}
+dig_tiles={
+"type": "sampler2DArray",
+"value": ""
+}
 cloud_map={
 "type": "sampler2D",
 "value": ""

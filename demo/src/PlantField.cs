@@ -61,6 +61,7 @@ public sealed class PlantField : IDisposable
                     if (Distance(key, viewer, null).Nearest > _radius) continue;
                     if (cell == null) _cells[key] = cell = new Cell(Task.Run(() => Build(key.Item1, key.Item2)));
                     if (!cell.Task.IsCompleted) { _pending = true; continue; }
+                    if (cell.Stale) { (cell.Task, cell.Stale, _pending) = (Task.Run(() => Build(key.Item1, key.Item2)), false, true); continue; }
                     if (cell.Missing.Count > 0) Prune(cell);
                     if (cell.Picked.Count > 0) Strip(cell);
                     if (cell.Task.Result is not { } content) continue;
@@ -81,6 +82,33 @@ public sealed class PlantField : IDisposable
                 if (!_cells.TryGetValue((x, z), out var cell)) continue;
                 cell.Missing.Add(part ?? root);
                 if (cell.Task.IsCompleted) Prune(cell);
+            }
+    }
+
+    /// <summary>Moves what stands on ground that was dug, and takes away what cannot grow there any more. Cells built from now on do that by themselves.</summary>
+    public void Reshape(Change change, Func<float, float, bool> gone)
+    {
+        for (int z = Mathf.FloorToInt((change.North - Planting.TreeSpacing) / _cellSize); z <= Mathf.FloorToInt((change.North + change.Size) / _cellSize); z++)
+            for (int x = Mathf.FloorToInt((change.West - Planting.TreeSpacing) / _cellSize); x <= Mathf.FloorToInt((change.West + change.Size) / _cellSize); x++)
+            {
+                if (!_cells.TryGetValue((x, z), out var cell)) continue;
+                // It may have looked at the ground before or after, so it starts again.
+                if (!cell.Task.IsCompleted || cell.Stale) { cell.Stale = _pending = true; continue; }
+                for (int p = 0; p < (cell.Task.Result?.Patches.Count ?? 0); p++)
+                {
+                    float[] t = cell.Task.Result!.Patches[p].Transforms;
+                    for (int i = 0; i < t.Length; i += 12)
+                    {
+                        if (!change.Covers(t[i + 3], t[i + 11])) continue;
+                        float up = change.At(t[i + 3], t[i + 11]);
+                        bool away = gone(t[i + 3], t[i + 11]);
+                        if (up == 0 && !away) continue;
+                        t[i + 7] += up;
+                        if (away) foreach (int k in new[] { 0, 1, 2, 4, 5, 6, 8, 9, 10 }) t[i + k] = 0;
+                        var at = new Transform3D(new Vector3(t[i], t[i + 4], t[i + 8]), new Vector3(t[i + 1], t[i + 5], t[i + 9]), new Vector3(t[i + 2], t[i + 6], t[i + 10]), new Vector3(t[i + 3], t[i + 7], t[i + 11]));
+                        foreach (var ((patch, _), (mesh, _)) in cell.Drawn) if (patch == p) RenderingServer.MultimeshInstanceSetTransform(mesh, i / 12, at);
+                    }
+                }
             }
     }
 
@@ -216,7 +244,9 @@ public sealed class PlantField : IDisposable
 
     private sealed class Cell(Task<CellContent?> task) : IDisposable
     {
-        public Task<CellContent?> Task { get; } = task;
+        public Task<CellContent?> Task { get; set; } = task;
+        /// <summary>The ground changed while this was being built.</summary>
+        public bool Stale { get; set; }
         /// <summary>Trees that were felled while this cell was still being built, perhaps too late to be left out.</summary>
         public List<Vector3> Missing { get; } = [];
         /// <summary>The same for picked fruit.</summary>

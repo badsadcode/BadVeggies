@@ -58,6 +58,7 @@ void fragment() {
 	vec2 slope = texture(normal_map, uv).rg;
 	vec3 up = normalize(vec3(-slope.x, 1.0, -slope.y));
 	vec4 control = texture(control_map, uv);
+	vec2 works = dist < 900.0 ? dug(world.xz) : vec2(0.0);
 	float steep = length(slope);
 	float patchy = texture(cloud_map, world.xz / 300.0).g - 0.45;
 	float fine = texture(cloud_map, world.xz / 37.0).g - 0.45;
@@ -114,6 +115,22 @@ void fragment() {
 	float snow = smoothstep(560.0, 650.0, altitude) * (1.0 - smoothstep(0.95, 1.35, steep + fine * 0.5));
 	snow = clamp(snow * 1.6 - g.height * 0.5, 0.0, 1.0);
 	g = blend(g, Layer(vec3(0.82, 0.86, 0.92), 1.0, vec3(fine * 0.15, 1.0, patchy * 0.15), 0.55, 1.0), snow);
+
+	// Where somebody dug: brown earth, and stones further down.
+	if (works.y > 0.01 || abs(works.x) > 0.01) {
+		slope += vec2(dug(world.xz + vec2(0.5, 0.0)).x - dug(world.xz - vec2(0.5, 0.0)).x, dug(world.xz + vec2(0.0, 0.5)).x - dug(world.xz - vec2(0.0, 0.5)).x);
+		up = normalize(vec3(-slope.x, 1.0, -slope.y));
+		vec3 w = pow(abs(up), vec3(3.0));
+		w /= w.x + w.y + w.z;
+		Layer sx = sample_layer(world.zy / 2.1, 3.0), sy = sample_layer(world.xz / 2.1, 3.0), sz = sample_layer(world.xy / 2.1, 3.0);
+		Layer soil = blend(blend(sy, sx, w.x / max(w.x + w.y, 0.001)), sz, w.z);
+		soil.bump = mix(vec3(0.0, 1.0, 0.0), soil.bump, 0.8);
+		float lumps = dot(soil.albedo, vec3(0.33)) * 3.2, deep = smoothstep(1.2, 3.6, -works.x + fine * 1.5 + (soil.height - 0.5) * 1.2);
+		vec3 dirt = mix(vec3(0.105, 0.066, 0.038), vec3(0.17, 0.112, 0.066), clamp(soil.height * 0.8 + patchy, 0.0, 1.0));
+		soil.albedo = mix(dirt * (0.55 + 0.6 * lumps), soil.albedo * vec3(0.62, 0.55, 0.47), deep);
+		soil.cavity *= mix(1.0, 0.62, smoothstep(0.3, 4.0, -works.x)); // less sky down there
+		g = blend(g, soil, smoothstep(0.12, 0.62, works.y + (soil.height - g.height) * 0.35 * step(0.02, works.y)));
+	}
 
 	// Waves keep the lowest strip wet: darker and shinier.
 	float wet = 1.0 - smoothstep(0.35, 1.3, world.y + fine);

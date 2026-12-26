@@ -36,6 +36,13 @@
     {"name": "yardang", "kind": "yardang", "rock": "sandstone", "style": "stylized", "count": 2, "seed": 1, "set": {"width": 22, "height": 6, "depth": 8, "slope": 16}},
     {"name": "kopje", "kind": "inselberg", "rock": "granite", "style": "stylized", "count": 2, "seed": 1, "set": {"width": 26, "height": 15, "depth": 22, "slope": 16}},
     {"name": "red_dome", "kind": "inselberg", "rock": "sandstone", "style": "stylized", "count": 2, "seed": 5, "color": "#a4532f", "set": {"width": 38, "height": 20, "depth": 32, "slope": 16}},
-    {"name": "red_butte", "kind": "butte", "rock": "sandstone", "style": "stylized", "count": 2, "seed": 5, "color": "#a4532f", "set": {"width": 34, "height": 22, "depth": 30, "slope": 16}}
+    {"name": "red_butte", "kind": "butte", "rock": "sandstone", "style": "stylized", "count": 2, "seed": 5, "color": "#a4532f", "set": {"width": 34, "height": 22, "depth": 30, "slope": 16}},
+    {"name": "copper_vein", "kind": "copper_deposit", "style": "stylized", "count": 2, "seed": 4},
+    {"name": "tin_vein", "kind": "tin_deposit", "style": "stylized", "count": 2, "seed": 6},
+    {"name": "iron_vein", "kind": "iron_deposit", "style": "stylized", "count": 2, "seed": 11},
+    {"name": "silver_vein", "kind": "silver_deposit", "style": "stylized", "count": 1, "seed": 7},
+    {"name": "coal_vein", "kind": "coal_deposit", "style": "stylized", "count": 1, "seed": 8},
+    {"name": "salt_vein", "kind": "salt_deposit", "style": "stylized", "count": 1, "seed": 9},
+    {"name": "gold_vein", "kind": "gold_deposit", "style": "stylized", "count": 1, "seed": 10}
   ]
 }

@@ -12,12 +12,17 @@ public sealed partial class Terrain : Node3D
     private const int Quads = 32;
     private const float Leaf = Quads * Island.Spacing;  // the finest patch has one vertex per height sample
     private const float Reach = 4;                      // see lod_reach in the shader
+    private const int Dug = -3;                         // where somebody dug, patches go on getting smaller down to this level
     private readonly Island _island;
     private readonly Dictionary<(int Level, int X, int Y), MeshInstance3D> _patches = [];
     private readonly HashSet<(int, int, int)> _wanted = [];
     private readonly List<(float Low, float High)[]> _ranges = [];
     private readonly ArrayMesh _grid = Grid();
     private readonly ShaderMaterial _material;
+    private readonly HashSet<(int, int, int)> _dug = [];
+    private readonly Image _pages = Image.CreateEmpty(Earthworks.Tiles, Earthworks.Tiles, false, Image.Format.Rf);
+    private readonly ImageTexture _pageMap;
+    private readonly Texture2DArray _tiles = new();
     private Vector3 _lastViewer = Vector3.Inf;
 
     /// <summary>One float per sample, for other shaders that have to touch the ground.</summary>
@@ -39,6 +44,39 @@ public sealed partial class Terrain : Node3D
         _material.SetShaderParameter("village_ground", village.Ground);
         _material.SetShaderParameter("village_area", new Vector3(Settlement.X, Settlement.Z, village.Size));
         MeasureHeights();
+
+        _pageMap = ImageTexture.CreateFromImage(_pages);
+        var blank = Image.CreateEmpty(Earthworks.Side, Earthworks.Side, false, Image.Format.Rgh);
+        _tiles.CreateFromImages([.. Enumerable.Repeat(blank, Earthworks.MostTiles)]);
+        RenderingServer.GlobalShaderParameterSet("dig_pages", _pageMap);
+        RenderingServer.GlobalShaderParameterSet("dig_tiles", _tiles);
+    }
+
+    /// <summary>Shows what a stroke of the spade did.</summary>
+    public void Reshape(Change change)
+    {
+        bool fresh = false;
+        foreach (var tile in _island.Works!.All)
+        {
+            float x = tile.X * Earthworks.TileSize - Island.Width / 2, z = tile.Z * Earthworks.TileSize - Island.Width / 2;
+            if (x > change.West + change.Size || z > change.North + change.Size || x + Earthworks.TileSize < change.West || z + Earthworks.TileSize < change.North) continue;
+            var data = new Half[Earthworks.Side * Earthworks.Side * 2];
+            for (int p = 0; p < tile.By.Length; p++) (data[p * 2], data[p * 2 + 1]) = ((Half)tile.By[p], (Half)tile.Bare[p]);
+            _tiles.UpdateLayer(Image.CreateFromData(Earthworks.Side, Earthworks.Side, false, Image.Format.Rgh, MemoryMarshal.AsBytes(data.AsSpan()).ToArray()), tile.Number);
+            if (!_dug.Add((Dug, tile.X, tile.Z))) continue;
+            fresh = true;
+            _pages.SetPixel(tile.X, tile.Z, new Color(tile.Number + 1, 0, 0));
+            for (int level = Dug + 1; level <= 0; level++) _dug.Add((level, tile.X >> (level - Dug), tile.Z >> (level - Dug)));
+            // Dug ground may leave the box that its patches were given.
+            for (int level = Dug; level < _ranges.Count; level++)
+            {
+                int px = level < 0 ? tile.X >> (level - Dug) : tile.X >> -Dug >> level, pz = level < 0 ? tile.Z >> (level - Dug) : tile.Z >> -Dug >> level;
+                if (_patches.TryGetValue((level, px, pz), out var patch)) patch.CustomAabb = Deeper(patch.CustomAabb);
+            }
+        }
+        if (!fresh) return;
+        _pageMap.Update(_pages);
+        _lastViewer = Vector3.Inf;
     }
 
     public int PatchCount { get; private set; }
@@ -54,20 +92,24 @@ public sealed partial class Terrain : Node3D
         PatchCount = _wanted.Count;
     }
 
+    private static Aabb Deeper(Aabb box) => new(box.Position + Vector3.Down * Earthworks.Deepest, box.Size + Vector3.Up * (Earthworks.Deepest + Earthworks.Highest));
+
     private void Select(int level, int x, int y, Vector3 viewer)
     {
-        float size = Leaf * (1 << level);
+        float size = Leaf * MathF.Pow(2, level);
         float left = x * size - Island.Width / 2, top = y * size - Island.Width / 2;
         float dx = Math.Max(Math.Max(left - viewer.X, viewer.X - left - size), 0), dz = Math.Max(Math.Max(top - viewer.Z, viewer.Z - top - size), 0);
-        if (level == 0 || dx * dx + dz * dz > size * size * Reach * Reach / 4) { _wanted.Add((level, x, y)); return; }
+        if (level == Dug || level <= 0 && !_dug.Contains((level, x, y)) || dx * dx + dz * dz > size * size * Reach * Reach / 4) { _wanted.Add((level, x, y)); return; }
         for (int k = 0; k < 4; k++) Select(level - 1, x * 2 + (k & 1), y * 2 + (k >> 1), viewer);
     }
 
     // Every patch keeps its place for good. Moving patches around would confuse temporal antialiasing.
     private MeshInstance3D CreatePatch((int Level, int X, int Y) key)
     {
-        float size = Leaf * (1 << key.Level);
-        var (low, high) = _ranges[key.Level][key.Y * (int)(Island.Width / size) + key.X];
+        float size = Leaf * MathF.Pow(2, key.Level);
+        int known = Math.Max(key.Level, 0), down = known - key.Level;
+        var (low, high) = _ranges[known][(key.Y >> down) * (int)(Island.Width / (Leaf * (1 << known))) + (key.X >> down)];
+        if (_dug.Contains(key) || key.Level > 0 && _dug.Count > 0) (low, high) = (low - Earthworks.Deepest, high + Earthworks.Highest);
         var patch = new MeshInstance3D
         {
             Mesh = _grid, MaterialOverride = _material,

@@ -48,7 +48,19 @@ public sealed class Island
 
     // ---- Queries. World x and z are centred on the island; sample i sits at i * Spacing - Width / 2.
 
-    public float HeightAt(float x, float z) => Sample(Height, x, z);
+    /// <summary>The island as it was before anybody dug. What grows where depends on this one, or a hole would make trees come and go around it.</summary>
+    public Island Wild { get; private set; } = null!;
+    /// <summary>What people did to the ground since. Null in <see cref="Wild"/>.</summary>
+    public Earthworks? Works { get; private set; }
+
+    /// <summary>From now on the ground may be worked. The village has to be settled before.</summary>
+    public void Open()
+    {
+        Wild = (Island)MemberwiseClone();
+        Works = new Earthworks(Wild);
+    }
+
+    public float HeightAt(float x, float z) => Sample(Height, x, z) + (Works?.At(x, z) ?? 0);
 
     public float Sample(float[] map, float x, float z)
     {

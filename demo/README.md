@@ -13,6 +13,9 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | E | open or close the door in front of you |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
 | right click, or hold | pick fruit, vegetables and grain |
+| Q | on foot: take the spade or put it away. Left digs, right heaps up, middle levels the ground to your feet |
+| click, or hold | mine the ore in front of you |
+| O | go to the next vein of ore |
 | F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
 | G | glide by itself |
 | 1 to 9, 0 | viewpoints; 0 is the village |
@@ -294,6 +297,29 @@ Untouched trees cost nothing extra: they stay multimesh instances until the firs
 
 Falling trees pass through their neighbours and through houses, there is no sound, and everything has grown back at the next start.
 
+## Digging and mining
+
+![A copper vein as it lies, the same one dug free, a hole dug with the spade, and iron half mined](../docs/images/world-digging.jpg)
+
+- **Limits.** The ground goes at most 5 m below or above where it was at the start. Under that is bedrock, and room for caves later. Walls hold up to
+  about 60 degrees; if you want it deeper, dig wider. The terrain is a height map, so nobody can dig sideways.
+- **What stays.** The village, trees and landmark rocks keep the ground they stand on; fell a tree and its stump can be dug out. Grass and flowers
+  go, bushes too. Ore keeps what it rests on until it is mined. Loose rocks and logs sink with the ground.
+- **Water.** Rivers and lakes stay where they are: nobody digs in them, and beside them not below their level. Below sea level the sea fills every hole,
+  also far inland. Water that runs along a dug channel would be a simulation of its own.
+- **Ore.** `Lodes.cs` places about 70 veins from [BadRocks](https://github.com/badsadcode/BadRocks): copper, tin, iron, coal, salt, silver and gold, each
+  where it suits the biome. A copper and a tin vein always lie near the village. Of most you see the top; some lie wholly under the ground, and only
+  lumps on top give them away.
+- **Mining.** Three blows break a chunk and its ore drops; walk over it to pick it up. Chunks that nothing holds up any more fall and break by themselves.
+  An untouched vein is one instance; its chunks appear at the first blow.
+- **How.** `Earthworks.cs` keeps only the changes, half a metre apart, in squares of 16 m that exist where somebody dug. The terrain gets finer patches there,
+  and the shaders read the same changes from a texture. The land as it was stays available as `Island.Wild`, and decides what grows where.
+  A stroke depends on nothing but its place and kind, so it could be sent to other players.
+
+Nothing is saved yet: at the next start the island is whole again. There is no sound, and ore is good for nothing so far.
+
+`-- --shots <folder> --dig all` digs, heaps up, levels and mines in several places and checks the limits. `-- --press N,O,Q` presses keys one after another.
+
 ## How it works
 
 | File | Job |
@@ -301,6 +327,8 @@ Falling trees pass through their neighbours and through houses, there is no soun
 | `Island.cs` | Heights from simulated uplift and river erosion, plus where forest grows. No Godot types. |
 | `Waterways.cs`, `FreshWater.cs` | Where rivers and lakes are, their level and current, and the meshes of their surface. The first has no Godot types. |
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
+| `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
+| `Lodes.cs`, `Miner.cs` | Where ore lies; chunks, lumps and what falls down. |
 | `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |
 | `Farm.cs` | Fields, gardens and creepers on walls, planted once at the start. |

@@ -7,7 +7,8 @@ namespace BadVeggies.World;
 /// What grows in and on the water. Rivers, lakes and ponds are fresh, and so is the long inlet; the open coast is sea, warm in the south and east and cold elsewhere.
 /// Like <see cref="Planting"/>, every answer depends on the position alone.
 /// </summary>
-public sealed class WaterGarden(Island island, uint seed, float quality)
+/// <param name="island">As it was before anybody dug.</param>
+public sealed class WaterGarden(Island island, Earthworks works, uint seed, float quality)
 {
     public const float Cell = 40, Range = 150;
     /// <summary>Nobody sees further than this through water, from above or from below.</summary>
@@ -43,6 +44,7 @@ public sealed class WaterGarden(Island island, uint seed, float quality)
                 int gi = cx * n + i, gj = cz * n + j;
                 float x = cx * Cell + (i + Noise.Random(gi, gj, seed + 200)) * Cell / n, z = cz * Cell + (j + Noise.Random(gi, gj, seed + 201)) * Cell / n;
                 if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
+                if (works.BareAt(x, z) > Planting.Bare) continue;
                 float water = island.WaterAt(x, z), depth = water - island.HeightAt(x, z);
                 if (depth is < -0.35f or > 17) continue;
                 var (fx, fz) = island.CurrentAt(x, z);

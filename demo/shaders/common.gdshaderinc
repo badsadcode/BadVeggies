@@ -61,6 +61,23 @@ vec3 meadow_tint(vec2 xz) {
 	return mix(vec3(0.72, 0.98, 0.70), vec3(1.32, 1.12, 0.72), dry);
 }
 
+// What people did to the ground, see Earthworks.cs: x = how much higher it is, y = how bare. Squares of 16 m, a sample every half metre.
+global uniform sampler2D dig_pages : filter_nearest, repeat_disable;       // number of the square plus one, 0 where nobody dug
+global uniform sampler2DArray dig_tiles : filter_nearest, repeat_disable;
+
+vec2 dug(vec2 xz) {
+	vec2 t = (xz + 4096.0) / 16.0;
+	if (any(lessThan(t, vec2(0.0))) || any(greaterThanEqual(t, vec2(512.0)))) return vec2(0.0);
+	int layer = int(texelFetch(dig_pages, ivec2(t), 0).r + 0.5) - 1;
+	if (layer < 0) return vec2(0.0);
+	t = fract(t) * 32.0;
+	ivec2 i = min(ivec2(t), ivec2(31));
+	vec2 f = t - vec2(i);
+	vec2 a = texelFetch(dig_tiles, ivec3(i, layer), 0).rg, b = texelFetch(dig_tiles, ivec3(i + ivec2(1, 0), layer), 0).rg;
+	vec2 c = texelFetch(dig_tiles, ivec3(i + ivec2(0, 1), layer), 0).rg, d = texelFetch(dig_tiles, ivec3(i + ivec2(1, 1), layer), 0).rg;
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
 // Exactly the height the terrain mesh has up close.
 float land_height(sampler2D map, float width, vec2 xz) {
 	vec2 size = vec2(textureSize(map, 0));
@@ -69,7 +86,7 @@ float land_height(sampler2D map, float width, vec2 xz) {
 	vec2 f = t - vec2(i);
 	float a = texelFetch(map, i, 0).r, b = texelFetch(map, i + ivec2(1, 0), 0).r;
 	float c = texelFetch(map, i + ivec2(0, 1), 0).r, d = texelFetch(map, i + ivec2(1, 1), 0).r;
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) + dug(xz).x;
 }
 
 float ggx(vec3 n, vec3 v, vec3 l, float roughness) {

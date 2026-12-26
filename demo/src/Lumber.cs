@@ -11,7 +11,8 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     private const float Reach = 3, SwingTime = 0.5f, HitsToSplit = 3, Gravity = 9.8f;
 
     private readonly List<Tree> _trees = [];
-    private readonly List<Log> _rolling = [];
+    private readonly List<Log> _rolling = [], _logs = [];
+    private readonly List<(MeshInstance3D Node, Vector3 Root, float Radius)> _stumps = [];
     private readonly Axe _axe = new();
     private object? _target; // a Standing that nobody touched yet, or a Tree
     private bool _swinging;
@@ -42,8 +43,10 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     }
 
     /// <summary>Aims and swings. Not needed for trees that are already on their way down.</summary>
-    public void Work(float delta)
+    /// <param name="busy">The hands hold something else.</param>
+    public void Work(float delta, bool busy = false)
     {
+        if (busy && _swing >= 1) { (_target, Hint, _look) = (null, "", 0); _axe.Pose(false, 1, delta); return; }
         if ((_look -= delta) <= 0) { _target = Aim(); _look = 0.08f; }
         float before = _swing;
         _swing = Math.Min(_swing + delta / SwingTime, 1);
@@ -212,11 +215,14 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
             at.Origin += tree.Direction * (tree.Trunk * 0.5f + (at.Origin - tree.Middle).Length() * 0.03f);
             var node = Add(tree.Plant, piece, at, 260);
             ((ShaderMaterial)node.MaterialOverride).SetShaderParameter("wind_strength", 0f);
-            _rolling.Add(new Log(node, piece.Length * tree.Scale, piece.Radius * tree.Scale));
+            var log = new Log(node, piece.Length * tree.Scale, piece.Radius * tree.Scale);
+            _rolling.Add(log);
+            _logs.Add(log);
         }
         for (int i = 1; i <= 4; i++) Leaves(tree, i / 5f + 0.1f, 40);
         tree.Top.QueueFree();
         _trees.Remove(tree);
+        _stumps.Add((tree.Stump, tree.Plant.Transform.Origin, tree.Radius));
     }
 
     // ---------------------------------------------------------------- bits and pieces
@@ -240,19 +246,26 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         Burst(tree.Top.Transform * tree.Parts.Cut.Lerp(tree.Tip, Math.Min(along, 1)), count, colour, 0.14f, tree.Plant.Species.Width * tree.Scale * 0.28f, Vector3.Up, 2.2f, 3.5f, 1.3f);
     }
 
-    private void Burst(Vector3 at, int count, Color colour, float size, float spread, Vector3 direction, float speed, float life, float gravity)
+    private void Burst(Vector3 at, int count, Color colour, float size, float spread, Vector3 direction, float speed, float life, float gravity) =>
+        Bits.Burst(this, at, count, colour, size, spread, direction, speed, life, gravity);
+
+    /// <summary>What keeps its ground, as x, z and radius: trees that were hit but still stand. Stumps can be dug out.</summary>
+    public IEnumerable<Vector3> Upright() => _trees.Where(t => t.State is State.Standing or State.Falling).Select(t => new Vector3(t.Plant.Transform.Origin.X, t.Plant.Transform.Origin.Z, t.Radius + 0.35f));
+
+    /// <summary>The ground changed: stumps come out with it, logs roll to where it is now.</summary>
+    public void Reshape(Change change)
     {
-        var bits = new CpuParticles3D
+        for (int i = _stumps.Count - 1; i >= 0; i--)
         {
-            Position = at, Amount = count, OneShot = true, Explosiveness = 0.95f, Lifetime = life, Mesh = new QuadMesh { Size = Vector2.One * size },
-            MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled, Roughness = 0.9f },
-            EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = spread, Direction = direction.Normalized(), Spread = 65,
-            InitialVelocityMin = speed * 0.4f, InitialVelocityMax = speed, Gravity = Vector3.Down * gravity, DampingMin = 0.5f, DampingMax = 1.5f, Color = colour,
-            AngleMin = -180, AngleMax = 180, AngularVelocityMin = -300, AngularVelocityMax = 300, ParticleFlagRotateY = true, ScaleAmountMin = 0.5f, ScaleAmountMax = 1.3f,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Emitting = true,
-        };
-        bits.Finished += bits.QueueFree;
-        AddChild(bits);
+            var (node, root, radius) = _stumps[i];
+            if (change.At(root.X, root.Z) > -0.05f) continue;
+            node.Position += Vector3.Up * -change.At(root.X, root.Z) * 0.4f; // it works loose
+            if (island.Works!.At(root.X, root.Z) > -Math.Min(0.5f + radius, 1.6f)) continue;
+            Burst(root, 24, new Color(0.35f, 0.24f, 0.14f), 0.1f, radius, Vector3.Up, 3, 1.2f, Gravity);
+            node.QueueFree();
+            _stumps.RemoveAt(i);
+        }
+        foreach (var log in _logs) if ((change.Covers(log.Ends.A.X, log.Ends.A.Z) || change.Covers(log.Ends.B.X, log.Ends.B.Z)) && !_rolling.Contains(log)) _rolling.Add(log);
     }
 
     public enum State { Standing, Falling, Down, Gone }
@@ -263,6 +276,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         public Standing Plant { get; } = plant;
         public ChoppedTree Parts { get; } = plant.Species.Chopped!;
         public MeshInstance3D Top { get; } = top;
+        public MeshInstance3D Stump { get; } = stump;
         public State State { get; set; }
         public int Hits { get; set; }
         public float Scale { get; } = plant.Transform.Basis.Scale.Y;
@@ -305,7 +319,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
 
         public void Notch(Vector4 notch)
         {
-            foreach (var piece in new[] { stump, Top }) ((ShaderMaterial)piece.MaterialOverride).SetShaderParameter("notch", notch);
+            foreach (var piece in new[] { Stump, Top }) ((ShaderMaterial)piece.MaterialOverride).SetShaderParameter("notch", notch);
         }
     }
 
@@ -316,6 +330,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         private readonly Vector3 _axis = node.Transform.Basis.Y.Normalized();
         private Vector3 _a = node.Position - node.Transform.Basis.Y.Normalized() * length / 2, _b = node.Position + node.Transform.Basis.Y.Normalized() * length / 2;
         private float _speedA, _speedB;
+        public (Vector3 A, Vector3 B) Ends => (_a, _b);
 
         /// <returns>True once it lies still.</returns>
         public bool Drop(Island island, float delta)

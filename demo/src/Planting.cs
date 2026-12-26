@@ -11,7 +11,10 @@ public sealed record Standing(Species Species, Transform3D Transform, (int, int)
 /// Decides what grows where. Every answer depends only on the position, so cells can be built in any order, on any
 /// thread, and thrown away and rebuilt at will: nothing about hundreds of thousands of trees has to be stored.
 /// </summary>
-public sealed class Planting(Island island, Settlement village, Landmarks landmarks, uint seed, float quality)
+/// <param name="island">As it was before anybody dug.</param>
+/// <param name="works">What people did to it since. Plants keep their places; only their heights follow, and bare earth stays bare.</param>
+/// <param name="lodes">Trees keep off the ore, or nobody could dig it out.</param>
+public sealed class Planting(Island island, Earthworks works, Settlement village, Landmarks landmarks, Lodes lodes, uint seed, float quality)
 {
     public const float TreeCell = 64, GiantCell = 128, FarCell = 256, GroundCell = 32;
     public const float GroundRange = 130;
@@ -40,6 +43,7 @@ public sealed class Planting(Island island, Settlement village, Landmarks landma
             {
                 if (_felled.ContainsKey((i, j))) continue;
                 var place = SiteAt(i, j);
+                sorter.Lift = place is { } spot ? works.At(spot.X, spot.Z) : 0;
                 if (PlantAt(i, j, place) is { } plant)
                 {
                     if (plant.Bush ? layer == Layer.Near : layer == Layer.Far || plant.Species.Giant == (layer == Layer.Giants)) 
@@ -117,7 +121,7 @@ public sealed class Planting(Island island, Settlement village, Landmarks landma
         float x = (i + Noise.Random(i, j, seed) * 0.85f) * TreeSpacing, z = (j + Noise.Random(i, j, seed + 1) * 0.85f) * TreeSpacing;
         if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) return null;
         float h = island.HeightAt(x, z);
-        if (h < -0.8f || landmarks.Covers(x, z) || village.Cleared(x, z) > Noise.Random(i, j, seed + 14) * 0.9f + 0.02f) return null;
+        if (h < -0.8f || lodes.Covers(x, z) || landmarks.Covers(x, z) || village.Cleared(x, z) > Noise.Random(i, j, seed + 14) * 0.9f + 0.02f) return null;
         var biome = BiomeAt(x, z, i, j, 60);
         if (h < 1.5f && biome != Biome.Wetlands) return null;
         var (sx, sz) = island.SlopeAt(x, z);
@@ -275,6 +279,9 @@ public sealed class Planting(Island island, Settlement village, Landmarks landma
     private Biome BiomeAt(float x, float z, int i, int j, float mix) =>
         Biomes.At(x + (Noise.Random(i, j, seed + 12) - 0.5f) * 2 * mix, z + (Noise.Random(i, j, seed + 13) - 0.5f) * 2 * mix, seed);
 
+    /// <summary>From here on nothing small grows in dug ground.</summary>
+    public const float Bare = 0.3f;
+
     public CellContent? Ground(int cx, int cz)
     {
         const float spacing = 0.72f;
@@ -287,6 +294,8 @@ public sealed class Planting(Island island, Settlement village, Landmarks landma
                 float x = cx * GroundCell + (i + Noise.Random(gi, gj, seed + 20)) * GroundCell / n, z = cz * GroundCell + (j + Noise.Random(gi, gj, seed + 21)) * GroundCell / n;
                 if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
                 float h = island.HeightAt(x, z);
+                if (works.BareAt(x, z) > Bare) continue;
+                sorter.Lift = works.At(x, z);
                 if (village.Worn(x, z) > 0.25f + 0.4f * Noise.Random(gi, gj, seed + 25)) continue;
                 if (h is < -0.5f or > 600) continue;
                 var biome = BiomeAt(x, z, gi, gj, 15);
@@ -327,6 +336,8 @@ public sealed class Planting(Island island, Settlement village, Landmarks landma
         private readonly Dictionary<Species, List<float>> _lists = [];
         public IEnumerable<KeyValuePair<Species, List<float>>> Lists => _lists;
         private float _low = float.MaxValue, _high = float.MinValue;
+        /// <summary>Added to the height of everything from now on.</summary>
+        public float Lift { get; set; }
 
         public void Add(Species species, float x, float y, float z, float scale, float turn, Vector3 up)
         {
@@ -338,7 +349,7 @@ public sealed class Planting(Island island, Settlement village, Landmarks landma
         public void Add(Species species, Transform3D at)
         {
             if (!_lists.TryGetValue(species, out var list)) _lists[species] = list = [];
-            Vector3 a = at.Basis.Column0, b = at.Basis.Column1, c = at.Basis.Column2, o = at.Origin;
+            Vector3 a = at.Basis.Column0, b = at.Basis.Column1, c = at.Basis.Column2, o = at.Origin + Vector3.Up * Lift;
             list.AddRange([a.X, b.X, c.X, o.X, a.Y, b.Y, c.Y, o.Y, a.Z, b.Z, c.Z, o.Z]);
             _low = Math.Min(_low, o.Y); _high = Math.Max(_high, o.Y);
         }

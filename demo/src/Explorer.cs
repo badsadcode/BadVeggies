@@ -124,6 +124,9 @@ public sealed partial class Explorer : Camera3D
         for (int i = 0; i < steps; i++)
         {
             var next = _homes.PushOut(_village.KeepOut(Crowd(feet + move / steps)));
+            // Out of a pit it is a climb, not a walk.
+            if (Grounded && _island.Works!.At(next.X, next.Z) != 0 && _island.HeightAt(next.X, next.Z) - _island.HeightAt(feet.X, feet.Z) is var rise && new Vector2(next.X - feet.X, next.Z - feet.Z).Length() is var run && rise > run)
+                next = feet.Lerp(next, run / rise);
             if (Stones != null) next = Stones.PushOut(feet, next);
             if (Fleet != null) next = Fleet.PushOut(next, !_leaping);
             feet = next;

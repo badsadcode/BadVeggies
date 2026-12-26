@@ -1,0 +1,683 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "ore_deposit",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 3.9,
+    "fitsSlope": 45
+  },
+  "levels": [
+    {
+      "model": "copper_vein_1.glb",
+      "triangles": 2130,
+      "skins": {
+        "vein": 1154,
+        "moss": 16
+      },
+      "error": 0,
+      "until": 63.0014
+    },
+    {
+      "model": "copper_vein_1_lod1.glb",
+      "triangles": 897,
+      "skins": {
+        "vein": 539
+      },
+      "error": 0.095,
+      "until": 155.5142
+    },
+    {
+      "model": "copper_vein_1_lod2.glb",
+      "triangles": 393,
+      "skins": {
+        "vein": 261
+      },
+      "error": 0.3033,
+      "until": 356.4992
+    },
+    {
+      "model": "copper_vein_1_lod3.glb",
+      "triangles": 200,
+      "skins": {
+        "vein": 152
+      },
+      "error": 0.6952,
+      "until": 2203.1614
+    }
+  ],
+  "bounds": {
+    "min": [
+      -4,
+      -3.9,
+      -3.2653
+    ],
+    "max": [
+      4.0155,
+      1.1139,
+      3.2624
+    ]
+  },
+  "recipe": {
+    "name": "copper_vein 1",
+    "kind": "ore_deposit",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 4,
+    "width": 8,
+    "height": 5,
+    "depth": 6.5,
+    "slope": 45,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "showing": 0.22,
+    "chunk": 1.6,
+    "mineral": "copper",
+    "vein": 0.6,
+    "layers": 0.1,
+    "layerHeight": 1.32,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 1.76,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.1,
+    "lichen": 0.1,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 960
+  },
+  "collision": {
+    "model": "copper_vein_1_collision.glb",
+    "shape": "surface",
+    "triangles": 496
+  },
+  "deposit": {
+    "mineral": "copper",
+    "height": 5,
+    "showing": 0.22,
+    "buried": 3.9
+  },
+  "chunks": {
+    "model": "copper_vein_1_chunks.glb",
+    "triangles": 3498,
+    "collision": "copper_vein_1_chunks_collision.glb",
+    "pieces": [
+      {
+        "node": "chunk_00",
+        "at": [
+          -1.7866,
+          -0.4185,
+          1.2181
+        ],
+        "volume": 4.9365,
+        "ore": 0.3482,
+        "triangles": 119,
+        "touches": [
+          12,
+          13,
+          15,
+          18,
+          24
+        ]
+      },
+      {
+        "node": "chunk_01",
+        "at": [
+          2.4045,
+          -0.8035,
+          -2.0665
+        ],
+        "volume": 2.8433,
+        "ore": 0.7654,
+        "triangles": 138,
+        "touches": [
+          8,
+          17,
+          19,
+          21,
+          25
+        ]
+      },
+      {
+        "node": "chunk_02",
+        "at": [
+          -1.5289,
+          -1.681,
+          -2.2684
+        ],
+        "volume": 4.7394,
+        "ore": 0.6181,
+        "triangles": 228,
+        "touches": [
+          5,
+          8,
+          9,
+          10,
+          12,
+          17,
+          23
+        ]
+      },
+      {
+        "node": "chunk_03",
+        "at": [
+          1.624,
+          -2.071,
+          1.7952
+        ],
+        "volume": 3.5784,
+        "ore": 0.4053,
+        "triangles": 82,
+        "touches": [
+          7,
+          14,
+          15,
+          16,
+          22
+        ]
+      },
+      {
+        "node": "chunk_04",
+        "at": [
+          0.5095,
+          0.1055,
+          -0.0876
+        ],
+        "volume": 5.1512,
+        "ore": 0.8506,
+        "triangles": 150,
+        "touches": [
+          9,
+          11,
+          13,
+          16,
+          21,
+          22,
+          23,
+          25
+        ]
+      },
+      {
+        "node": "chunk_05",
+        "at": [
+          -0.4566,
+          -2.9856,
+          -0.5905
+        ],
+        "volume": 3.5774,
+        "ore": 0.798,
+        "triangles": 176,
+        "touches": [
+          2,
+          10,
+          20,
+          22,
+          23,
+          24
+        ]
+      },
+      {
+        "node": "chunk_06",
+        "at": [
+          -1.9986,
+          -2.6398,
+          1.2093
+        ],
+        "volume": 3.0122,
+        "ore": 0.5327,
+        "triangles": 113,
+        "touches": [
+          10,
+          18,
+          24
+        ]
+      },
+      {
+        "node": "chunk_07",
+        "at": [
+          2.4464,
+          -2.3652,
+          -0.0222
+        ],
+        "volume": 3.5142,
+        "ore": 0.9107,
+        "triangles": 147,
+        "touches": [
+          3,
+          14,
+          19,
+          20,
+          22,
+          25
+        ]
+      },
+      {
+        "node": "chunk_08",
+        "at": [
+          1.0287,
+          -2.1334,
+          -1.999
+        ],
+        "volume": 3.5312,
+        "ore": 0.8839,
+        "triangles": 157,
+        "touches": [
+          1,
+          2,
+          17,
+          20,
+          23,
+          25
+        ]
+      },
+      {
+        "node": "chunk_09",
+        "at": [
+          -0.809,
+          -0.1908,
+          -1.5737
+        ],
+        "volume": 4.5553,
+        "ore": 0.5804,
+        "triangles": 132,
+        "touches": [
+          2,
+          4,
+          12,
+          17,
+          21,
+          23
+        ]
+      },
+      {
+        "node": "chunk_10",
+        "at": [
+          -1.9992,
+          -2.1527,
+          -0.4625
+        ],
+        "volume": 4.5313,
+        "ore": 0.4306,
+        "triangles": 141,
+        "touches": [
+          2,
+          5,
+          6,
+          12,
+          18,
+          23,
+          24
+        ]
+      },
+      {
+        "node": "chunk_11",
+        "at": [
+          2.6319,
+          -0.2224,
+          0.5313
+        ],
+        "volume": 3.7307,
+        "ore": 0.9697,
+        "triangles": 210,
+        "touches": [
+          4,
+          14,
+          16,
+          19,
+          25
+        ]
+      },
+      {
+        "node": "chunk_12",
+        "at": [
+          -2.1586,
+          -0.5894,
+          -0.5732
+        ],
+        "volume": 4.7934,
+        "ore": 0.9417,
+        "triangles": 198,
+        "touches": [
+          0,
+          2,
+          9,
+          10,
+          18,
+          23,
+          24
+        ]
+      },
+      {
+        "node": "chunk_13",
+        "at": [
+          -0.1613,
+          -0.048,
+          1.3622
+        ],
+        "volume": 4.6456,
+        "ore": 0.0743,
+        "triangles": 112,
+        "touches": [
+          0,
+          4,
+          15,
+          16,
+          24
+        ]
+      },
+      {
+        "node": "chunk_14",
+        "at": [
+          3.0261,
+          -1.5442,
+          1.046
+        ],
+        "volume": 3.8905,
+        "ore": 0.9137,
+        "triangles": 144,
+        "touches": [
+          3,
+          7,
+          11,
+          16,
+          19
+        ]
+      },
+      {
+        "node": "chunk_15",
+        "at": [
+          -0.0091,
+          -1.6579,
+          2.2101
+        ],
+        "volume": 4.2362,
+        "ore": 0.6143,
+        "triangles": 138,
+        "touches": [
+          0,
+          3,
+          13,
+          16,
+          22,
+          24
+        ]
+      },
+      {
+        "node": "chunk_16",
+        "at": [
+          1.3458,
+          -0.6249,
+          1.5235
+        ],
+        "volume": 4.2662,
+        "ore": 0.6806,
+        "triangles": 113,
+        "touches": [
+          3,
+          4,
+          11,
+          13,
+          14,
+          15,
+          22,
+          25
+        ]
+      },
+      {
+        "node": "chunk_17",
+        "at": [
+          0.5004,
+          -0.8803,
+          -2.3624
+        ],
+        "volume": 3.6002,
+        "ore": 0.0098,
+        "triangles": 91,
+        "touches": [
+          1,
+          2,
+          8,
+          9,
+          21,
+          23,
+          25
+        ]
+      },
+      {
+        "node": "chunk_18",
+        "at": [
+          -3.0039,
+          -1.1813,
+          0.9692
+        ],
+        "volume": 3.4922,
+        "ore": 0.6609,
+        "triangles": 111,
+        "touches": [
+          0,
+          6,
+          10,
+          12,
+          24
+        ]
+      },
+      {
+        "node": "chunk_19",
+        "at": [
+          3.0723,
+          -1.1787,
+          -0.708
+        ],
+        "volume": 2.5339,
+        "ore": 1,
+        "triangles": 158,
+        "touches": [
+          1,
+          7,
+          11,
+          14,
+          25
+        ]
+      },
+      {
+        "node": "chunk_20",
+        "at": [
+          1.1388,
+          -2.8336,
+          -0.566
+        ],
+        "volume": 2.7067,
+        "ore": 0.6562,
+        "triangles": 101,
+        "touches": [
+          5,
+          7,
+          8,
+          22,
+          23,
+          25
+        ]
+      },
+      {
+        "node": "chunk_21",
+        "at": [
+          1.181,
+          -0.1585,
+          -1.4522
+        ],
+        "volume": 2.7179,
+        "ore": 0.1535,
+        "triangles": 77,
+        "touches": [
+          1,
+          4,
+          9,
+          17,
+          23,
+          25
+        ]
+      },
+      {
+        "node": "chunk_22",
+        "at": [
+          0.8225,
+          -2.279,
+          0.7363
+        ],
+        "volume": 4.5645,
+        "ore": 0.3649,
+        "triangles": 126,
+        "touches": [
+          3,
+          4,
+          5,
+          7,
+          15,
+          16,
+          20,
+          23,
+          24,
+          25
+        ]
+      },
+      {
+        "node": "chunk_23",
+        "at": [
+          -0.1492,
+          -1.5247,
+          -0.773
+        ],
+        "volume": 4.8735,
+        "ore": 0.8583,
+        "triangles": 122,
+        "touches": [
+          2,
+          4,
+          5,
+          8,
+          9,
+          10,
+          12,
+          17,
+          20,
+          21,
+          22,
+          24,
+          25
+        ]
+      },
+      {
+        "node": "chunk_24",
+        "at": [
+          -0.8656,
+          -1.8158,
+          0.763
+        ],
+        "volume": 5.0969,
+        "ore": 0.3991,
+        "triangles": 82,
+        "touches": [
+          0,
+          5,
+          6,
+          10,
+          12,
+          13,
+          15,
+          18,
+          22,
+          23
+        ]
+      },
+      {
+        "node": "chunk_25",
+        "at": [
+          1.5782,
+          -1.2364,
+          -0.693
+        ],
+        "volume": 3.6502,
+        "ore": 0.9951,
+        "triangles": 132,
+        "touches": [
+          1,
+          4,
+          7,
+          8,
+          11,
+          16,
+          17,
+          19,
+          20,
+          21,
+          22,
+          23
+        ]
+      }
+    ]
+  },
+  "lumps": {
+    "model": "copper_vein_1_lumps.glb",
+    "triangles": 479,
+    "collision": "copper_vein_1_lumps_collision.glb",
+    "pieces": [
+      {
+        "node": "lump_00",
+        "at": [
+          -0.75,
+          0,
+          0
+        ],
+        "volume": 0.0012,
+        "ore": 0.4688,
+        "triangles": 120
+      },
+      {
+        "node": "lump_01",
+        "at": [
+          -0.25,
+          0,
+          0
+        ],
+        "volume": 0.0027,
+        "ore": 0.5417,
+        "triangles": 124
+      },
+      {
+        "node": "lump_02",
+        "at": [
+          0.25,
+          0,
+          0
+        ],
+        "volume": 0.0041,
+        "ore": 0.4115,
+        "triangles": 117
+      },
+      {
+        "node": "lump_03",
+        "at": [
+          0.75,
+          0,
+          0
+        ],
+        "volume": 0.0082,
+        "ore": 0.4271,
+        "triangles": 118
+      }
+    ]
+  }
+}

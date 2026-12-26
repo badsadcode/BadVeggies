@@ -23,8 +23,15 @@ public sealed partial class World : Node3D
 	private Capture? _capture;
 	private ChopTour? _tour;
 	private Planting _planting = null!;
+	private Landmarks _landmarks = null!;
 	private Lumber _lumber = null!;
 	private Farm _farm = null!;
+	private Lodes _lodes = null!;
+	private Miner _miner = null!;
+	private Digger _digger = null!;
+	private DigTour? _digTour;
+	private int _nextLode, _press;
+	private float _pressed;
 	private Picker _picker = null!;
 	private readonly Pickings _pickings = new();
 	private PickTour? _pickTour;
@@ -92,6 +99,7 @@ public sealed partial class World : Node3D
 	{
 		AddChild(_atmosphere = new Atmosphere(clouds, detail));
 		var village = new Settlement(island);
+		island.Open();
 		AddChild(_terrain = new Terrain(island, village, albedo, normal));
 		AddChild(_village = new SettlementView(village, Quality * 2.5f));
 		AddChild(_homes = new Homes(village));
@@ -113,16 +121,19 @@ public sealed partial class World : Node3D
 		_freshMaterial.SetShaderParameter("height_map", _terrain.HeightMap);
 		AddChild(new FreshWater(island, _freshMaterial));
 
-		var landmarks = new Landmarks(island, village, Seed, Quality);
+		var landmarks = _landmarks = new Landmarks(island, village, Seed, Quality);
 		island.Blocked = landmarks.Covers;
 		AddChild(_fleet = new Fleet(island, _explorer, water));
 		_explorer.Fleet = _fleet;
 		if (Capture.Option("--boats") is { } boats && Capture.Option("--shots") is { } log) _boatTour = new BoatTour(log, boats);
 
-		var planting = _planting = new Planting(island, village, landmarks, Seed, Quality);
-		_explorer.Stones = new Stones(planting, landmarks);
+		var lodes = _lodes = new Lodes(island.Wild, village, landmarks, Seed, Quality);
+		var planting = _planting = new Planting(island.Wild, island.Works!, village, landmarks, lodes, Seed, Quality);
+		var veins = new PlantField(GetWorld3D().Scenario, Lodes.Cell, Lodes.Range, lodes.Grow);
+		AddChild(_miner = new Miner(island, lodes, veins, _explorer));
+		var stones = _explorer.Stones = new Stones(planting, landmarks, _miner);
 		if (Capture.Option("--rocks") is { } rocks) RockTour.Run(rocks, landmarks, planting, _explorer, island);
-		var garden = new WaterGarden(island, Seed, Quality);
+		var garden = new WaterGarden(island.Wild, island.Works!, Seed, Quality);
 		var farm = _farm = new Farm(village, island, Seed, Quality);
 		var scenario = GetWorld3D().Scenario;
 		_fields =
@@ -134,8 +145,26 @@ public sealed partial class World : Node3D
 			new PlantField(scenario, Planting.GiantCell, planting.GiantRange, (x, z) => planting.Trees(x, z, Planting.GiantCell, Planting.Layer.Giants), skipLast: true),
 			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true, pickings: _pickings),
 			new PlantField(scenario, Landmarks.Cell, 9000, landmarks.Grow),
+			veins,
 		];
 		AddChild(_lumber = new Lumber(island, planting, _pickings, _fields[3..], _explorer, _terrain.HeightMap));
+		AddChild(_digger = new Digger(island, village, planting, landmarks, _miner, _lumber, _explorer));
+		_miner.Changed = stones.Refresh;
+		_digger.Reshaped = change =>
+		{
+			var works = island.Works!;
+			_terrain.Reshape(change);
+			bool Gone(float x, float z) => works.BareAt(x, z) > Planting.Bare;
+			foreach (var bush in planting.Around(new Vector3(change.West + change.Size / 2, 0, change.North + change.Size / 2), change.Size).Where(p => p.Bush && change.Covers(p.Transform.Origin.X, p.Transform.Origin.Z) && Gone(p.Transform.Origin.X, p.Transform.Origin.Z)).ToList())
+				planting.Fell(bush, _fields[3..]);
+			_fields[0].Reshape(change, Gone);
+			_fields[1].Reshape(change, Gone);
+			_fields[3].Reshape(change, (_, _) => false);
+			_lumber.Reshape(change);
+			_miner.Reshape(change);
+			stones.Refresh();
+		};
+		if (Capture.Option("--dig") != null && Capture.Option("--shots") is { } pit) _digTour = new DigTour(pit);
 		AddChild(_picker = new Picker(planting, farm, _pickings, [_fields[2], _fields[3], _fields[5]], _explorer));
 		if (Capture.Option("--pick") is { } pick && Capture.Option("--shots") is { } album)
 			_pickTour = new PickTour(album, pick == "all" ? [.. Harvest.Plants] : pick.Split(','), Capture.Option("--then-chop") == "yes");
@@ -205,6 +234,7 @@ public sealed partial class World : Node3D
 		{
 			_text.Visible = false;
 			if (_trailer != null) { _trailer.Step(settled); return; }
+			if (_digTour != null) { _digTour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _landmarks, _lodes, _miner, _digger, _lumber, Stats, settled); return; }
 			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[3..], _lumber, settled); return; }
 			if (_pickTour != null) { _basket.Text = _picker.Basket; _pickTour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _farm, _picker, _lumber, _pickings, settled); return; }
 			if (_animalTour != null) { _animalTour.Step(GetViewport(), _explorer, _atmosphere, _island, _wildlife, settled); return; }
@@ -215,10 +245,22 @@ public sealed partial class World : Node3D
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
 		}
+		// "--press N,O,Q" presses keys one after another, two seconds apart, to see that they work. Then it stops.
+		if (Capture.Option("--press") is { } keys && (_pressed += step) > 2)
+		{
+			_pressed = 0;
+			string[] names = keys.Split(',');
+			GD.Print($"{(_press == 0 ? "start" : names[_press - 1])}: at {_explorer.Position.Round()} flying {_explorer.Flying}, says \"{_hint.Text.Replace("\n", " / ")}\"");
+			if (_press >= names.Length) { GetTree().Quit(); return; }
+			var code = OS.FindKeycodeFromString(names[_press++]);
+			foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = code, Keycode = code, Pressed = down });
+		}
 		_fleet.Reach();
-		if (!_explorer.Gliding && !_fleet.AtHelm) { _lumber.Work(step); _picker.Work(step); _homes.Look(viewer, -_explorer.GlobalBasis.Z); }
-		_hint.Text = _help == 0 ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _explorer.Flying ? "" : _homes.Hint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
-		_basket.Text = _help == 0 ? "" : _picker.Basket;
+		if (_explorer.Gliding || _fleet.AtHelm || _explorer.Flying) { _digger.Out = false; _digger.Rest(step); }
+		else { _digger.Aim(step); _digger.Work(step); }
+		if (!_explorer.Gliding && !_fleet.AtHelm) { _lumber.Work(step, _digger.Busy); _picker.Work(step, _digger.Busy); _homes.Look(viewer, -_explorer.GlobalBasis.Z); }
+		_hint.Text = _help == 0 ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _explorer.Flying ? "" : _homes.Hint, _digger.Hint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
+		_basket.Text = _help == 0 ? "" : string.Join("\n", ((string[])[_miner.Basket, _picker.Basket]).Where(b => b != ""));
 		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
 	}
 
@@ -249,7 +291,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {_people.Shown} people   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore\nQ   take the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -285,6 +327,15 @@ public sealed partial class World : Node3D
 				break;
 			case Key.R: Visit(Viewpoints.Reef); break;
 			case Key.N: Meet(); break;
+			case Key.Q when !_explorer.Flying && !_explorer.Gliding: _digger.Out = !_digger.Out; break;
+			case Key.O:
+				var lode = _lodes.All[_nextLode++ % _lodes.All.Count];
+				var beside = lode.At.Origin + new Vector3(0, 0, lode.Radius + 3);
+				_fleet.Leave();
+				(_explorer.Flying, _explorer.Gliding) = (false, false);
+				_explorer.Stand(beside with { Y = _island.HeightAt(beside.X, beside.Z) });
+				_explorer.Face(0, -18);
+				break;
 		}
 	}
 

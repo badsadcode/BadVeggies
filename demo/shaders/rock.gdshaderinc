@@ -9,12 +9,14 @@ uniform float shown_from = 0.0; // metres for a rock at scale 1
 uniform float shown_to = 1000.0;
 uniform float vanish = 0.0;     // where the last level sinks into the ground; 0 = never
 
+uniform vec4 whole = vec4(0.0);     // where the rock stood that this is a piece of, if w is 1: its shade depends on it
+
 varying vec3 world;
 varying flat float random;
 varying flat float dither; // as in plant.gdshaderinc: -1..0 fading in, 0..1 fading out, 2 = solid
 
 void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz;
+	vec3 root = whole.w > 0.5 ? whole.xyz : MODEL_MATRIX[3].xyz;
 	float scale = length(MODEL_MATRIX[1].xyz), away = distance(root, viewer), dist = away / scale;
 	random = hash12(root.xz * 3.7);
 	dither = 2.0;

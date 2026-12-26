@@ -44,3 +44,8 @@ Get-ChildItem $props -File | Where-Object { $_.Extension -in '.glb', '.json' } |
 Copy-Item "$made/*.glb", "$made/*.png", "$made/*.prop.json" $props -Exclude *_collision.glb
 Get-ChildItem $props -Filter *.import | Where-Object { -not (Test-Path ($_.FullName -replace '\.import$')) } | Remove-Item
 Remove-Item $made -Recurse
+
+# What people dig with.
+$tools = Join-Path $PSScriptRoot 'tools'
+foreach ($name in 'shovel', 'pickaxe') { dotnet $tool make $name --era medieval --static --levels no --collision no --seed 3 --out $tools; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+Remove-Item (Join-Path $tools '*.prop.json')

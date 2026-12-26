@@ -42,8 +42,10 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right } button) _picking = button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured;
     }
 
-    public void Work(float delta)
+    /// <param name="busy">The hands hold something else.</param>
+    public void Work(float delta, bool busy = false)
     {
+        if (busy) { (_target, _picking, Hint, _look) = (null, false, "", 0); return; }
         if ((_look -= delta) <= 0) { _target = Aim(); _look = 0.08f; }
         _rest -= delta;
         if (_picking && _rest <= 0 && _target is { } ripe)
