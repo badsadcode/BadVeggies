@@ -201,7 +201,7 @@ public sealed class Trailer(string folder, string wanted, Trailer.Set set)
     }
 
     /// <summary>Who sails on what: what they do, where on the deck in metres to port and ahead, and which way they look, 0 being ahead and 90 to port.</summary>
-    private static readonly Dictionary<string, (string Name, string Clip, float X, float Z, float Look)[]> Crews = new()
+    internal static readonly Dictionary<string, (string Name, string Clip, float X, float Z, float Look)[]> Crews = new()
     {
         ["longship"] =
         [
@@ -209,8 +209,12 @@ public sealed class Trailer(string folder, string wanted, Trailer.Set set)
             ("haymaker", "rail_lean", 1.35f, -0.9f, 90), ("gossip2", "deck_idle", -0.8f, -1.6f, 10), ("guest2", "haul_halyard", 0.35f, -2.1f, 0), ("miller", "sit_ground", -0.7f, -3.3f, 60),
         ],
         ["knarr"] = [("merchant", "land_ho", 0.2f, 3.0f, 0), ("raker", "rail_lean", -1.4f, 0.9f, -90), ("hoer", "deck_idle", 0.9f, -0.8f, 30), ("gossip", "talk", -0.7f, -1.9f, 150)],
+        ["fishing_smack"] = [("fisher", "lookout", 0.3f, 3.6f, 0), ("shepherd", "deck_idle", -0.9f, -0.6f, 60)],
         ["sloop"] = [("watercarrier", "lookout", 0, 4.6f, 0), ("shepherd", "rail_lean", 1.5f, -0.75f, 90), ("sweeper", "deck_idle", -1.5f, 0.2f, -40)],
     };
+
+    /// <summary>What whoever steers does with their hands.</summary>
+    internal static string Steers(ShipModel model) => model.Rows ? "steering_oar" : model.Helm.Type == "helm" ? "helm_steer" : "tiller_steer";
 
     /// <summary>Puts everybody aboard who belongs on this boat, and somebody at the helm unless there is one already.</summary>
     private void Crew(Ship ship, string? helmsman)

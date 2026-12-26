@@ -1,0 +1,123 @@
+{
+  "format": "salt-and-timber-world", "id": "first-island", "name": "The first island", "pack": "salt-and-timber", "seed": "1",
+  // x and z are metres on the island. A harbour is where the ships lie; the lab checks that they float there.
+  "nodes": [
+    { "id": "lipowo", "name": "Lipowo", "x": 640, "z": 720, "harbour": [548, 940] },
+    { "id": "borowa", "name": "Borowa", "x": 1300, "z": 1350 },
+    { "id": "heron", "name": "Heron's Head", "x": 250, "z": -250, "danger": 0.1 },
+    { "id": "coral", "name": "Coral Strand", "x": 1250, "z": 2400, "harbour": [1200, 2750] },
+    { "id": "saltgate", "name": "Saltgate", "x": 2600, "z": 330, "harbour": [3150, 260] },
+    { "id": "brinemouth", "name": "Brinemouth", "x": 2100, "z": 2150, "harbour": [2400, 2420] },
+    { "id": "frogmere", "name": "Frogmere", "x": 2550, "z": -450, "danger": 0.35 },
+    { "id": "blossom", "name": "Blossom Hill", "x": 750, "z": -2250, "harbour": [560, -2680] },
+    { "id": "skarvik", "name": "Skarvik", "x": -120, "z": -2520, "harbour": [80, -2760] },
+    { "id": "giants", "name": "Giants' Rest", "x": -1650, "z": -2000, "danger": 0.15 },
+    { "id": "ravnsund", "name": "Ravnsund", "x": -2550, "z": -1050, "harbour": [-2950, -1080] },
+    { "id": "drybones", "name": "Dry Bones", "x": -2650, "z": 300, "harbour": [-3150, 350], "danger": 0.1 },
+    { "id": "turnip", "name": "Turnip Hollow", "x": -1900, "z": 1250, "danger": 0.3 },
+    { "id": "leekhold", "name": "Leekhold", "x": -1000, "z": 1700, "danger": 0.4 },
+    { "id": "lastbeach", "name": "Last Beach", "x": -1250, "z": 2500, "harbour": [-1600, 2850], "danger": 0.2 },
+
+    { "id": "mouth", "name": "the mouth of the inlet", "x": -250, "z": 3150, "sea": true },
+    { "id": "south", "name": "the Drowned Reef", "x": 1100, "z": 3100, "sea": true },
+    { "id": "southeast", "name": "Gull Rocks", "x": 2700, "z": 2600, "sea": true },
+    { "id": "east", "name": "the Eastern Deep", "x": 3600, "z": 0, "sea": true },
+    { "id": "northeast", "name": "Cape Sorrow", "x": 2450, "z": -2450, "sea": true },
+    { "id": "north", "name": "Skarvik Sound", "x": 350, "z": -3350, "sea": true },
+    { "id": "northwest", "name": "the Whale Road", "x": -2400, "z": -2450, "sea": true },
+    { "id": "west", "name": "the Western Deep", "x": -3500, "z": -300, "sea": true },
+    { "id": "southwest", "name": "Widow's Point", "x": -2550, "z": 2350, "sea": true }
+  ],
+  "edges": [
+    { "a": "lipowo", "b": "borowa", "road": "road" },
+    { "a": "borowa", "b": "brinemouth", "road": "road" },
+    { "a": "borowa", "b": "saltgate", "road": "track", "danger": 0.1 },
+    { "a": "borowa", "b": "coral", "road": "track", "danger": 0.1 },
+    { "a": "brinemouth", "b": "coral", "road": "track" },
+    { "a": "brinemouth", "b": "saltgate", "road": "road" },
+    { "a": "lipowo", "b": "heron", "road": "track", "danger": 0.1 },
+    { "a": "saltgate", "b": "frogmere", "road": "path", "danger": 0.3 },
+    { "a": "frogmere", "b": "blossom", "road": "path", "danger": 0.3 },
+    { "a": "blossom", "b": "skarvik", "road": "track", "danger": 0.1 },
+    { "a": "heron", "b": "skarvik", "road": "path", "danger": 0.35 },
+    { "a": "skarvik", "b": "giants", "road": "track", "danger": 0.15 },
+    { "a": "giants", "b": "ravnsund", "road": "track", "danger": 0.15 },
+    { "a": "ravnsund", "b": "drybones", "road": "path", "danger": 0.2 },
+    { "a": "drybones", "b": "turnip", "road": "path", "danger": 0.3 },
+    { "a": "turnip", "b": "leekhold", "road": "track", "danger": 0.3 },
+    { "a": "leekhold", "b": "lastbeach", "road": "path", "danger": 0.3 },
+    { "a": "leekhold", "b": "heron", "road": "path", "danger": 0.35 },
+
+    { "a": "lipowo", "b": "mouth", "road": "sea" },
+    { "a": "mouth", "b": "south", "road": "sea", "danger": 0.05 },
+    { "a": "south", "b": "coral", "road": "sea" },
+    { "a": "south", "b": "southeast", "road": "sea", "danger": 0.15 },
+    { "a": "southeast", "b": "brinemouth", "road": "sea" },
+    { "a": "southeast", "b": "east", "road": "sea", "danger": 0.1 },
+    { "a": "east", "b": "saltgate", "road": "sea" },
+    { "a": "east", "b": "northeast", "road": "sea", "danger": 0.15 },
+    { "a": "northeast", "b": "north", "road": "sea", "danger": 0.25 },
+    { "a": "north", "b": "blossom", "road": "sea" },
+    { "a": "north", "b": "skarvik", "road": "sea" },
+    { "a": "north", "b": "northwest", "road": "sea", "danger": 0.2 },
+    { "a": "northwest", "b": "west", "road": "sea", "danger": 0.2 },
+    { "a": "west", "b": "ravnsund", "road": "sea" },
+    { "a": "west", "b": "drybones", "road": "sea" },
+    { "a": "west", "b": "southwest", "road": "sea", "danger": 0.15 },
+    { "a": "southwest", "b": "lastbeach", "road": "sea" },
+    { "a": "southwest", "b": "mouth", "road": "sea", "danger": 0.1 }
+  ],
+
+  "factions": [
+    {
+      "id": "folk", "name": "The Lipowo Folk", "color": "#c8482e", "traits": ["homely"], "welcome": 10,
+      "description": "Farmers, woodcutters and a miller who counts twice. They want to be left alone and are not very good at it.",
+      "behaviour": { "aggression": 0.3, "trade": 0.5, "expansion": 0.35 }, "builds": ["village", "clearing"],
+      "wants": [ { "goal": "good_harvest" } ],
+      "names": {
+        "founder": "Bogna Sikora",
+        "first": ["Bogna", "Wojtek", "Jagna", "Mieszko", "Dobrawa", "Kazik", "Halina", "Staszek", "Zosia", "Borys", "Ludmiła", "Jarek", "Hania", "Witek", "Mirka", "Zbyszek"],
+        "last": ["Sikora", "Kowal", "Zając", "Wilk", "Wrona", "Dudek", "Kruk", "Sowa", "Lis", "Dąb", "Grzyb", "Pokrzywa"]
+      }
+    },
+    {
+      "id": "northmen", "name": "The Northmen", "color": "#3b5f8a", "traits": ["seafaring"], "welcome": -5,
+      "description": "They came to trade. They also brought axes, in case the trading went badly.",
+      "behaviour": { "aggression": 0.4, "trade": 0.4, "expansion": 0.35 }, "builds": ["hall"],
+      "names": {
+        "founder": "Sigrid Storm-Eye",
+        "first": ["Sigrid", "Ragnar", "Astrid", "Bjorn", "Gudrun", "Leif", "Ylva", "Orm", "Ingrid", "Halvar", "Thora", "Knut", "Solveig", "Egil", "Freydis", "Ulf"],
+        "last": ["Salt-Beard", "Storm-Eye", "Half-Tooth", "the Loud", "the Patient", "Cod-Biter", "Iron-Shin", "the Unwashed", "Wave-Walker", "Two-Axes", "the Tall", "Bread-Thief"]
+      }
+    },
+    {
+      "id": "guild", "name": "The Salt Guild", "color": "#d9c27a", "traits": ["greedy"], "welcome": 5,
+      "description": "Rich, polite and always counting. They will be your friend for a fee.",
+      "behaviour": { "aggression": 0.2, "trade": 0.5, "expansion": 0.3 }, "builds": ["saltern"],
+      "wants": [ { "goal": "safe_roads" }, { "goal": "salt_monopoly" } ],
+      "names": {
+        "founder": "Anselm Goldwaite",
+        "first": ["Anselm", "Beatrix", "Cornelis", "Margarethe", "Lorenz", "Adelheid", "Tobias", "Clementia", "Jasper", "Ottilie", "Reinhold", "Sabine", "Gerhard", "Petronella"],
+        "last": ["Goldwaite", "Scales", "van der Zout", "Pennyworth", "Ledger", "Brinkmann", "Saltzer", "Fairweight", "Tenpercent", "Coffer"]
+      }
+    },
+    {
+      "id": "vegetables", "name": "The Vegetable Kingdom", "color": "#5c8f3a", "traits": ["rooted"], "monstrous": true, "welcome": -100,
+      "description": "Sir Leekalot's lot. They have seen what happens in kitchens.",
+      "behaviour": { "aggression": 0.4, "trade": 0, "expansion": 0.35 }, "builds": ["patch"],
+      "names": {
+        "founder": "Leekalot",
+        "first": ["Leekalot", "Beetroot", "Cabbage", "Parsnip", "Radish", "Turnip", "Pumpkin", "Marrow", "Sprout", "Celeriac", "Artichoke", "Onion", "Swede", "Kohlrabi"],
+        "last": ["", "the Younger", "the Unpeeled", "of the Third Row", "the Bitter", "the Well-Watered", "the Pickled", "Deep-Root", "the Unboiled"]
+      }
+    }
+  ],
+  "settlements": [
+    { "id": "lipowo", "name": "Lipowo", "faction": "folk", "node": "lipowo", "kind": "village", "population": 62, "stock": { "food": 700, "timber": 60, "salt": 25, "ale": 60, "iron": 8, "silver": 90 } },
+    { "id": "borowa", "name": "Borowa", "faction": "folk", "node": "borowa", "kind": "clearing", "population": 40, "stock": { "food": 300, "timber": 260, "salt": 15, "ale": 20, "iron": 8, "silver": 60 } },
+    { "id": "skarvik", "name": "Skarvik", "faction": "northmen", "node": "skarvik", "kind": "hall", "population": 58, "stock": { "food": 450, "timber": 110, "salt": 18, "ale": 40, "iron": 60, "arms": 15, "silver": 80 } },
+    { "id": "ravnsund", "name": "Ravnsund", "faction": "northmen", "node": "ravnsund", "kind": "hall", "population": 40, "stock": { "food": 300, "timber": 70, "salt": 12, "ale": 25, "iron": 40, "arms": 8, "silver": 50 } },
+    { "id": "saltgate", "name": "Saltgate", "faction": "guild", "node": "saltgate", "kind": "saltern", "population": 60, "stock": { "food": 450, "timber": 60, "salt": 220, "ale": 30, "iron": 15, "arms": 10, "silver": 420 } },
+    { "id": "leekhold", "name": "Leekhold", "faction": "vegetables", "node": "leekhold", "kind": "patch", "population": 70, "stock": { "food": 100 } }
+  ]
+}

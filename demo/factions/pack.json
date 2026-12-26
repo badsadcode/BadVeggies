@@ -1,0 +1,85 @@
+{
+  "format": "salt-and-timber-pack", "id": "salt-and-timber", "name": "Salt & Timber",
+  "description": "Villagers, Northmen, salt merchants and vegetables with ambitions.",
+  "terms": { "faction": "Faction", "settlement": "Settlement", "caravan": "Pack train", "raid": "War band", "patrol": "Patrol", "migrants": "Settlers", "currency": "Silver", "returned": "The New {faction}" },
+  "currency": "silver",
+
+  // Everybody eats. Without firewood and salt nobody dies, but people are miserable, no children are born, and food rots.
+  // Salt is only made by the Guild and timber mostly in Borowa: nobody on the island has both.
+  "resources": [
+    { "id": "food", "name": "Food", "basePrice": 2, "perCapitaDaily": 1, "spoilDaily": 0.005, "essential": true, "salted": true, "tags": ["food"] },
+    { "id": "timber", "name": "Timber", "basePrice": 3, "perCapitaDaily": 0.12, "missed": true, "tags": ["material"] },
+    { "id": "salt", "name": "Salt", "basePrice": 8, "perCapitaDaily": 0.05, "missed": true, "tags": ["material"] },
+    { "id": "ale", "name": "Ale", "basePrice": 3, "perCapitaDaily": 0.15, "spoilDaily": 0.01, "tags": ["luxury"] },
+    { "id": "iron", "name": "Iron", "basePrice": 7, "perCapitaDaily": 0.01, "tags": ["material"] },
+    { "id": "arms", "name": "Arms", "basePrice": 20, "tags": ["weapon"] },
+    { "id": "silver", "name": "Silver", "basePrice": 1, "tags": ["currency"] }
+  ],
+
+  "traits": [
+    { "id": "homely", "name": "Homely", "description": "The field, the forest, the oven. In that order.", "aggression": -0.15, "trade": 0.1, "kinship": 20, "opinions": { "seafaring": -12, "greedy": -4 }, "deedWeights": { "charity": 1.5, "murder": 1.5, "theft": 1.3 } },
+    { "id": "seafaring", "name": "Seafaring", "description": "Traders if you are strong, raiders if you are not.", "aggression": 0.35, "trade": 0.15, "expansion": 0.25, "kinship": 15, "opinions": { "homely": -12, "greedy": -14 }, "deedWeights": { "murder": 0.6, "theft": 0.7 } },
+    { "id": "greedy", "name": "Greedy", "description": "Your friend for as long as the scales are out.", "trade": 0.4, "aggression": -0.1, "opinions": { "homely": 14, "seafaring": 0 }, "deedWeights": { "trade": 2, "theft": 2 } },
+    { "id": "rooted", "name": "Rooted", "description": "They were planted. They took it personally.", "aggression": 0.4, "trade": -1, "expansion": 0.35 }
+  ],
+
+  // "produces" is what one worker makes in a day; a little under half of the people work
+  "settlementKinds": [
+    { "id": "village", "name": "Village", "produces": { "food": 3.8, "ale": 0.45, "timber": 0.1 }, "storagePerCapita": 30, "defense": 0.9, "housing": 80, "notables": ["Elder", "Miller", "Watchman", "Herbalist"], "work": "working the fields" },
+    { "id": "clearing", "name": "Woodcutters' village", "produces": { "food": 1.8, "timber": 1.6, "iron": 0.05 }, "storagePerCapita": 30, "defense": 1, "housing": 60, "notables": ["Forester", "Carpenter", "Watchman", "Charcoal burner"], "work": "felling trees" },
+    { "id": "hall", "name": "Northmen's hall", "produces": { "food": 2.15, "iron": 0.3, "arms": 0.05, "timber": 0.22, "ale": 0.2 }, "storagePerCapita": 30, "defense": 1.8, "fighters": 0.35, "housing": 70, "notables": ["Jarl", "Shipwright", "Shield-bearer", "Seeress"], "work": "mending nets and sharpening axes" },
+    { "id": "saltern", "name": "Salt port", "produces": { "food": 1.6, "salt": 0.7, "silver": 0.8, "ale": 0.1 }, "storagePerCapita": 40, "defense": 1.3, "housing": 80, "notables": ["Factor", "Salt master", "Captain of the guard", "Physician"], "work": "raking the salt pans" },
+    { "id": "patch", "name": "Vegetable patch", "produces": { "food": 0.5 }, "storagePerCapita": 10, "defense": 0.95, "fighters": 0.45, "housing": 90, "notables": ["Sir", "Gardener", "Champion", "Compost priest"], "work": "marching in rows" }
+  ],
+
+  "travel": [
+    { "id": "longship", "name": "Longship", "how": "by longship", "traders": "A longship", "speed": { "sea": 9 }, "seats": 14, "load": 140, "risk": 0.6, "for": ["raid", "patrol", "migrants"], "perPeople": 30, "builders": ["seafaring"], "cost": { "timber": 40, "iron": 6 }, "buildDays": 14 },
+    { "id": "cog", "name": "Salt ship", "how": "by sea", "traders": "A salt ship", "speed": { "sea": 7 }, "seats": 8, "load": 400, "risk": 1, "for": ["caravan", "patrol", "migrants"], "perPeople": 40, "builders": ["greedy"], "cost": { "timber": 50 }, "buildDays": 14 },
+    { "id": "knarr", "name": "Knarr", "how": "by sea", "traders": "A knarr", "speed": { "sea": 7.5 }, "seats": 8, "load": 320, "risk": 0.8, "for": ["caravan", "migrants"], "perPeople": 40, "builders": ["seafaring"], "cost": { "timber": 40 }, "buildDays": 14 },
+    { "id": "smack", "name": "Fishing smack", "how": "by boat", "traders": "A fishing smack", "speed": { "sea": 6 }, "seats": 6, "load": 200, "risk": 1.3, "for": ["caravan", "patrol", "migrants"], "perPeople": 40, "builders": ["homely"], "cost": { "timber": 25 }, "buildDays": 12 },
+    { "id": "cart", "name": "Ox cart", "how": "with an ox cart", "traders": "An ox cart", "speed": { "road": 1.2, "track": 1 }, "seats": 5, "load": 260, "for": ["caravan", "migrants"], "perPeople": 25, "cost": { "timber": 8 }, "buildDays": 8 }
+  ],
+
+  "goals": [
+    { "id": "hold_place", "name": "Hold a place", "type": "hold", "amount": 60, "days": 200, "weight": 1, "text": "{faction} want {place} for themselves.", "done": "{place} belongs to {faction} now, and nobody argues any more.", "failed": "{faction} have stopped talking about {place}.", "likes": { "seafaring": 2, "homely": 0.5 }, "steer": { "raid": 1.5, "patrol": 1.5, "found": 2.5 } },
+    { "id": "revenge", "name": "Revenge", "type": "revenge", "amount": 12, "days": 90, "weight": 3, "text": "{faction} swear that {target} will pay in blood.", "done": "{faction} call it even with {target}.", "failed": "{faction} have let the matter of {target} rest. For now.", "likes": { "seafaring": 1.5, "homely": 0.5, "greedy": 0.4 }, "steer": { "raid": 2, "patrol": 1.3, "found": 0.6 } },
+    { "id": "expand", "name": "Grow", "type": "expand", "amount": 1, "days": 200, "weight": 1, "text": "{faction} want {amount} settlements to their name.", "done": "{faction} have {amount} settlements and are very pleased with themselves.", "failed": "{faction} have decided that they are big enough.", "steer": { "raid": 1.1, "found": 3 } },
+    { "id": "raiding_season", "name": "Raiding season", "type": "hoard", "resource": "silver", "amount": 30, "days": 40, "weight": 3, "requires": ["seafaring"], "text": "The jarls have drunk too much and sworn an oath: {faction} will come home with silver.", "done": "{faction} are home, richer and hoarse from singing.", "failed": "{faction} hang up their axes. The oath has been declared a misunderstanding.", "steer": { "raid": 3.5, "trade": 0.6, "prey": true } },
+    { "id": "good_harvest", "name": "Full barns", "type": "hoard", "resource": "food", "amount": 14, "days": 120, "weight": 1.5, "requires": ["homely"], "text": "{faction} want full barns before anything else.", "done": "The barns of {faction} are full to the rafters.", "failed": "{faction} have stopped waiting for the perfect harvest.", "steer": { "raid": 0.3, "trade": 1.4 } },
+    { "id": "left_alone", "name": "Be left alone", "type": "peace", "amount": 60, "days": 250, "weight": 1.5, "text": "{faction} want {amount} quiet days. Is that too much to ask?", "done": "{amount} quiet days! {faction} hardly know what to do with themselves.", "failed": "{faction} have given up on peace and quiet.", "likes": { "homely": 2, "seafaring": 0.1 }, "steer": { "raid": 0.3, "trade": 1.2, "patrol": 1.4 } },
+    { "id": "safe_roads", "name": "Keep the sea lanes open", "type": "routes", "amount": 40, "days": 150, "weight": 1, "requires": ["greedy"], "text": "{faction} want {amount} cargoes through without losing one.", "done": "{amount} cargoes in a row, not one lost: {faction} raise a glass, and their prices.", "failed": "{faction} admit that the sea does what it likes.", "steer": { "raid": 0.7, "trade": 1.6, "patrol": 1.8 } },
+    { "id": "salt_monopoly", "name": "All the salt", "type": "hoard", "resource": "salt", "amount": 9, "days": 90, "weight": 1, "requires": ["greedy"], "text": "{faction} are filling their stores with salt. Prices will follow.", "done": "{faction} are sitting on a mountain of salt and smiling.", "failed": "{faction} are selling salt again as if nothing had happened.", "steer": { "trade": 0.4 } }
+  ],
+
+  "events": [
+    { "id": "harvest", "text": "A golden harvest at {settlement}.", "weight": 3, "requires": ["village", "clearing"], "effects": [ { "type": "stockPct", "resource": "food", "pct": 0.3 }, { "type": "morale", "amount": 6 } ] },
+    { "id": "herring", "text": "The herring came to {settlement} in such numbers that people scooped them up in buckets.", "weight": 2, "requires": ["hall", "saltern"], "effects": [ { "type": "stock", "resource": "food", "amount": 150 }, { "type": "morale", "amount": 5 } ] },
+    { "id": "whale", "text": "A whale has stranded near {settlement}. The whole place smells of it, and of money.", "weight": 1, "requires": ["hall", "saltern"], "effects": [ { "type": "stock", "resource": "food", "amount": 120 }, { "type": "stock", "resource": "silver", "amount": 30 } ] },
+    { "id": "boars", "text": "Wild boars have been through the fields of {settlement}.", "weight": 2, "requires": ["village", "clearing"], "effects": [ { "type": "stockPct", "resource": "food", "pct": -0.2 } ] },
+    { "id": "fire", "text": "Fire at {settlement}! The timber store burned all night.", "weight": 1, "requires": ["homely", "seafaring", "greedy"], "effects": [ { "type": "stockPct", "resource": "timber", "pct": -0.6 }, { "type": "morale", "amount": -8 } ] },
+    { "id": "fever", "text": "A fever is going round {settlement}.", "weight": 1, "requires": ["homely", "seafaring", "greedy"], "effects": [ { "type": "population", "pct": -0.06 }, { "type": "morale", "amount": -10 } ] },
+    { "id": "wedding", "text": "A wedding at {settlement}. It went on for three days and nobody remembers the third.", "weight": 3, "requires": ["homely", "seafaring"], "effects": [ { "type": "stockPct", "resource": "ale", "pct": -0.4 }, { "type": "morale", "amount": 12 } ] },
+    { "id": "shipwreck", "text": "Storm at {settlement}. In the morning the beach was covered in planks, and nobody asked whose.", "weight": 1, "requires": ["hall", "saltern"], "effects": [ { "type": "stock", "resource": "timber", "amount": 50 } ] },
+    { "id": "auditor", "text": "Somebody at {settlement} has found a second set of books. {faction} would rather not talk about it.", "weight": 1, "requires": ["greedy"], "effects": [ { "type": "stockPct", "resource": "silver", "pct": -0.25 }, { "type": "morale", "amount": -6 } ] },
+    { "id": "saga", "text": "A skald sang at {settlement} until dawn. Everyone in the song was taller.", "weight": 1, "requires": ["seafaring"], "effects": [ { "type": "morale", "amount": 10 }, { "type": "defense", "amount": 2 } ] },
+    { "id": "sprouting", "text": "Warm rain at {settlement}. By morning there were more of them.", "weight": 3, "requires": ["rooted"], "effects": [ { "type": "population", "pct": 0.12 } ] },
+    { "id": "speech", "text": "{leader} gave a speech about destiny at {settlement}. The onions wept.", "weight": 2, "requires": ["rooted"], "effects": [ { "type": "morale", "amount": 15 }, { "type": "defense", "amount": 3 } ] },
+    { "id": "slugs", "text": "Slugs at {settlement}. The lettuces do not wish to discuss it.", "weight": 2, "requires": ["rooted"], "effects": [ { "type": "population", "pct": -0.1 }, { "type": "morale", "amount": -10 } ] }
+  ],
+
+  "jobs": {
+    "supply": "{settlement} is running out of {resource}. Bring {amount}.",
+    "delivery": "Take {amount} {resource} from {settlement} to {target}.",
+    "parcel": "Take a sealed letter from {settlement} to {target}. Don't read it.",
+    "escort": "See the traders of {settlement} safely to {target}.",
+    "revenge": "{settlement} will pay for {amount} fewer of {target}."
+  },
+
+  "rules": {
+    // a day takes an hour to play. In it somebody on foot gets 5 km, a longship 32: once round the island
+    "dayMinutes": 60, "walkSpeed": 1.4, "ferrySpeed": 6, "farHours": 60,
+    "orderMax": 260, "reserveDays": 8, "caravanRangeHours": 60, "raidRangeHours": 40, "frictionHours": 22, "frictionDaily": 0.25, "tradeGoodwill": 0.7, "colonyRangeHours": 60, "jobRangeHours": 40, "patrolRangeHours": 11,
+    "raidCooldownHours": 240, "raidUrge": 0.09, "wildernessLoss": 0.013, "patrolEveryHours": 24, "patrolChance": 0.5,
+    "colonyMinPopulation": 55, "colonyFill": 0.7, "returnAfterDays": 45, "survivorsMin": 28, "eventChanceDaily": 0.013, "escortWaitHours": 5
+  }
+}

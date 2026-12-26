@@ -3,6 +3,9 @@
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D atlas_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+#ifdef CLOTH
+uniform vec4 dye = vec4(0.0); // whose sails they are, and how much of it shows
+#endif
 #ifdef PROPS
 uniform sampler2D glow_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // embers and lamps
 #endif
@@ -61,6 +64,9 @@ void fragment() {
 	// Painted for a bright toy world; the island is lit like a real one.
 	vec3 color = texture(atlas, UV).rgb * COLOR.rgb;
 	ALBEDO = mix(vec3(dot(color, vec3(0.3, 0.6, 0.1))), color, 0.85) * 0.72;
+#ifdef CLOTH
+	ALBEDO = mix(ALBEDO, pow(dye.rgb, vec3(2.2)) * dot(ALBEDO, vec3(0.3, 0.6, 0.1)) * 1.9, dye.a);
+#endif
 #if defined(PROPS) && defined(INDOORS)
 	ALBEDO *= 1.3; // BadProps uses darker colours than the houses
 #endif

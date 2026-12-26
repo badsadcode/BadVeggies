@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the living world without Godot. It compiles the same source files as the game. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>SaltAndTimber.Lab</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Factions/*.cs" LinkBase="Factions" />
+    <Compile Include="../../src/Waterways.cs;../../src/Noise.cs" LinkBase="Island" />
+  </ItemGroup>
+</Project>

@@ -11,6 +11,7 @@ public sealed partial class Ship : Node3D
     /// <summary>Where the wind goes, as in plant.gdshaderinc.</summary>
     public static readonly Vector3 Blow = new Vector3(0.86f, 0, 0.5f).Normalized();
     private const float Far = 1.8f; // stretches the distances the levels are made for
+    private const float Horizon = 4.5f; // the same for the last level of ships that sail by: a sail far out is worth seeing
 
     private readonly Island _island;
     private readonly List<(MeshInstance3D Node, string Name)> _parts = [];
@@ -38,6 +39,12 @@ public sealed partial class Ship : Node3D
     public bool Aground { get; private set; }
     /// <summary>Somebody holds the wheel, so the anchor stays up.</summary>
     public bool Manned { get; set; }
+    /// <summary>Who moves her instead of wind and water: she belongs to the living world. Told how much time has passed.</summary>
+    public Action<float>? Led { get; set; }
+    /// <summary>Whose she is and where she goes, for whoever stands beside her.</summary>
+    public string Story { get; set; } = "";
+    /// <summary>Metres she has gone down.</summary>
+    public float Sunk { get; set; }
     public float Person { get; set; } // metres to port of the middle where somebody stands, for boats light enough to care
     public Vector3 Bow => new(MathF.Sin(Yaw), 0, MathF.Cos(Yaw));
     /// <summary>Degrees between the bow and where the wind comes from, and the side it comes from: 1 port, -1 starboard.</summary>
@@ -151,7 +158,7 @@ public sealed partial class Ship : Node3D
     {
         float distance = Position.DistanceTo(viewer);
         int level = 0;
-        while (level < Model.Levels.Length && distance > Model.Levels[level].Until * Far) level++;
+        while (level < Model.Levels.Length && distance > Model.Levels[level].Until * (Led != null && level == Model.Levels.Length - 1 ? Horizon : Far)) level++;
         if (level == _level) return;
         _level = level;
         Visible = level < Model.Levels.Length;
@@ -216,6 +223,24 @@ public sealed partial class Ship : Node3D
         Rig(delta);
     }
 
+    /// <summary>Puts a led ship where she should be now, and sets sails and oars to match.</summary>
+    /// <param name="speed">Metres per second over the ground.</param>
+    public void Follow(float delta, Vector2 at, float yaw, float speed, bool moving)
+    {
+        Turning = Mathf.AngleDifference(Yaw, yaw) / delta;
+        (Yaw, Speed, Manned) = (yaw, speed, moving);
+        Position = Position with { X = at.X, Z = at.Y };
+        var (angle, side) = From;
+        // A square sail is no use against the wind: then they row.
+        bool sails = Model.Sails && (!Model.Rows || angle > 50);
+        (Sail, Row) = (moving && sails ? 1 : 0, moving && !sails ? 1 : 0);
+        Rudder = moving ? Math.Clamp(-Turning * 5, -1, 1) : 0;
+        if (Visible) { Float(delta, angle, side); Rig(delta); return; }
+        // Nobody sees her: ready for when somebody does.
+        (Sailing, _dropped, _heave) = (Sail, moving ? 0 : 1, 0);
+        Pose();
+    }
+
     /// <summary>How deep the keel is in the ground or the hull in another one, in metres. Zero or less is fine.</summary>
     private float Trouble(Vector2 at, float yaw, IReadOnlyList<Ship> others) => Room(Model, _island, at, yaw, others, 0.15f, this);
 
@@ -272,7 +297,7 @@ public sealed partial class Ship : Node3D
         }
     }
 
-    private void Pose() => Transform = new Transform3D(new Basis(Vector3.Up, Yaw) * new Basis(Vector3.Right, -_pitch) * new Basis(Vector3.Back, _roll), new Vector3(Position.X, _heave, Position.Z));
+    private void Pose() => Transform = new Transform3D(new Basis(Vector3.Up, Yaw) * new Basis(Vector3.Right, -_pitch + Math.Min(Sunk * 0.06f, 0.5f)) * new Basis(Vector3.Back, _roll + Sunk * 0.13f), new Vector3(Position.X, _heave - Sunk, Position.Z));
 
     /// <summary>For pictures and tests.</summary>
     public void Keep(float speed) => Speed = speed;

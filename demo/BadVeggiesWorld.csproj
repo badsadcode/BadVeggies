@@ -8,5 +8,7 @@
     <!-- Pressing play in the editor makes a debug build, and the island takes a lot of arithmetic. -->
     <Optimize>true</Optimize>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- factions/lab is a program of its own. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);factions/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

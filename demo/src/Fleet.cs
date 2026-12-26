@@ -20,6 +20,8 @@ public sealed partial class Fleet : Node3D
     private readonly Explorer _explorer;
     private readonly ShaderMaterial _water;
     private readonly List<Ship> _ships = [];
+    private readonly ShaderMaterial _wood;
+    private readonly Dictionary<Color, ShaderMaterial> _cloths = [];
     private readonly Dictionary<string, int> _layers = [];
     private Ship? _aboard;
     private (string Door, Ship Ship)? _reach;
@@ -27,6 +29,7 @@ public sealed partial class Fleet : Node3D
     private bool _atHelm, _outside;
 
     public IReadOnlyList<Ship> Ships => _ships;
+    public IReadOnlyDictionary<string, ShipModel> Models { get; }
     /// <summary>The boat the explorer is on.</summary>
     public Ship? Aboard => _aboard;
     public bool AtHelm => _atHelm;
@@ -35,9 +38,10 @@ public sealed partial class Fleet : Node3D
     public Fleet(Island island, Explorer explorer, ShaderMaterial water)
     {
         (_island, _explorer, _water) = (island, explorer, water);
-        var wood = Paint("building");
+        var wood = _wood = Paint("building");
         var cloth = Paint("cloth");
         var models = Berths.Select(b => b.Kind).Distinct().ToDictionary(k => k, k => new ShipModel(k));
+        Models = models;
         foreach (var (kind, x, z) in Berths)
         {
             var model = models[kind];
@@ -50,16 +54,43 @@ public sealed partial class Fleet : Node3D
         var insides = new Texture2DArray();
         insides.CreateFromImages([.. models.Values.Select(m => m.Inside)]);
         water.SetShaderParameter("ship_inside", insides);
-
-        static ShaderMaterial Paint(string shader)
-        {
-            var paint = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
-            paint.SetShaderParameter("atlas", GD.Load<Texture2D>(ShipModel.Folder + "badshipyard_atlas.png"));
-            paint.SetShaderParameter("atlas_normal", GD.Load<Texture2D>(ShipModel.Folder + "badshipyard_atlas_normal.png"));
-            paint.SetShaderParameter("shown_to", 1e6f);
-            return paint;
-        }
     }
+
+    private static ShaderMaterial Paint(string shader)
+    {
+        var paint = new ShaderMaterial { Shader = GD.Load<Shader>($"res://shaders/{shader}.gdshader") };
+        paint.SetShaderParameter("atlas", GD.Load<Texture2D>(ShipModel.Folder + "badshipyard_atlas.png"));
+        paint.SetShaderParameter("atlas_normal", GD.Load<Texture2D>(ShipModel.Folder + "badshipyard_atlas_normal.png"));
+        paint.SetShaderParameter("shown_to", 1e6f);
+        return paint;
+    }
+
+    // ---------------------------------------------------------------- ships of the living world
+
+    /// <summary>One more ship, with sails in the colour of her owners.</summary>
+    public Ship Launch(string kind, Vector2 at, float yaw, Color colour)
+    {
+        if (!_cloths.TryGetValue(colour, out var cloth))
+        {
+            _cloths[colour] = cloth = Paint("cloth");
+            cloth.SetShaderParameter("dye", new Vector4(colour.R, colour.G, colour.B, 0.8f));
+        }
+        var ship = new Ship(Models[kind], _island, at, yaw, _wood, cloth);
+        AddChild(ship);
+        _ships.Add(ship);
+        return ship;
+    }
+
+    public void Scrap(Ship ship)
+    {
+        if (_aboard == ship) Leave();
+        if (_alongside == ship) _alongside = null;
+        _ships.Remove(ship);
+        ship.QueueFree();
+    }
+
+    /// <summary>Whether nobody would notice if she were gone.</summary>
+    public bool Far(Ship ship) => ship != _aboard && (!ship.Visible || ship.Position.DistanceTo(_explorer.Position) > 900);
 
     /// <summary>The nearest water that is deep enough, with the boat along the shore.</summary>
     private (Vector2 At, float Yaw)? Berth(ShipModel model, float x, float z)
@@ -90,6 +121,14 @@ public sealed partial class Fleet : Node3D
         foreach (var ship in _ships)
         {
             bool mine = ship == _aboard;
+            if (ship.Led is { } lead)
+            {
+                var (was, turned) = (ship.Transform, ship.Yaw);
+                lead(delta);
+                if (mine) _explorer.Carry(ship.Transform * was.AffineInverse(), ship.Yaw - turned);
+                ship.Look(_explorer.Position);
+                continue;
+            }
             if (!mine)
             {
                 // Nobody on board: the sails come down, and she stops.
@@ -199,7 +238,8 @@ public sealed partial class Fleet : Node3D
                 what = $"E to {(open ? "close" : "open")} the {(control.Id == "door" ? "cabin door" : control.Id == "hatch" ? "sliding hatch" : "chest")}";
             }
             float helm = p.DistanceTo(ship.Model.Helm.Stand);
-            if (_reach == null && (ship.Model.Length < 7 || helm < 1.7f)) { _reach = ("", ship); what = ship.Model.Helm.Type == "oar" && !ship.Model.Sails && ship.Model.Kind != "log_raft" ? "E to row" : "E to take the helm"; }
+            if (_reach == null && ship.Led != null) what = ship.Story;
+            else if (_reach == null && (ship.Model.Length < 7 || helm < 1.7f)) { _reach = ("", ship); what = ship.Model.Helm.Type == "oar" && !ship.Model.Sails && ship.Model.Kind != "log_raft" ? "E to row" : "E to take the helm"; }
             Hint = (what == "" ? "" : what + "\n") + "X to go ashore";
             return;
         }
@@ -210,7 +250,7 @@ public sealed partial class Fleet : Node3D
             var to = s.Position - _explorer.Position;
             return new Vector2(p.X, p.Z).DistanceTo(near) < 1.8f && new Vector2(to.X, to.Z).Normalized().Dot(new Vector2(look.X, look.Z).Normalized()) > 0;
         });
-        if (_alongside != null) Hint = $"E to climb aboard the {_alongside.Model.Name.ToLowerInvariant()}";
+        if (_alongside != null) Hint = $"E to climb aboard the {_alongside.Model.Name.ToLowerInvariant()}" + (_alongside.Story == "" ? "" : "\n" + _alongside.Story);
     }
 
     private static string Log(Ship ship)

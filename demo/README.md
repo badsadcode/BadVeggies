@@ -128,6 +128,61 @@ new("miller", [
 
 A place is a piece of furniture in a house, a seat at it, a door, or a spot in the open; `Places.cs` explains how to write each.
 
+## The living world
+
+The island has four factions, and they get on with their lives whether anybody is watching or not. You can see their
+ships; everything on land, and the news, is only text so far.
+
+| | |
+|---|---|
+| The Lipowo Folk | Farmers and woodcutters. They want to be left alone and are not very good at it. |
+| The Northmen | Two halls in the north and west, with longships. Traders until the jarls swear an oath, then raiders. |
+| The Salt Guild | Make all the salt, count all the silver, and buy most of their bread. |
+| The Vegetable Kingdom | Sir Leekalot's lot. At war with everybody. Those who lose a fight end up as soup. |
+
+Everybody needs food, timber and salt, and nobody makes all three. So traders walk, drive ox carts and sail; settlements
+grow, starve, send out settlers and fall; factions quarrel, go to war and buy peace with silver. Without salt, food rots.
+If a faction is wiped out, survivors come back after a while. When the Vegetable Kingdom gets too big, rabbits find it.
+
+It is a copy of the engine of [BadFactions](https://github.com/badsadcode/BadFactions), rebuilt for this game:
+
+- `src/Factions` is the simulation, without any Godot. `Simulation.Step()` moves the world by five minutes and
+  `WorldClock` feeds it real time: a day takes an hour. `Travel.Where` says where a group is on the island.
+- `src/Voyages.cs` puts its ships on the water.
+- `factions/pack.json` holds goods, ships, goals, luck and the tuning numbers; `Rules.cs` explains those.
+- `factions/world.json` holds the places, the routes between them and the factions.
+- `factions/routes.json` is made by the lab: real ways over the island, round mountains and lakes, and through deep water.
+
+Reputation, friendships and jobs belong to a player by name, and every call that a player makes is checked, so that a
+server can own the world later. There is no networking yet.
+
+### Its ships
+
+![Ships of the living world at sea, on board and at anchor](../docs/images/world-ships.jpg)
+
+Press N to meet the next ship at sea. The ships that lie off Lipowo, Skarvik, Saltgate and Ravnsund are the ones those places own;
+if one is missing, it is out trading, fishing, on patrol or raiding, and you can meet it on its route. Climb aboard and it takes you along.
+Stand beside a ship to read whose it is and where it is bound. Sails show the colour of the faction. Without wind from the side or behind, square-rigged ships row.
+
+- All speeds in `pack.json` are metres per second as you see them. `dayMinutes` turns them into distances per day: once round the island for a longship.
+- Ships keep to starboard, go round boats in their way, and never leave their schedule for long. They stop for nothing.
+- A ship that the sea takes sinks. One at a time, seldom, and usually where nobody looks.
+- At most two ships near you have people on board. The oars still move by themselves.
+- The sun does not follow the world's clock yet. The world begins on day 30 each time; nothing is saved.
+
+`-- --world 5` starts another world. `-- --shots folder --voyages all` watches the ships for four days and takes pictures.
+
+### Running it as text
+
+`factions/lab` runs it all from the command line, from this folder:
+
+```
+dotnet run -c Release --project factions/lab -- news 4 200     what people hear in world 4 in 200 days
+dotnet run -c Release --project factions/lab -- years 10 1     ten worlds for a year, in numbers
+dotnet run -c Release --project factions/lab -- routes         find the ways again after changing world.json
+dotnet run -c Release --project factions/lab -- check          what must hold after any change
+```
+
 ## The animals
 
 ![Cows by the tavern, sheep at the windmill, elephants and giraffes in the savanna, an Asian elephant in the rainforest, zebras](../docs/images/world-animals.jpg)
@@ -192,7 +247,7 @@ Twenty boats of ten kinds lie around the island, six of them in the bay below th
 - **Water stays out.** The sea is not drawn inside the four nearest hulls.
 - **On board.** Low rails hold you unless you jump. The sloop has a cabin with a door, a hatch and a chest.
 
-There is no crew except in the trailer, no jetty and no saving where you left a boat. Animals swim straight through hulls.
+These boats have no crew; the ships of the living world do. There is no jetty and no saving where you left a boat. Animals swim straight through hulls.
 
 `-- --shots folder --boats all` tries every boat on every course and walks about on deck, `--boats voyage` sails two of them from the village to the open sea.
 

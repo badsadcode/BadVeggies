@@ -16,6 +16,8 @@ public sealed partial class Villagers : Node3D
         public bool Seen;
         /// <summary>Where somebody stands who is carried along, on a boat.</summary>
         public Func<Transform3D>? Carried;
+        /// <summary>Waits for work, and is nowhere.</summary>
+        public bool Off, Hired;
     }
 
     private readonly List<Body> _bodies = [];
@@ -75,13 +77,25 @@ public sealed partial class Villagers : Node3D
     /// <param name="at">Their feet, looking along +Z.</param>
     public void Aboard(string name, string clip, Func<Transform3D> at)
     {
-        var body = _bodies.FirstOrDefault(b => b.Carried != null && b.Who.Model.Name == name);
+        var body = _bodies.FirstOrDefault(b => b.Carried != null && !b.Hired && b.Who.Model.Name == name);
         if (body == null)
         {
             _bodies.Add(body = Embody(new Person(_read(name), [(0, [new Spot(at().Origin, 0, -1, new Doing("", clip, 1e6f))])], null, _bodies.Count * 7 + 3)));
             body.Who.Place(0);
         }
         body.Carried = at;
+    }
+
+    /// <summary>Somebody to work on ships. They look like people of the village, who stay where they are.</summary>
+    /// <returns>Puts them somewhere, their feet at the origin and looking along +Z, or with null out of sight.</returns>
+    public Action<Func<Transform3D>?> Hire(string name, string clip)
+    {
+        var model = _bodies.FirstOrDefault(b => b.Who.Model.Name == name)?.Who.Model ?? _read(name);
+        var body = Embody(new Person(model, [(0, [new Spot(Vector3.Zero, 0, -1, new Doing("", clip, 1e6f))])], null, _bodies.Count * 7 + 3));
+        (body.Off, body.Hired) = (true, true);
+        body.Who.Place(0);
+        _bodies.Add(body);
+        return at => (body.Carried, body.Off) = (at, at == null);
     }
 
     public void Update(Vector3 viewer, float hour, float delta)
@@ -96,6 +110,7 @@ public sealed partial class Villagers : Node3D
         for (int i = 0; i < _bodies.Count; i++)
         {
             var body = _bodies[i];
+            if (body.Off) { body.Root.Visible = body.Seen = false; continue; }
             var who = body.Who;
             var carried = body.Carried?.Invoke();
             float away = (carried?.Origin ?? who.Position).DistanceTo(viewer);
@@ -154,6 +169,7 @@ public sealed partial class Villagers : Node3D
         if (Away) return feet;
         foreach (var body in _bodies)
         {
+            if (body.Hired) continue;
             var off = new Vector2(feet.X - body.Who.Position.X, feet.Z - body.Who.Position.Z);
             float d = off.Length();
             if (d is >= 0.55f or < 1e-4f || Math.Abs(feet.Y - body.Who.Position.Y) > 1.5f) continue;

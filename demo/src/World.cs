@@ -38,6 +38,8 @@ public sealed partial class World : Node3D
 	private Shafts _shafts = null!;
 	private Fleet _fleet = null!;
 	private BoatTour? _boatTour;
+	private Voyages? _voyages;
+	private VoyageTour? _voyageTour;
 	private Settlement _settlement = null!;
 	private readonly Label _basket = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, GrowHorizontal = Control.GrowDirection.Begin, GrowVertical = Control.GrowDirection.Begin };
 	private volatile string _progress = "";
@@ -149,6 +151,10 @@ public sealed partial class World : Node3D
 		_people.Struck = sparks.Strike;
 		_people.Away = Capture.Option("--people") == "none" || _houseTour != null;
 		if (Capture.Option("--people") is { } people and not "none" && Capture.Option("--shots") is { } portraits) _peopleTour = new PeopleTour(portraits, people);
+		// The pictures and tours that are older than the living world stay as they were.
+		if (_capture == null || Capture.Option("--voyages") != null)
+			_voyages = new Voyages(_fleet, island, Capture.Option("--world") ?? "1", 30) { People = _people };
+		if (Capture.Option("--voyages") == "all" && Capture.Option("--shots") is { } watch) _voyageTour = new VoyageTour(watch);
 		_explorer.Crowd = feet => _people.PushOut(_wildlife.PushOut(feet));
 		AddChild(_spray = new Spray(water));
 		AddChild(_shafts = new Shafts());
@@ -166,7 +172,7 @@ public sealed partial class World : Node3D
 		if (_island == null) { _text.Text = "BadVeggies World\n\n" + _progress; return; }
 		float step = Math.Min((float)delta, 0.1f);
 		_frame++;
-		if (_boatTour == null) _fleet.Update(step);
+		if (_boatTour == null && _voyageTour == null && !_curtain.Visible) { _voyages?.Update(step, _explorer.Position); _fleet.Update(step); }
 		if (_capture == null && !_fleet.AtHelm) _explorer.Move(step);
 		float surface = Swell.At(_island, _explorer.GlobalPosition.X, _explorer.GlobalPosition.Z);
 		_atmosphere.Depth = Math.Max(surface - _explorer.GlobalPosition.Y, 0);
@@ -204,6 +210,7 @@ public sealed partial class World : Node3D
 			if (_animalTour != null) { _animalTour.Step(GetViewport(), _explorer, _atmosphere, _island, _wildlife, settled); return; }
 			if (_peopleTour != null) { _peopleTour.Step(GetViewport(), _explorer, _atmosphere, _island, _homes, _people, settled); return; }
 			if (_houseTour != null) { _houseTour.Step(GetViewport(), _explorer, _atmosphere, _island, _settlement, _homes, settled); return; }
+			if (_voyageTour != null) { _voyageTour.Step(GetViewport(), _explorer, _atmosphere, _island, _fleet, _voyages!, Stats, settled); return; }
 			if (_boatTour != null) { _boatTour.Step(GetViewport(), _explorer, _atmosphere, _island, _fleet, settled); return; }
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
@@ -224,6 +231,17 @@ public sealed partial class World : Node3D
 		_atmosphere.Hour = spot.Hour;
 	}
 
+	/// <summary>In front of the next ship that is at sea now, high enough to see her come.</summary>
+	private void Meet()
+	{
+		if (_voyages?.Next() is not { } ship) return;
+		_fleet.Leave();
+		var at = ship.Position with { Y = 9 } + ship.Bow * 75 + new Vector3(ship.Bow.Z, 0, -ship.Bow.X) * 30;
+		var to = ship.Position - at;
+		_explorer.Place(at, Mathf.RadToDeg(MathF.Atan2(-to.X, -to.Z)), -5);
+		(_explorer.Flying, _explorer.Gliding) = (true, false);
+	}
+
 	private string Stats()
 	{
 		var view = GetViewport().GetViewportRid();
@@ -231,7 +249,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {_people.Shown} people   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -266,6 +284,7 @@ public sealed partial class World : Node3D
 				Visit(spot);
 				break;
 			case Key.R: Visit(Viewpoints.Reef); break;
+			case Key.N: Meet(); break;
 		}
 	}
 
