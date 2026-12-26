@@ -40,7 +40,7 @@ foreach ($group in (Get-Content "$village/village.layout.json" -Raw | ConvertFro
         Export-Piece $group.prop "$($group.model)_$i"
     }
 }
-Get-ChildItem $props -File | Where-Object { $_.Extension -in '.glb', '.json' } | Remove-Item
+Get-ChildItem $props -File | Where-Object { $_.Extension -in '.glb', '.json' -and $_.Name -notlike 'fit_*' } | Remove-Item
 Copy-Item "$made/*.glb", "$made/*.png", "$made/*.prop.json" $props -Exclude *_collision.glb
 Get-ChildItem $props -Filter *.import | Where-Object { -not (Test-Path ($_.FullName -replace '\.import$')) } | Remove-Item
 Remove-Item $made -Recurse

@@ -15,7 +15,8 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | right click, or hold | pick fruit, vegetables and grain |
 | Q | on foot: take the spade or put it away. Left digs, right heaps up, middle levels the ground to your feet |
 | click, or hold | mine the ore in front of you |
-| O | go to the next vein of ore |
+| O, K | go to the next vein of ore, the next cave |
+| L | lantern; in a cave it lights by itself |
 | F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
 | G | glide by itself |
 | 1 to 9, 0 | viewpoints; 0 is the village |
@@ -50,6 +51,30 @@ All rocks are [BadRocks](https://github.com/badsadcode/BadRocks) exports, and on
 - You can bump into every rock, and climb those that are not too steep. The body for that comes with the export.
 
 `-- --shots <folder> --rocks walk` lists all landmarks and sends somebody at each of them from eight sides, to see whether a rock lets them in.
+
+## The cave and the mine
+
+![The mine's mouth in the evening, the way out, the lamps on the way up, and a room of the cave](../docs/images/world-caves.jpg)
+
+Lipowo has a copper mine in the hillside 300 m to the north, and 600 m south of the village there is a limestone cave with dripstone, pools and bats. You walk in from
+the meadow; nothing is loaded on the way. Both are [BadCaves](https://github.com/badsadcode/BadCaves) exports, and what stands in the mine comes from
+[BadProps](https://github.com/badsadcode/BadProps), made to measure for each spot. `make-caves.ps1` makes everything from `caves/caves.batch.json`.
+
+- **The mouth.** BadCaves gets a cut-out of our ground (`-- --caves cut:name,x,z,turn`) and fits a mouth into it. Patches of terrain with a mouth in them use `terrain_hole.gdshader`, which leaves out the hole; all others cost what they did.
+- **Light.** Every corner knows how far it is from the open air, and that dims sun and sky (`cave.gdshader`). Your eyes get used to the dark, the lantern lights when it is needed, and the mine has lamps.
+- **Speed.** Each part lists the parts that can be seen from it. Where nothing outside can be seen, nothing outside is drawn.
+- **Mining.** With the pickaxe you can dig in any direction, up to 12 m from the passages. `Cavern.cs` swaps the part you hit for the same surface in blocks and makes the changed ones anew from the rock (`MinableRock.cs`, a copy from BadCaves). Ore, lamps, timber and dripstone come off when their rock is gone.
+- **From above.** The ground can be dug 5 m deep and the passages lie deeper; at the mouth, where they don't, nobody can dig.
+
+| Option | Does |
+|---|---|
+| `--caves survey` | lists hillsides that would suit a cave |
+| `--caves list` | prints places inside for `--at` |
+| `--caves walk` | walks through every passage and pushes at the walls |
+| `--caves mine` | mines all ore, digs a tunnel and a pit, and walks again |
+| `--shots <folder> --dig caves` | tries the pickaxe inside and the spade above, with pictures |
+
+The roof never falls in, timber or not. You can walk through timber and rails. Mined rock is not saved, like everything else you dig.
 
 ## The water
 
@@ -310,7 +335,7 @@ Falling trees pass through their neighbours and through houses, there is no soun
 
 ![A copper vein as it lies, the same one dug free, a hole dug with the spade, and iron half mined](../docs/images/world-digging.jpg)
 
-- **Limits.** The ground goes at most 5 m below or above where it was at the start. Under that is bedrock, and room for caves later. Walls hold up to
+- **Limits.** The ground goes at most 5 m below or above where it was at the start. Under that is bedrock, and [caves](#the-cave-and-the-mine). Walls hold up to
   about 60 degrees; if you want it deeper, dig wider. The terrain is a height map, so nobody can dig sideways.
 - **What stays.** The village, trees and landmark rocks keep the ground they stand on; fell a tree and its stump can be dug out. Grass and flowers
   go, bushes too. Ore keeps what it rests on until it is mined. Loose rocks and logs sink with the ground.

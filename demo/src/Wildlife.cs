@@ -26,8 +26,9 @@ public sealed class Wildlife : IDisposable
     /// <param name="stretch">Multiplies the exported switch distances.</param>
     /// <param name="lofts">Where bats may sleep in the village.</param>
     /// <param name="corners">Where spiders may hang in the houses.</param>
+    /// <param name="roosts">Where bats sleep in the caves.</param>
     /// <param name="light">Share of daylight at a point in a house, null outside.</param>
-    public Wildlife(Rid scenario, Footing ground, uint seed, float stretch, List<List<Vector3>> lofts, List<List<Vector3>> corners, Func<Vector3, float?> light)
+    public Wildlife(Rid scenario, Footing ground, uint seed, float stretch, List<List<Vector3>> lofts, List<List<Vector3>> corners, IEnumerable<Cavern.Roost> roosts, Func<Vector3, float?> light)
     {
         _light = light;
         _threads = new Threads(scenario);
@@ -42,6 +43,13 @@ public sealed class Wildlife : IDisposable
         }
         for (int i = 0; i < corners.Count; i++)
             _village.Add(Gather(new Troop(Habitats.Corners), new Vector2(corners[i][0].X, corners[i][0].Z), 4, false, i, -3000, [.. corners[i].Select(p => new Perch(p, null))]));
+        foreach (var roost in roosts)
+        {
+            var middle = roost.Perches[0];
+            var herd = Gather(new Troop(roost.Mix), new Vector2(middle.X, middle.Z), 6, false, n++, -4000, [.. roost.Perches.Select(p => new Perch(p, null))]);
+            herd.Passage = roost.Passage;
+            _village.Add(herd);
+        }
     }
 
     public IReadOnlyDictionary<string, AnimalModel> Models => _models;
@@ -323,6 +331,7 @@ public sealed class Wildlife : IDisposable
             {
                 RenderingServer.MultimeshSetMesh(layer.Mesh, layer.Level.Mesh.GetRid());
                 layer.Instance = RenderingServer.InstanceCreate2(layer.Mesh, scenario);
+                RenderingServer.InstanceSetLayerMask(layer.Instance, Cavern.Both);
                 RenderingServer.InstanceSetVisible(layer.Instance, false);
             }
         }

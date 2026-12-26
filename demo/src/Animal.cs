@@ -16,6 +16,8 @@ public sealed class Herd(Vector2 home, float radius)
     public float Radius { get; } = radius;
     /// <summary>What they gather around, for those that live in the sea.</summary>
     public Shoal? Shoal { get; set; }
+    /// <summary>The way that bats in a cave fly, round and round: there is no sky to fly in.</summary>
+    public Vector3[]? Passage { get; set; }
     public List<Animal> Members { get; } = [];
     /// <summary>Seconds until it moves on to fresh grass.</summary>
     public float Restless { get; set; } = 40;
@@ -36,6 +38,7 @@ public sealed partial class Animal
     private Vector3 _spot, _from;
     private Perch? _perch;
     private bool _goingHome;
+    private int _leg;
     private AnimalClip _now, _before;
     private float _phase, _phaseBefore, _shows = 1, _fade = 0.3f;
 
@@ -98,6 +101,7 @@ public sealed partial class Animal
         (State, _heading, _speed, _vertical, _goingHome) = (Mood.Flying, heading, 1.5f, -2, false);
         (_air, _patience) = (Between(8, 16), 3);
         Play("Fly", 0.18f);
+        if (_herd.Passage is { } way) _leg = Enumerable.Range(0, way.Length).MinBy(i => way[i].DistanceSquaredTo(Position));
     }
 
     private static bool Night(float hour) => hour is > 18.7f or < 5.4f;
@@ -150,7 +154,7 @@ public sealed partial class Animal
     private void Think(in Threat threat)
     {
         if (Airborne) return;
-        float shy = Manner.Shy * threat.Loud, away = threat.Feet.DistanceTo(Position) - _half;
+        float shy = Manner.Shy * threat.Loud * (_herd.Passage != null ? 3 : 1), away = threat.Feet.DistanceTo(Position) - _half;
         if (State != Mood.Fleeing && _scare < 0 && away < shy) { Alarm(); return; }
         if (State == Mood.Roosting)
         {
@@ -413,9 +417,33 @@ public sealed partial class Animal
         if (_phase >= 1) { State = Mood.Flying; Play("Fly", 0.05f); _patience = 4; }
     }
 
+    /// <summary>To and fro through the passages, as fast as the bends allow.</summary>
+    private void Flutter(Vector3[] way, float delta, in Threat threat)
+    {
+        _orbit += delta;
+        var goal = _goingHome ? _perch!.At + Vector3.Down * 0.3f
+            : way[_leg % way.Length] + new Vector3(MathF.Sin(_tint * 2.4f + _orbit), 0.6f * MathF.Sin(_tint + _orbit * 2.1f), MathF.Cos(_tint * 1.7f + _orbit)) * 0.45f;
+        var to = goal - Position;
+        if (_goingHome)
+        {
+            if (threat.Feet.DistanceTo(_perch!.At) < Manner.Shy * threat.Loud * 3) (_goingHome, _air) = (false, 6);
+            else if (to.Length() < 1.2f) { (State, _from, _patience) = (Mood.Landing, Position, 0.5f); Play("Roost", 0.4f); return; }
+        }
+        else if (to.Length() < 1.1f) _leg++;
+        if (!_goingHome && _air < 0 && Position.DistanceTo(_perch!.At) < 5) _goingHome = true;
+        float off = Mathf.AngleDifference(_heading, MathF.Atan2(to.X, to.Z)), turn = Math.Clamp(off * 5, -7, 7);
+        _heading += turn * delta;
+        _speed = Mathf.MoveToward(_speed, Math.Min(_model.Clips["Fly"].Speed, 4.5f) * Math.Max(MathF.Cos(off), 0.15f), 14 * delta);
+        _vertical = Mathf.Lerp(_vertical, Math.Clamp(to.Y * 2.5f, -3, 3), 1 - MathF.Exp(-6 * delta));
+        Position += new Vector3(Forward.X * _speed, _vertical, Forward.Y * _speed) * delta;
+        float smooth = 1 - MathF.Exp(-6 * delta);
+        (_pitch, _roll) = (Mathf.Lerp(_pitch, MathF.Atan2(_vertical, Math.Max(_speed, 1)) * 0.6f, smooth), Mathf.Lerp(_roll, turn * 0.1f, smooth));
+    }
+
     private void Fly(float delta, in Threat threat)
     {
         _air -= delta;
+        if (_herd.Passage is { } way) { Flutter(way, delta, threat); return; }
         if (Manner.Nocturnal && Night(threat.Hour)) _air = Math.Max(_air, _tint * 0.2f); // and home one by one at dawn
         float cruise = _model.Clips["Fly"].Speed;
         Vector2 to;

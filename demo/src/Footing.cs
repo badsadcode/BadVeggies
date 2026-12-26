@@ -96,6 +96,11 @@ public sealed class Footing(Island island, Settlement village, Planting planting
             foreach (var foot in Rocks.Body(rock.Species).Foot)
                 if (rock.At * new Vector3(foot.X, 0, foot.Y) is var p && Mathf.FloorToInt(p.X / Cell) == cx && Mathf.FloorToInt(p.Z / Cell) == cz)
                     found.Add(new Vector3(p.X, p.Z, Rocks.Step * 0.75f * rock.At.Basis.Column1.Length()));
+        // Nobody grazes on the rock around the mouth of a cave, or falls in.
+        if (planting.Mouth((cx + 0.5f) * Cell, (cz + 0.5f) * Cell, Cell))
+            for (float x = 0.5f; x < Cell; x++)
+                for (float z = 0.5f; z < Cell; z++)
+                    if (planting.Mouth(cx * Cell + x, cz * Cell + z, 3)) found.Add(new Vector3(cx * Cell + x, cz * Cell + z, 0.8f));
         return [.. found];
     }
 

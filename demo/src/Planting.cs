@@ -93,6 +93,8 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
         return (rock, new Transform3D(new Basis(Vector3.Up, size * 60).Scaled(Vector3.One * scale), new Vector3(x, h - Math.Min(steep * rock.Width * 0.45f, rock.Height * 0.6f) * scale, z)));
     }
 
+    /// <summary>Whether a place is in the mouth of a cave, or that many metres around it.</summary>
+    public Func<float, float, float, bool> Mouth { get; set; } = (_, _, _) => false;
     /// <summary>What lies in the rivers.</summary>
     public RiverStones? InRivers { get; set; }
 
@@ -125,7 +127,7 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
         float x = (i + Noise.Random(i, j, seed) * 0.85f) * TreeSpacing, z = (j + Noise.Random(i, j, seed + 1) * 0.85f) * TreeSpacing;
         if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) return null;
         float h = island.HeightAt(x, z);
-        if (h < -0.8f || lodes.Covers(x, z) || landmarks.Covers(x, z) || village.Cleared(x, z) > Noise.Random(i, j, seed + 14) * 0.9f + 0.02f) return null;
+        if (h < -0.8f || Mouth(x, z, 4.5f) || lodes.Covers(x, z) || landmarks.Covers(x, z) || village.Cleared(x, z) > Noise.Random(i, j, seed + 14) * 0.9f + 0.02f) return null;
         var biome = BiomeAt(x, z, i, j, 60);
         if (h < 1.5f && biome != Biome.Wetlands) return null;
         var (sx, sz) = island.SlopeAt(x, z);
@@ -298,7 +300,7 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
                 float x = cx * GroundCell + (i + Noise.Random(gi, gj, seed + 20)) * GroundCell / n, z = cz * GroundCell + (j + Noise.Random(gi, gj, seed + 21)) * GroundCell / n;
                 if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) continue;
                 float h = island.HeightAt(x, z);
-                if (works.BareAt(x, z) > Bare) continue;
+                if (works.BareAt(x, z) > Bare || Mouth(x, z, 1)) continue;
                 sorter.Lift = works.At(x, z);
                 if (village.Worn(x, z) > 0.25f + 0.4f * Noise.Random(gi, gj, seed + 25)) continue;
                 if (h is < -0.5f or > 600) continue;

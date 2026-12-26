@@ -18,12 +18,15 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     private float _swing = 1, _look, _level, _complain;
     private Vector3? _ground;
     private Miner.Spot? _ore;
+    private Caves.Spot? _wall;
     private string _complaint = "";
 
     /// <summary>Whether the spade is out.</summary>
     public bool Out { get; set; }
     /// <summary>Whether the hands are full, so that nobody chops or picks.</summary>
-    public bool Busy => Out || _ore != null;
+    public bool Busy => Out || _ore != null || _wall?.Ore != null;
+    /// <summary>Caves, whose walls can be mined.</summary>
+    public Caves? Caves { get; set; }
     public string Hint { get; private set; } = "";
     /// <summary>Everybody who has to know that the ground changed.</summary>
     public Action<Change> Reshaped { get; set; } = _ => { };
@@ -56,7 +59,8 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     /// <summary>Puts everything away.</summary>
     public void Rest(float delta)
     {
-        (_ore, _ground, _held, Hint, _mark.Visible) = (null, null, false, "", false);
+        (_ore, _wall, _ground, _held, Hint, _mark.Visible) = (null, null, null, false, "", false);
+        _complain = 0;
         _spade.Pose(false, 1, delta);
         _pick.Pose(false, 1, delta);
     }
@@ -67,6 +71,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
         _look = 0.05f;
         Vector3 eye = explorer.GlobalPosition, look = -explorer.GlobalBasis.Z;
         _ground = GroundAlong(eye, look, Reach);
+        _wall = Caves?.Aim(eye, look, Reach - 0.6f);
         _ore = miner.Aim(eye, look, Reach - 0.4f) is { } ore && (_ground is not { } g || eye.DistanceTo(g) > ore.Away) ? ore : null;
     }
 
@@ -75,23 +80,30 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
         _complain -= delta;
         float before = _swing;
         _swing = Math.Min(_swing + delta / SwingTime, 1);
-        bool ore = _ore != null, able = ore ? _job == Job.Dig : Out && _ground != null;
+        // Under the ground there is no use for a spade.
+        bool rock = _wall is { } w && (w.Ore != null || Out), below = Caves?.Inside != null, ore = _ore != null || rock, able = ore ? _job == Job.Dig : Out && _ground != null;
         if (_held && able && _swing >= 1) _swing = before = 0;
         if (before < Tool.HitAt && _swing >= Tool.HitAt)
         {
             _look = 0;
             Aim(0);
             if (_ore is { } spot) { if (_job == Job.Dig) miner.Strike(spot); }
+            else if (_wall is { } wall && (wall.Ore != null || Out))
+            {
+                if (_job != Job.Dig) { }
+                else if (Caves!.Strike(wall, -explorer.GlobalBasis.Z)) explorer.Shake(0.02f);
+                else (_complaint, _complain) = ("This rock is too hard. It keeps the way in open", 1.6f);
+            }
             else if (Out && _ground is { } at && _job is { } job)
             {
                 if (Work(job, at.X, at.Z, _level) == null) (_complaint, _complain) = (Why(job, at), 1.6f);
                 else explorer.Shake(0.012f);
             }
         }
-        _pick.Pose(ore, _swing, delta);
-        _spade.Pose(Out && !ore, _swing, delta);
+        _pick.Pose(ore || Out && below, _swing, delta);
+        _spade.Pose(Out && !ore && !below, _swing, delta);
         Mark(Out && !ore ? _ground : null);
-        Hint = _ore is { } o ? $"{char.ToUpperInvariant(o.Lode.Mineral[0])}{o.Lode.Mineral[1..]} ore   {(miner.Progress(o) is (> 0 and var hits, var all) ? $"{hits} of {all}" : "click to mine")}"
+        Hint = below && _ore == null ? _complain > 0 ? _complaint : _wall?.Ore is { } vein ? $"{char.ToUpperInvariant(vein.Mineral[0])}{vein.Mineral[1..]} ore   click to mine" : Out ? "left mine the rock   Q put away" : "" : _ore is { } o ? $"{char.ToUpperInvariant(o.Lode.Mineral[0])}{o.Lode.Mineral[1..]} ore   {(miner.Progress(o) is (> 0 and var hits, var all) ? $"{hits} of {all}" : "click to mine")}"
             : !Out ? "" : _complain > 0 ? _complaint : "left dig   right raise   middle level   Q put away";
     }
 
@@ -116,7 +128,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
         return (px, pz) =>
         {
             float free = 1 - Noise.Smooth(0.02f, 0.12f, village.Cleared(px, pz)), first = island.Wild.HeightAt(px, pz), water = Water(px, pz), lowest = float.MinValue;
-            if (first < -1.4f) return (0, lowest);
+            if (first < -1.4f || Caves?.Keeps(px, pz) == true) return (0, lowest);
             // Rivers and lakes stay where they are, and next to them nobody gets below their water.
             if (water > 0.04f) { if (first < island.Waterways.LevelAt(px, pz)) return (0, lowest); lowest = water + 0.15f; }
             // Ore keeps what it rests on until it is mined.
@@ -139,6 +151,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
         float first = island.Wild.HeightAt(at.X, at.Z), water = Water(at.X, at.Z), by = island.Works!.At(at.X, at.Z);
         if (village.Cleared(at.X, at.Z) > 0.05f) return "This ground belongs to Lipowo";
         if (first < -1.4f) return "Too deep under water";
+        if (Caves?.Keeps(at.X, at.Z) == true) return "There is a cave right below. It would fall in";
         if (water > 0.04f && (first < water || job == Job.Dig && at.Y < water + 0.3f)) return "The water would only fill it again";
         if (Room(at.X, at.Z)(at.X, at.Z).Item1 < 0.2f) return landmarks.Around(at.X, at.Z, 0).Any() ? "This rock isn't going anywhere" : "Roots hold the ground. Chop the tree first";
         if (job == Job.Dig && miner.Feet(at.X, at.Z, 0).Any(f => new Vector2(f.X - at.X, f.Z - at.Z).Length() < 1.2f && at.Y < f.Y + 0.5f)) return "The ore rests on this. Mine it first";
@@ -150,7 +163,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     private Vector3? GroundAlong(Vector3 eye, Vector3 look, float reach)
     {
         float Above(float t) => eye + look * t is var p ? p.Y - island.HeightAt(p.X, p.Z) : 0;
-        if (Above(0) < 0) return null;
+        if (Above(0) < 0 || Caves?.Inside != null || Caves?.InHole(eye.X + look.X, eye.Z + look.Z) == true) return null;
         for (float t = 0.1f; t <= reach; t += 0.1f)
         {
             if (Above(t) > 0) continue;
@@ -189,7 +202,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
         public override void _Ready()
         {
             var root = GD.Load<PackedScene>($"res://tools/{name}.glb").Instantiate<Node3D>();
-            foreach (var mesh in root.FindChildren("*", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>()) mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            foreach (var mesh in root.FindChildren("*", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>()) (mesh.CastShadow, mesh.Layers) = (GeometryInstance3D.ShadowCastingSetting.Off, Cavern.Both);
             // It lies along X in its file, with the business end at +X; here that end points away from the eye.
             root.Transform = thrust ? new Transform3D(new Basis(new Vector3(0, 0, -1), new Vector3(0, 1, 0), new Vector3(1, 0, 0)), Vector3.Zero)
                 : new Transform3D(new Basis(new Vector3(0, 1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, -1)), Vector3.Zero);

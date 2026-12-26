@@ -31,6 +31,8 @@ public sealed partial class Explorer : Camera3D
     public Fleet? Fleet { get; set; }
     /// <summary>Rocks, once there are any.</summary>
     public Stones? Stones { get; set; }
+    /// <summary>Caves, once there are any.</summary>
+    public Caves? Caves { get; set; }
     /// <summary>How high the feet of a swimmer are.</summary>
     public const float Afloat = -1.45f;
     public Vector3 Feet => Position + Vector3.Up * (_lag - EyeHeight);
@@ -89,7 +91,7 @@ public sealed partial class Explorer : Camera3D
             var direction = Basis * wish + Vector3.Up * Axis(Key.E, Key.Q);
             _velocity = _velocity.Lerp(direction.LimitLength() * _flySpeed * (fast ? 4 : 1) * (Position.Y < _island.WaterAt(Position.X, Position.Z) ? 0.15f : 1), 1 - MathF.Exp(-6 * delta));
             Position += _velocity * delta;
-            Position = Position with { Y = Math.Max(Position.Y, _island.HeightAt(Position.X, Position.Z) + 0.5f) };
+            if (Caves?.Under(Position) == null) Position = Position with { Y = Math.Max(Position.Y, _island.HeightAt(Position.X, Position.Z) + 0.5f) };
             _lag = 0;
             return;
         }
@@ -105,6 +107,7 @@ public sealed partial class Explorer : Camera3D
     public void Walk(Vector3 flat, bool jump, float delta)
     {
         var feet = Position + Vector3.Up * (_lag - EyeHeight);
+        bool under = Caves?.Under(feet) != null;
         float above = feet.Y - Standing(feet);
         // Going down steps or a slope the feet stay on them; only a real drop is a fall.
         Grounded = _velocity.Y <= 0 && above <= Solids.Knee;
@@ -125,9 +128,10 @@ public sealed partial class Explorer : Camera3D
         {
             var next = _homes.PushOut(_village.KeepOut(Crowd(feet + move / steps)));
             // Out of a pit it is a climb, not a walk.
-            if (Grounded && _island.Works!.At(next.X, next.Z) != 0 && _island.HeightAt(next.X, next.Z) - _island.HeightAt(feet.X, feet.Z) is var rise && new Vector2(next.X - feet.X, next.Z - feet.Z).Length() is var run && rise > run)
+            if (Grounded && !under && _island.Works!.At(next.X, next.Z) != 0 && _island.HeightAt(next.X, next.Z) - _island.HeightAt(feet.X, feet.Z) is var rise && new Vector2(next.X - feet.X, next.Z - feet.Z).Length() is var run && rise > run)
                 next = feet.Lerp(next, run / rise);
             if (Stones != null) next = Stones.PushOut(feet, next);
+            if (Caves != null) next = Caves.Step(feet, next);
             if (Fleet != null) next = Fleet.PushOut(next, !_leaping);
             feet = next;
             if (Grounded && fall <= 0) feet.Y = Settle(feet);
@@ -135,12 +139,14 @@ public sealed partial class Explorer : Camera3D
         if (Grounded && fall <= 0) _lag = Math.Clamp(_lag + feet.Y - start.Y, -0.45f, 0.45f);
         else
         {
-            float rise = fall * delta, room = Math.Min(Math.Min(_homes.Headroom(feet + Vector3.Up * 0.5f), Stones?.Headroom(feet + Vector3.Up * 0.5f) ?? 99), Fleet?.Headroom(feet + Vector3.Up * 0.5f) ?? 99) + 0.5f - Solids.Tall;
+            float rise = fall * delta, room = Math.Min(Math.Min(_homes.Headroom(feet + Vector3.Up * 0.5f), Math.Min(Stones?.Headroom(feet + Vector3.Up * 0.5f) ?? 99, Caves?.Headroom(feet + Vector3.Up * 0.5f) ?? 99)), Fleet?.Headroom(feet + Vector3.Up * 0.5f) ?? 99) + 0.5f - Solids.Tall;
             if (rise > room) (rise, fall) = (Math.Max(room, 0), 0);
             feet.Y += rise;
             float floor = Standing(feet);
             if (feet.Y < floor) { _lag += floor - feet.Y; (feet.Y, fall) = (floor, 0); }
         }
+        // Nobody falls out of the world, whatever goes wrong down there.
+        if (Caves?.Under(feet) is { } cave && feet.Y < cave.Box.Position.Y - 6) { Stand(cave.Mouth + cave.Basis.Z * 6 + Vector3.Up * 2); return; }
         Swimming = feet.Y < Water(feet) + 0.1f && feet.Y > _island.HeightAt(feet.X, feet.Z) + 0.05f;
         _lag *= MathF.Exp(-18 * delta);
         _velocity = ground with { Y = fall };
@@ -154,8 +160,8 @@ public sealed partial class Explorer : Camera3D
     }
 
     /// <summary>The height somebody's feet rest at: the ground, a step or a floor.</summary>
-    private float Standing(Vector3 feet) => Math.Max(Math.Max(_island.HeightAt(feet.X, feet.Z), Water(feet)), Math.Max(_homes.Floor(feet), Math.Max(Stones?.Floor(feet) ?? float.NegativeInfinity, Fleet?.Floor(feet) ?? float.NegativeInfinity)));
-    private float Water(Vector3 feet) => Afloat + Swell.At(_island, feet.X, feet.Z);
+    private float Standing(Vector3 feet) => Math.Max(Math.Max(Caves?.Under(feet) != null ? float.NegativeInfinity : Math.Max(_island.HeightAt(feet.X, feet.Z), Water(feet)), Caves?.Floor(feet) ?? float.NegativeInfinity), Math.Max(_homes.Floor(feet), Math.Max(Stones?.Floor(feet) ?? float.NegativeInfinity, Fleet?.Floor(feet) ?? float.NegativeInfinity)));
+    private float Water(Vector3 feet) => Caves?.Under(feet) != null ? float.NegativeInfinity : Afloat + Swell.At(_island, feet.X, feet.Z);
 
     /// <summary>Drifts forward in a slow curve, keeping its distance from the ground ahead.</summary>
     private void Glide(float delta)

@@ -64,6 +64,21 @@ public sealed class Earthworks(Island wild)
         return Noise.Lerp(Noise.Lerp(map[p], map[p + 1], u - i), Noise.Lerp(map[p + Side], map[p + Side + 1], u - i), v - j);
     }
 
+    /// <summary>Wears the grass off without moving any earth.</summary>
+    /// <param name="bare">For a place: 0 to 1.</param>
+    public Change Wear(float x, float z, float reach, Func<float, float, float> bare)
+    {
+        int left = Math.Max((int)MathF.Floor((x - reach + Island.Width / 2) / Step), 1), top = Math.Max((int)MathF.Floor((z - reach + Island.Width / 2) / Step), 1);
+        int side = Math.Min((int)MathF.Ceiling(reach * 2 / Step) + 1, Last - Math.Max(left, top));
+        for (int j = top; j < top + side; j++)
+            for (int i = left; i < left + side; i++)
+            {
+                float px = i * Step - Island.Width / 2, pz = j * Step - Island.Width / 2;
+                if (bare(px, pz) is > 0.01f and var much) Write(i, j, At(px, pz), much);
+            }
+        return new Change(left, top, side, new float[side * side], 0);
+    }
+
     /// <summary>One stroke of the spade.</summary>
     /// <param name="level">For <see cref="Job.Flatten"/>: the height it should get.</param>
     /// <param name="room">For a place: how freely it may be worked, 0 to 1, and how low it may get.</param>

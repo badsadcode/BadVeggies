@@ -25,6 +25,22 @@ public sealed partial class Terrain : Node3D
     private readonly Texture2DArray _tiles = new();
     private Vector3 _lastViewer = Vector3.Inf;
 
+    private readonly List<(Cavern Cave, ShaderMaterial Material)> _holes = [];
+
+    /// <summary>Leaves out the ground at the mouths of caves. Only patches with a mouth in them pay for it.</summary>
+    public void Open(IEnumerable<Cavern> caves)
+    {
+        foreach (var cave in caves)
+        {
+            var material = (ShaderMaterial)_material.Duplicate();
+            material.Shader = GD.Load<Shader>("res://shaders/terrain_hole.gdshader");
+            var outline = new Vector2[64];
+            cave.Hole.CopyTo(outline, 0);
+            material.SetShaderParameter("hole", outline);
+            _holes.Add((cave, material));
+        }
+    }
+
     /// <summary>One float per sample, for other shaders that have to touch the ground.</summary>
     public ImageTexture HeightMap { get; }
 
@@ -85,6 +101,7 @@ public sealed partial class Terrain : Node3D
     {
         if (viewer.DistanceSquaredTo(_lastViewer) < 1) return;
         _lastViewer = viewer;
+        foreach (var (cave, material) in _holes) material.SetShaderParameter("hole_corners", viewer.DistanceTo(cave.Mouth) < cave.Until ? cave.Hole.Length : 0);
         _wanted.Clear();
         Select(_ranges.Count - 1, 0, 0, viewer);
         foreach (var (key, patch) in _patches) patch.Visible = _wanted.Contains(key);
@@ -110,9 +127,10 @@ public sealed partial class Terrain : Node3D
         int known = Math.Max(key.Level, 0), down = known - key.Level;
         var (low, high) = _ranges[known][(key.Y >> down) * (int)(Island.Width / (Leaf * (1 << known))) + (key.X >> down)];
         if (_dug.Contains(key) || key.Level > 0 && _dug.Count > 0) (low, high) = (low - Earthworks.Deepest, high + Earthworks.Highest);
+        var area = new Rect2(key.X * size - Island.Width / 2, key.Y * size - Island.Width / 2, size, size);
         var patch = new MeshInstance3D
         {
-            Mesh = _grid, MaterialOverride = _material,
+            Mesh = _grid, MaterialOverride = _holes.FirstOrDefault(h => area.Intersects(h.Cave.HoleBox)).Material ?? _material,
             Transform = new Transform3D(Basis.FromScale(new Vector3(size, 1, size)), new Vector3(key.X * size - Island.Width / 2, 0, key.Y * size - Island.Width / 2)),
             CustomAabb = new Aabb(new Vector3(0, low - 1, 0), new Vector3(1, high - low + 2, 1)),
         };

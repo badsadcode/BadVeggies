@@ -20,6 +20,8 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
     public Action Changed { get; set; } = () => { };
     public IReadOnlyDictionary<string, int> Mined => _basket;
     public string Basket { get; private set; } = "";
+    /// <summary>What a loose piece lies on: the ground, or the floor of a cave.</summary>
+    public Func<Vector3, float> FloorAt { get; set; } = p => island.HeightAt(p.X, p.Z);
     /// <summary>Chunks that are on their way down.</summary>
     public int Collapsing => _falling.Count;
     public int Lying => _lumps.Count;
@@ -161,10 +163,17 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         node.QueueFree();
     }
 
+    /// <summary>Ore that came out of the wall of a cave.</summary>
+    public void Drop(string mineral, Vector3 at, Vector3 off, int count)
+    {
+        if (lodes.All.FirstOrDefault(l => l.Mineral == mineral) is not { } lode) return;
+        for (int k = 0; k < count; k++) Drop(lode, at + Vector3.Up * 0.05f * k, off * 1.7f + new Vector3(MathF.Cos(k * 2.4f) * 0.5f, 1.2f, MathF.Sin(k * 2.4f) * 0.5f), k);
+    }
+
     private Lump Drop(Lode lode, Vector3 at, Vector3 speed, int which)
     {
         var kinds = Rocks.Pieces(lode.Rock).Lumps;
-        var node = new MeshInstance3D { Mesh = kinds[which % kinds.Count], Transform = new Transform3D(new Basis(Vector3.Up, which * 1.7f + at.X), at), VisibilityRangeEnd = 90 };
+        var node = new MeshInstance3D { Mesh = kinds[which % kinds.Count], Transform = new Transform3D(new Basis(Vector3.Up, which * 1.7f + at.X), at), VisibilityRangeEnd = 90, Layers = Cavern.Both };
         AddChild(node);
         var lump = new Lump(lode.Mineral, node, speed);
         _lumps.Add(lump);
@@ -174,7 +183,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
     private void Rest(Lump lump)
     {
         var p = lump.Node.Position;
-        lump.Node.Position = p with { Y = Math.Max(island.HeightAt(p.X, p.Z), island.WaterAt(p.X, p.Z) - 40) - 0.02f };
+        lump.Node.Position = p with { Y = FloorAt(p) - 0.02f };
         (lump.Still, lump.Speed) = (true, Vector3.Zero);
     }
 
@@ -212,7 +221,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
             {
                 lump.Speed += Vector3.Down * Gravity * step;
                 var p = lump.Node.Position += lump.Speed * step;
-                if (p.Y < island.HeightAt(p.X, p.Z)) Rest(lump);
+                if (p.Y < FloorAt(p)) Rest(lump);
             }
             else if (!explorer.Flying && lump.Node.Position.DistanceSquaredTo(explorer.Feet) < Handy * Handy) (lump.Taken, lump.From) = (0, lump.Node.Position);
         }
@@ -256,7 +265,7 @@ public static class Bits
             EmissionShape = CpuParticles3D.EmissionShapeEnum.Sphere, EmissionSphereRadius = spread, Direction = direction.Normalized(), Spread = 65,
             InitialVelocityMin = speed * 0.4f, InitialVelocityMax = speed, Gravity = Vector3.Down * gravity, DampingMin = 0.5f, DampingMax = 1.5f, Color = colour,
             AngleMin = -180, AngleMax = 180, AngularVelocityMin = -300, AngularVelocityMax = 300, ParticleFlagRotateY = true, ScaleAmountMin = 0.5f, ScaleAmountMax = 1.3f,
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Emitting = true,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Emitting = true, Layers = Cavern.Both,
         };
         bits.Finished += bits.QueueFree;
         parent.AddChild(bits);

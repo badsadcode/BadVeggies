@@ -82,6 +82,17 @@ public sealed class Solids
         return best;
     }
 
+    /// <summary>How far it is to the first face along a look, if that is nearer than the reach.</summary>
+    public float? Along(Vector3 from, Vector3 look, float reach)
+    {
+        float best = reach;
+        var seen = new HashSet<int>();
+        for (float t = 0; t <= best + 0.2f; t += 0.2f)
+            foreach (int i in Near(from + look * t))
+                if (seen.Add(i) && Geometry3D.RayIntersectsTriangle(from, look, _faces[i].A, _faces[i].B, _faces[i].C).Obj is Vector3 hit && from.DistanceTo(hit) is var away && away < best) best = away;
+        return best < reach ? best : null;
+    }
+
     /// <summary>Moves someone out of whatever they stand in.</summary>
     public Vector3 PushOut(Vector3 feet)
     {

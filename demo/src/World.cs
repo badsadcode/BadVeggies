@@ -27,11 +27,12 @@ public sealed partial class World : Node3D
 	private Lumber _lumber = null!;
 	private Farm _farm = null!;
 	private RiverStones _riverStones = null!;
+	private Caves _caves = null!;
 	private Lodes _lodes = null!;
 	private Miner _miner = null!;
 	private Digger _digger = null!;
 	private DigTour? _digTour;
-	private int _nextLode, _press;
+	private int _nextLode, _nextCave, _press;
 	private float _pressed;
 	private Picker _picker = null!;
 	private readonly Pickings _pickings = new();
@@ -110,6 +111,13 @@ public sealed partial class World : Node3D
 		_explorer.Flying = spot.Above is > 3 or < 0;
 		_atmosphere.Hour = spot.Hour;
 		_explorer.MakeCurrent();
+		ulong opened = Time.GetTicksMsec();
+		AddChild(_caves = new Caves(island));
+		if (Capture.Option("--caves") != null) GD.Print($"caves loaded in {Time.GetTicksMsec() - opened} ms");
+		_caves.Hand(_explorer);
+		_explorer.Caves = _caves;
+		_terrain.Open(_caves.All);
+		foreach (var cave in _caves.All) _terrain.Reshape(island.Works!.Wear(cave.Mouth.X, cave.Mouth.Z, 14, cave.Trodden));
 
 		var water = _waterMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/water.gdshader") };
 		water.SetShaderParameter("waves", ImageTexture.CreateFromImage(waves));
@@ -123,19 +131,22 @@ public sealed partial class World : Node3D
 		AddChild(new FreshWater(island, _freshMaterial));
 
 		var landmarks = _landmarks = new Landmarks(island, village, Seed, Quality);
-		island.Blocked = landmarks.Covers;
+		island.Blocked = (x, z) => landmarks.Covers(x, z) || _caves.Before(x, z, 4);
 		AddChild(_fleet = new Fleet(island, _explorer, water));
 		_explorer.Fleet = _fleet;
 		if (Capture.Option("--boats") is { } boats && Capture.Option("--shots") is { } log) _boatTour = new BoatTour(log, boats);
 
 		var lodes = _lodes = new Lodes(island.Wild, village, landmarks, Seed, Quality);
+		if (Capture.Option("--caves") is { } survey && (survey == "survey" || survey.StartsWith("cut:"))) { CaveSurvey.Run(survey, island.Wild, village, landmarks, lodes, Seed); GetTree().Quit(); return; }
 		var planting = _planting = new Planting(island.Wild, island.Works!, village, landmarks, lodes, Seed, Quality);
+		planting.Mouth = _caves.Before;
 		var inRivers = planting.InRivers = _riverStones = new RiverStones(island.Wild, Seed, Quality);
 		GD.Print($"{island.Waterways.Courses.Count()} rivers, {island.Waterways.Courses.Sum(c => c[^1].Along) / 1000:0.0} km, {inRivers.Count} stones in them");
 		if (Capture.Option("--rivers") != null) inRivers.Describe(island);
 		var veins = new PlantField(GetWorld3D().Scenario, Lodes.Cell, Lodes.Range, lodes.Grow);
 		AddChild(_miner = new Miner(island, lodes, veins, _explorer));
 		var stones = _explorer.Stones = new Stones(planting, landmarks, _miner);
+		if (Capture.Option("--caves") is { } tour) CaveTour.Run(tour, _caves, _explorer, island);
 		if (Capture.Option("--rocks") is { } rocks) RockTour.Run(rocks, landmarks, planting, _explorer, island);
 		var garden = new WaterGarden(island.Wild, island.Works!, Seed, Quality);
 		var farm = _farm = new Farm(village, island, Seed, Quality);
@@ -155,6 +166,9 @@ public sealed partial class World : Node3D
 		AddChild(_lumber = new Lumber(island, planting, _pickings, _fields[3..], _explorer, _terrain.HeightMap));
 		AddChild(_digger = new Digger(island, village, planting, landmarks, _miner, _lumber, _explorer));
 		_miner.Changed = stones.Refresh;
+		_digger.Caves = _caves;
+		_caves.Drop = _miner.Drop;
+		_miner.FloorAt = p => _caves.Under(p + Vector3.Up * 0.3f) is { } cave && cave.Floor(p + Vector3.Up * 0.3f) is var y && float.IsFinite(y) ? y : island.HeightAt(p.X, p.Z);
 		_digger.Reshaped = change =>
 		{
 			var works = island.Works!;
@@ -179,7 +193,7 @@ public sealed partial class World : Node3D
 		if (Capture.Option("--houses") is { } houses && Capture.Option("--shots") is { } rooms)
 			_houseTour = new HouseTour(rooms, houses, float.Parse(Capture.Option("--hour") ?? "15", System.Globalization.CultureInfo.InvariantCulture));
 		var footing = new Footing(island, village, planting, landmarks);
-		_wildlife = new Wildlife(scenario, footing, Seed, Quality * 2.6f, _homes.Lofts(), _homes.Corners(), p => _homes.LightAt(p)?.Day);
+		_wildlife = new Wildlife(scenario, footing, Seed, Quality * 2.6f, _homes.Lofts(), _homes.Corners(), _caves.All.SelectMany(c => c.Roosts()), p => _caves.Under(p)?.DaylightAt(p) ?? _homes.LightAt(p)?.Day);
 		AddChild(_people = new Villagers(island, village, _homes, footing));
 		var sparks = new Sparks();
 		AddChild(sparks);
@@ -215,7 +229,9 @@ public sealed partial class World : Node3D
 		_waterMaterial.SetShaderParameter("surface", fresh ? 0 : surface);
 		_freshMaterial.SetShaderParameter("surface", fresh ? surface : -1000);
 		_water.Position = _explorer.GlobalPosition with { Y = 0 };
-		_atmosphere.Room = _homes.LightAt(_explorer.GlobalPosition);
+		_caves.Update(_explorer, step);
+		_atmosphere.Room = _caves.LightAt(_explorer.GlobalPosition) ?? _homes.LightAt(_explorer.GlobalPosition);
+		_atmosphere.Buried = _caves.Deep;
 		_atmosphere.Advance(step);
 		_waterMaterial.SetShaderParameter("water_light", _atmosphere.WaterLight);
 		_shafts.Update(_explorer.GlobalPosition, _atmosphere.Depth, _atmosphere.WaterLight);
@@ -298,7 +314,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {_people.Shown} people   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore\nQ   take the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore          K   the next cave\nL   lantern\nQ   take the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -331,6 +347,15 @@ public sealed partial class World : Node3D
 			case >= Key.Key0 and <= Key.Key9:
 				var spot = Viewpoints.All[key.PhysicalKeycode == Key.Key0 ? 9 : (int)(key.PhysicalKeycode - Key.Key1)];
 				Visit(spot);
+				break;
+			case Key.L: _caves.Light(); break;
+			case Key.K:
+				var cave = _caves.All[_nextCave++ % _caves.All.Count];
+				_fleet.Leave();
+				(_explorer.Flying, _explorer.Gliding) = (false, false);
+				var doorstep = cave.Mouth + cave.Basis.Z * 9;
+				_explorer.Stand(doorstep with { Y = _island.HeightAt(doorstep.X, doorstep.Z) });
+				_explorer.Face(Mathf.RadToDeg(cave.Rotation.Y), 2);
 				break;
 			case Key.R: Visit(Viewpoints.Reef); break;
 			case Key.N: Meet(); break;

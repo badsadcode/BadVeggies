@@ -27,7 +27,7 @@ public sealed class DigTour(string folder)
         if (_frames > 1) _worstFrame = Math.Max(_worstFrame, view.GetProcessDeltaTime() * 1000);
         if (scene.Eye != Vector3.Zero)
         {
-            var eye = scene.Eye with { Y = Math.Max(scene.Eye.Y, island.HeightAt(scene.Eye.X, scene.Eye.Z) + 0.5f) };
+            var eye = digger.Caves?.Under(scene.Eye) != null ? scene.Eye : scene.Eye with { Y = Math.Max(scene.Eye.Y, island.HeightAt(scene.Eye.X, scene.Eye.Z) + 0.5f) };
             camera.Position = eye;
             camera.LookAt(scene.Look);
         }
@@ -198,6 +198,33 @@ public sealed class DigTour(string folder)
         scenes.Add(new("13spade", () => { digger.Out = true; digger.Press(null); }, stand, plot, 60, true));
         scenes.Add(new("14digging", () => { digger.Out = true; digger.Press(Job.Dig); }, stand, plot, 100, true));
         scenes.Add(new("15bedrock", () => { digger.Out = true; for (int i = 0; i < 40; i++) Stroke(Job.Dig, plot.X, plot.Z); digger.Press(Job.Dig); }, stand + new Vector3(0, -1.6f, -1.4f), plot + Vector3.Down * 3, 100, true));
+        foreach (var cave in digger.Caves?.All ?? [])
+        {
+            // Above it nobody gets through, however long they dig, and at the mouth the ground stays as it is.
+            scenes.Add(new($"{cave.Name}0above", () =>
+            {
+                float closest = 99, moved = 0;
+                foreach (var p in cave.Paths.SelectMany(p => p).Append(cave.Mouth))
+                    for (int round = 0; round < 14; round++) for (float x = -2; x <= 2; x += 1) for (float z = -2; z <= 2; z += 1) Stroke(Job.Dig, p.X + x, p.Z + z);
+                foreach (var p in cave.Paths.SelectMany(p => p))
+                {
+                    if (cave.Keeps(p.X, p.Z)) { moved = Math.Max(moved, Math.Abs(works.At(p.X, p.Z))); continue; }
+                    if (cave.Ceiling(p + Vector3.Up) is var roof && float.IsFinite(roof)) closest = Math.Min(closest, island.HeightAt(p.X, p.Z) - roof);
+                }
+                GD.Print($"{cave.Name}: {closest:0.0} m of rock left between the deepest hole and a passage; the ground at the mouth moved {moved:0.00} m");
+            }, cave.Mouth + cave.Basis.Z * 14 + Vector3.Up * 12, cave.Mouth - cave.Basis.Z * 6, 200));
+            var vein = cave.Places.Where(p => p.Kind == "ore" && cave.DaylightAt(cave.Transform * p.At) < 0.1f).OrderBy(p => Math.Abs(p.Normal.Y)).First();
+            Vector3 at = cave.Transform * vein.At, off = (cave.Basis * vein.Normal) with { Y = 0 };
+            var eye = at + off.Normalized() * 1.6f;
+            eye.Y = cave.Floor(eye) + 1.75f;
+            scenes.Add(new($"{cave.Name}1vein", () => { }, eye, at, 260));
+            scenes.Add(new($"{cave.Name}2hand", () => digger.Press(null), eye, at, 60, true));
+            scenes.Add(new($"{cave.Name}3mined", () => digger.Press(Job.Dig), eye, at, 200, true));
+            scenes.Add(new($"{cave.Name}4lumps", () => GD.Print($"{cave.Name}: the {vein.Mineral} is {(vein.Gone ? "out" : "still in the wall, PROBLEM")}, {miner.Lying} lumps lying about, basket: {miner.Basket}"), eye, at with { Y = eye.Y - 1.6f }, 60));
+            scenes.Add(new($"{cave.Name}5tunnel", () => { digger.Out = true; digger.Press(Job.Dig); }, eye, at, 500, true));
+            var gate = cave.Mouth + cave.Basis.Z * 3.4f;
+            scenes.Add(new($"{cave.Name}6gate", () => { digger.Out = true; digger.Press(Job.Dig); }, gate with { Y = island.HeightAt(gate.X, gate.Z) + 1.75f }, cave.Mouth + cave.Basis.Z * 1.5f + Vector3.Down * 0.3f, 100, true));
+        }
         var tin = lodes.All.First(l => l.Mineral == "tin");
         var by = tin.At.Origin + new Vector3(0, 0, tin.Radius + 0.4f);
         scenes.Add(new("16tin", () => { }, by + Vector3.Up * (island.HeightAt(by.X, by.Z) - by.Y + 2.2f) + Vector3.Back * 5, tin.At.Origin, 260));
@@ -234,6 +261,8 @@ public sealed class DigTour(string folder)
                     }
             GD.Print($"{moved} of {tried} random strokes moved something; furthest from the first ground {most:0.00} m, steepest {steep:0.00}, squares differ by {seam * 1000:0.0} mm at their borders, {trees} trees lost their ground");
         }, Vector3.Zero, Vector3.Zero));
+        // "--dig caves" does only what happens in and above them.
+        if (Capture.Option("--dig") == "caves") scenes.RemoveAll(s => digger.Caves?.All.Any(c => s.Name.StartsWith(c.Name)) != true);
         return scenes;
 
         Change? Stroke(Job job, float x, float z, float level = 0)

@@ -1,0 +1,6 @@
+{
+  "caves": [
+    { "kind": "mine", "name": "lipowo_mine", "rock": "slate", "seed": 3, "ores": "copper,tin,iron", "ground": "lipowo_mine.ground.json", "set": { "rooms": 5, "oreSpots": 2.5 } },
+    { "kind": "cavern", "name": "hollow_hill", "rock": "limestone", "seed": 4, "ground": "hollow_hill.ground.json", "set": { "rooms": 5, "water": 0.6 } }
+  ]
+}

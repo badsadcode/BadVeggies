@@ -12,6 +12,10 @@ uniform sampler2D glow_map : source_color, filter_linear_mipmap_anisotropic, rep
 uniform float shown_from = 0.0;
 uniform float shown_to = 1000.0;
 
+#ifdef CAVE
+instance uniform float daylight = 1.0; // how much of it gets to where this stands
+#endif
+
 #ifdef INDOORS
 uniform vec3 light_corner;
 uniform vec3 light_size;
@@ -83,6 +87,11 @@ void fragment() {
 	}
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
+#ifdef CAVE
+	AO = daylight;
+	AO_LIGHT_AFFECT = 0.0;
+	EMISSION = texture(glow_map, UV).rgb * 0.8;
+#endif
 #ifdef INDOORS
 	float s = sin(house.w), c = cos(house.w);
 	mat3 back = mat3(vec3(c, 0.0, s), vec3(0.0, 1.0, 0.0), vec3(-s, 0.0, c));
@@ -110,6 +119,9 @@ void fragment() {
 
 void light() {
 	float shade = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_shadow(world) : 1.0);
+#ifdef CAVE
+	if (LIGHT_IS_DIRECTIONAL) shade *= smoothstep(0.03, 0.3, daylight);
+#endif
 	DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), 0.0) * shade * LIGHT_COLOR / PI;
 #ifdef CLOTH
 	// The sun shines through sails. They would lie in their own shadow there, so only the clouds count.

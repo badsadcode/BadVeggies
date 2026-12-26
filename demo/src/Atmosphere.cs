@@ -65,6 +65,9 @@ public sealed partial class Atmosphere : Node3D
     /// <summary>Daylight and firelight around the camera while it is in a house.</summary>
     public (float Day, float Fire)? Room { get; set; }
 
+    /// <summary>Whether the eye is so deep in a cave that nothing of the world outside can be seen.</summary>
+    public bool Buried { get; set; }
+
     public void Advance(double delta)
     {
         _time += delta;
@@ -92,7 +95,7 @@ public sealed partial class Atmosphere : Node3D
         _sun.LightColor = new Color(color.X, color.Y, color.Z).LinearToSrgb();
         _sun.LightEnergy = strength * SunStrength / Mathf.Pi;
         _sun.LightVolumetricFogEnergy = 1.4f;
-        _sun.Visible = strength > 1e-4f;
+        _sun.Visible = strength > 1e-4f && !Buried;
         _sun.LookAtFromPosition(Vector3.Zero, -direction, Vector3.Up);
 
         RenderingServer.GlobalShaderParameterSet("sun_direction", direction);
@@ -112,7 +115,10 @@ public sealed partial class Atmosphere : Node3D
         bool under = Depth > 0;
         Environment.FogAerialPerspective = under ? 0 : 1;
         Environment.FogSunScatter = under ? 0.02f : 0.08f;
-        Environment.VolumetricFogEnabled = !under;
+        Environment.VolumetricFogEnabled = !under && !Buried;
+        // The sky lights everything that does not know better, down there too.
+        Environment.FogEnabled = !Buried;
+        Environment.BackgroundEnergyMultiplier = Buried ? 0.0005f : 1;
         if (under)
         {
             Environment.FogDensity = 0.045f;
@@ -133,6 +139,8 @@ public sealed partial class Atmosphere : Node3D
             float sky = 0.004f + 1.15f * daylight;
             goal = Math.Clamp(MathF.Pow(sky / (sky * room.Day + FireLight * room.Fire + 0.0004f), 0.8f), 0.1f, 6);
         }
+        // Deep under the ground it makes no difference what time it is.
+        if (Buried) goal = 2.1f / exposure;
         _wide *= MathF.Pow(goal / _wide, 1 - MathF.Exp(-2.5f * _delta));
         Environment.TonemapExposure = exposure * _wide;
     }
