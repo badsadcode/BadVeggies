@@ -12,6 +12,8 @@ public sealed class Waterways
     public const float None = -1000;
     /// <summary>Square kilometres of rain that make a stream.</summary>
     private const float Spring = 0.16f;
+    /// <summary>And those of its first trickle, further up.</summary>
+    private const float Trickle = 0.035f;
     /// <summary>How far from the water a river shapes its valley, metres.</summary>
     private const float Valley = 44;
 
@@ -30,8 +32,24 @@ public sealed class Waterways
     private readonly List<River> _rivers = [];
 
     private sealed record Lake(float Level, List<int> Cells, float Deepest);
-    private readonly record struct Bend(float X, float Z, float Level, float Half, float Deep, float Speed);
+    /// <summary>One step along a river.</summary>
+    /// <param name="Plus">Metres from its line to the bank on the side of (-z, x) of the way it runs; <paramref name="Minus"/> on the other. They differ, so banks don't run in parallel.</param>
+    /// <param name="Deep">How deep it is where it is deepest.</param>
+    /// <param name="Shown">Half the width of the water itself. Near a spring that is less than the bed.</param>
+    /// <param name="Along">Metres from the spring.</param>
+    /// <param name="Skew">-1 to 1: to which side the deepest part lies. Water digs at the outside of a bend.</param>
+    /// <param name="Bars">0 to 1: how much gravel comes out of broad, slow water.</param>
+    public readonly record struct Bend(float X, float Z, float Level, float Plus, float Minus, float Deep, float Speed, float Shown, float Along, float Skew, float Bars)
+    {
+        public float Half => (Plus + Minus) / 2;
+    }
     private sealed record River(List<Bend> Bends);
+
+    /// <summary>Where the ground is too coarse for so little water, the shader needs to know how to draw it: metres from the middle, metres from the spring, half the width.</summary>
+    public Dictionary<int, (float Across, float Along, float Shown)> Narrow { get; } = [];
+    /// <summary>0 to 1: gravel and pebbles along the rivers, for every sample. Where two meet, the broader bank counts.</summary>
+    public float[] Gravel { get; } = new float[N * N];
+    public IEnumerable<IReadOnlyList<Bend>> Courses => _rivers.Select(r => r.Bends);
 
     public IEnumerable<(float X, float Z, float Level, float Area, float Deepest)> Lakes =>
         _lakes.Select(l => ((float)l.Cells.Average(p => At(p % N)), (float)l.Cells.Average(p => At(p / N)), l.Level, l.Cells.Count * Spacing * Spacing, l.Deepest));
@@ -150,7 +168,7 @@ public sealed class Waterways
         for (int o = 0; o < _count; o++)
         {
             int p = _order[o], q = _target[p];
-            if (p != q && Runs(p) && (main[q] < 0 || _area[p] > _area[main[q]])) main[q] = p;
+            if (p != q && _area[p] >= Trickle && _height[p] >= 0 && (main[q] < 0 || _area[p] > _area[main[q]])) main[q] = p;
         }
         var ends = new List<int>();
         for (int o = 0; o < _count; o++) if (_order[o] is var p && Runs(p) && (!Runs(_target[p]) || main[_target[p]] != p)) ends.Add(p);
@@ -195,7 +213,7 @@ public sealed class Waterways
         {
             int lake = _lake[path[k]];
             float ground = Math.Min(Sample(_height, xs[k], zs[k]), _height[path[k]]), flow = MathF.Sqrt(_area[path[k]]);
-            now = lake > 0 ? Math.Min(now, _lakes[lake - 1].Level) : Math.Min(now, ground - 0.35f - 0.25f * flow);
+            now = lake > 0 ? Math.Min(now, _lakes[lake - 1].Level) : Math.Min(now, ground - Noise.Lerp(0.12f, 0.35f + 0.25f * flow, Noise.Smooth(10, 70, k)));
             level[k] = now = Math.Max(now, least[k]);
         }
         // A pool here, a rapid there, but no steps: the water never climbs, whatever the smoothing does.
@@ -205,15 +223,41 @@ public sealed class Waterways
         for (int k = n - 2; k >= 0; k--) even[k] = Math.Max(even[k], even[k + 1]);
 
         var bends = new List<Bend>();
+        var along = new float[n];
+        for (int k = 1; k < n; k++) along[k] = along[k - 1] + MathF.Sqrt((xs[k] - xs[k - 1]) * (xs[k] - xs[k - 1]) + (zs[k] - zs[k - 1]) * (zs[k] - zs[k - 1]));
+        bool sea = mouth <= 0;
+        float grown = 0, id = path[0] % 977;
         for (int k = 0; k < n; k++)
         {
-            float flow = MathF.Sqrt(_area[path[k]]), fall = (even[Math.Max(k - 3, 0)] - even[Math.Min(k + 3, n - 1)]) / (6 * Spacing * 1.2f);
-            float young = Noise.Smooth(-6, 10, k), steep = Noise.Smooth(0.04f, 0.4f, fall);
-            float half = Math.Max(2.3f + 4.3f * flow, 3.4f) * Noise.Lerp(1, 0.75f, steep) * Noise.Lerp(0.8f, 1, young);
-            // Wide and slow, narrow and quick.
-            half *= 1 + 0.22f * Noise.Fbm(xs[k] / 60, zs[k] / 60, 311, 2) * (1 - steep);
-            half = Math.Max(half, 3.1f);
-            bends.Add(new Bend(xs[k], zs[k], even[k], half, (0.65f + 0.6f * flow) * Noise.Lerp(1, 0.6f, steep), Math.Min(0.35f + 7 * MathF.Sqrt(Math.Max(fall, 0)), 5)));
+            float flow = MathF.Sqrt(_area[path[k]]), s = along[k], fall = (even[Math.Max(k - 3, 0)] - even[Math.Min(k + 3, n - 1)]) / (6 * Spacing * 1.2f);
+            float steep = Noise.Smooth(0.04f, 0.4f, fall), flat = 1 - Noise.Smooth(0.004f, 0.05f, fall);
+            // It starts as a trickle and gathers water on the way. What comes out of a lake is a river at once.
+            grown = _lake[path[k]] > 0 ? 1 : Math.Max(grown, Noise.Smooth(0, 1, s / 260));
+            float natural = (2.2f + 4.5f * flow) * Noise.Lerp(1, 0.75f, steep);
+            // Narrows and pools, now and then a broad stretch on flat ground.
+            float slow = Noise.Fbm(s / Math.Max(90, natural * 20), id, 311, 2) * 2.4f, quick = Noise.Fbm(s / Math.Max(26, natural * 5), id, 312, 2) * 2.4f;
+            float pool = Noise.Smooth(0.12f, 0.34f, Noise.Gradient(s / Math.Max(170, natural * 32), id + 0.5f, 313)) * flat;
+            float vary = Math.Clamp((1 + 0.38f * slow + 0.2f * quick) * (1 + 0.9f * pool) * Noise.Lerp(0.82f, 1.08f, flat), 0.5f, 2.4f);
+            vary = Noise.Lerp(1, vary, grown);
+            // It opens out where it meets the sea or a lake.
+            float open = Noise.Smooth(1, 0, (along[^1] - s) / (natural * 7));
+            vary += open * open * (sea ? 1.1f : 0.5f);
+            float half = natural * vary;
+            // Each bank has bays and points of its own.
+            float bays = Math.Max(16, natural * 3.2f), rough = 0.34f * grown * (1 - 0.6f * steep);
+            float plus = half * (1 + rough * Math.Clamp(Noise.Fbm(s / bays, id + 0.3f, 314, 2) * 2.4f, -1, 1)), minus = half * (1 + rough * Math.Clamp(Noise.Fbm(s / bays, id + 0.7f, 315, 2) * 2.4f, -1, 1));
+            // The ground has a sample every four metres, so no bed can be narrower than this. The shader draws less water in it.
+            (plus, minus) = (Math.Max(plus, 2.8f), Math.Max(minus, 2.8f));
+            float shown = Noise.Lerp(0.55f + 0.5f * flow, natural, grown) * vary * (1 + 0.35f * quick) + 7 * Noise.Smooth(0.55f, 1, grown);
+            shown += 1.2f * MathF.Exp(-(s - 1.5f) * (s - 1.5f) / 7); // the pool it wells up in
+            // Which way it bends.
+            int a = Math.Max(k - 3, 0), b = Math.Min(k + 3, n - 1);
+            float ux = xs[k] - xs[a], uz = zs[k] - zs[a], vx = xs[b] - xs[k], vz = zs[b] - zs[k];
+            float turn = (ux * vz - uz * vx) / Math.Max(MathF.Sqrt((ux * ux + uz * uz) * (vx * vx + vz * vz)), 0.01f);
+            float deep = (0.65f + 0.6f * flow) * Noise.Lerp(1, 0.6f, steep) * Math.Clamp(MathF.Sqrt(1 / vary), 0.65f, 1.4f);
+            deep = Noise.Lerp(0.22f, deep, Noise.Smooth(0.35f, 1, grown));
+            float speed = Math.Min((0.35f + 7 * MathF.Sqrt(Math.Max(fall, 0))) * Math.Clamp(1 / vary, 0.6f, 1.5f), 5);
+            bends.Add(new Bend(xs[k], zs[k], even[k], plus, minus, deep, speed, shown, s, Math.Clamp(-turn * 1.8f, -0.8f, 0.8f), Noise.Smooth(6, 10, half) * flat * (_lake[path[k]] > 0 ? 0 : 1)));
             surface.TryAdd(path[k], (xs[k], zs[k], even[k]));
         }
         _rivers.Add(new River(bends));
@@ -240,23 +284,34 @@ public sealed class Waterways
             for (int k = 0; k + 1 < river.Bends.Count; k++)
             {
                 Bend a = river.Bends[k], b = river.Bends[k + 1];
-                float dx = b.X - a.X, dz = b.Z - a.Z, length = Math.Max(MathF.Sqrt(dx * dx + dz * dz), 0.01f), reach = Valley + a.Half;
+                float dx = b.X - a.X, dz = b.Z - a.Z, length = Math.Max(MathF.Sqrt(dx * dx + dz * dz), 0.01f), reach = Valley + Math.Max(a.Plus, a.Minus);
                 int i0 = Index(Math.Min(a.X, b.X) - reach), i1 = Index(Math.Max(a.X, b.X) + reach), j0 = Index(Math.Min(a.Z, b.Z) - reach), j1 = Index(Math.Max(a.Z, b.Z) + reach);
                 for (int j = j0; j <= j1; j++)
                     for (int i = i0; i <= i1; i++)
                     {
-                        float x = At(i), z = At(j), t = Math.Clamp(((x - a.X) * dx + (z - a.Z) * dz) / (length * length), 0, 1);
-                        float ox = x - a.X - dx * t, oz = z - a.Z - dz * t, away = MathF.Sqrt(ox * ox + oz * oz), half = Noise.Lerp(a.Half, b.Half, t), edge = away - half;
+                        float x = At(i), z = At(j), ahead = ((x - a.X) * dx + (z - a.Z) * dz) / (length * length), t = Math.Clamp(ahead, 0, 1);
+                        float ox = x - a.X - dx * t, oz = z - a.Z - dz * t, away = MathF.Sqrt(ox * ox + oz * oz), side = MathF.Sign(dx * oz - dz * ox);
+                        float half = side >= 0 ? Noise.Lerp(a.Plus, b.Plus, t) : Noise.Lerp(a.Minus, b.Minus, t), edge = away - half;
                         if (edge > Valley) continue;
                         int p = j * N + i;
                         float level = Noise.Lerp(a.Level, b.Level, t);
                         if (edge > 0) cap[p] = Math.Min(cap[p], level + 0.05f + edge * (0.17f + 0.04f * edge));
+                        float shown = Noise.Lerp(a.Shown, b.Shown, t), before = k == 0 ? Math.Max(-ahead * length, 0) : 0;
+                        // A trickle does not have the banks of a river, only a strip of pebbles.
+                        float strip = Math.Max(0.95f - 0.13f * MathF.Sqrt(away * away + before * before), 0), bank = 0.97f * (1 - Noise.Smooth(0.5f, 11, edge));
+                        Gravel[p] = Math.Max(Gravel[p], Noise.Lerp(strip, bank, Noise.Smooth(1.2f, 5, shown)));
                         if (edge >= Edge[p]) continue;
                         Edge[p] = edge;
                         float speed = Noise.Lerp(a.Speed, b.Speed, t) * Math.Clamp(1.15f - away / half * 0.8f, 0.1f, 1);
                         (FlowX[p], FlowZ[p]) = (dx / length * speed, dz / length * speed);
-                        deep[p] = Noise.Lerp(a.Deep, b.Deep, t) * (1 - away * away / (half * half));
+                        float u = side * Math.Min(away / half, 1), little = 1 - Noise.Smooth(1.5f, 2.8f, shown);
+                        // Deepest at the outside of a bend; the bed of a trickle is a shallow groove.
+                        float profile = Noise.Lerp((1 - u * u) * (1 + 0.75f * u * Noise.Lerp(a.Skew, b.Skew, t)), 1 - Math.Abs(u), little);
+                        float bars = Noise.Lerp(a.Bars, b.Bars, t);
+                        if (bars > 0) profile *= 1 - 1.5f * bars * Noise.Smooth(0.08f, 0.24f, Noise.Fbm(x / 27, z / 27, 316, 2)) * (1 - Noise.Smooth(0.5f, 0.85f, Math.Abs(u)));
+                        deep[p] = Noise.Lerp(a.Deep, b.Deep, t) * profile;
                         if (edge < 8) Level[p] = level;
+                        if (edge < 8 && shown < half + 1) Narrow[p] = (side * away, Noise.Lerp(a.Along, b.Along, k == 0 && ahead < 0 ? ahead : t), shown); else Narrow.Remove(p);
                     }
             }
 
@@ -296,6 +351,17 @@ public sealed class Waterways
         });
 
         static int Index(float x) => Math.Clamp((int)MathF.Round((x + Island.Width / 2) / Spacing), 1, N - 2);
+    }
+
+    /// <summary>Metres to the edge of a trickle, whose bed is wider than its water. Null where water fills its bed or there is none.</summary>
+    public float? BesideTrickle(float x, float z)
+    {
+        float u = (x + Island.Width / 2) / Spacing, v = (z + Island.Width / 2) / Spacing;
+        int p = (int)v * N + (int)u;
+        if (!Narrow.TryGetValue(p, out var a) || !Narrow.TryGetValue(p + 1, out var b) || !Narrow.TryGetValue(p + N, out var c) || !Narrow.TryGetValue(p + N + 1, out var d)) return null;
+        float Mix(float a, float b, float c, float d) => Noise.Lerp(Noise.Lerp(a, b, u % 1), Noise.Lerp(c, d, u % 1), v % 1);
+        float shown = Mix(a.Shown, b.Shown, c.Shown, d.Shown), across = Mix(a.Across, b.Across, c.Across, d.Across), along = Math.Min(Mix(a.Along, b.Along, c.Along, d.Along), 0);
+        return shown > 2.8f ? null : MathF.Sqrt(across * across + along * along) - shown;
     }
 
     /// <summary>The surface at a point, or <see cref="None"/>.</summary>

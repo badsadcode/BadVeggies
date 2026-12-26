@@ -86,7 +86,7 @@ public sealed class Earthworks(Island wild)
             if (i == 0 || j == 0 || i == side - 1 || j == side - 1 || away >= radius) continue;
             var (freely, lowest) = room(px, pz);
             loose[p] = freely;
-            floor[p] = Math.Max(first[p] - Deepest, lowest);
+            floor[p] = Math.Min(Math.Max(first[p] - Deepest, lowest), before[p]); // it may lie lower already, and that is no reason to lift it
             float weight = share[p] = freely * (1 - Noise.Smooth(radius * 0.45f, radius, away));
             float wish = job switch
             {

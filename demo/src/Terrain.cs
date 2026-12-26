@@ -203,7 +203,7 @@ public sealed partial class Terrain : Node3D
         const int n = Island.Size;
         var data = new byte[n * n];
         for (int p = 0; p < data.Length; p++)
-            if (island.Waterways.Level[p] is > 0.04f and var level) data[p] = (byte)(Math.Clamp(0.5f + (level - island.Height[p]) * 0.8f, 0, 1) * 255);
+            if (island.Waterways.Level[p] is > 0.04f and var level) data[p] = (byte)(Math.Clamp(0.5f + (level - island.Height[p]) * 0.8f, 0, 1) * 255 * (island.Waterways.Narrow.TryGetValue(p, out var little) ? Noise.Smooth(1, 3, little.Shown) : 1));
         var image = Image.CreateFromData(n, n, false, Image.Format.R8, data);
         image.GenerateMipmaps();
         return ImageTexture.CreateFromImage(image);

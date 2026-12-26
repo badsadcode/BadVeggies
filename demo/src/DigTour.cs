@@ -227,7 +227,11 @@ public sealed class DigTour(string folder)
                         if (by != 0) steep = Math.Max(steep, Math.Max(Math.Abs(island.HeightAt(x + 0.5f, z) - island.HeightAt(x, z)), Math.Abs(island.HeightAt(x, z + 0.5f) - island.HeightAt(x, z))) * 2);
                     }
             foreach (var t in works.All)
-                foreach (var p in planting.Around(new Vector3(t.X * 16 + 8 - Island.Width / 2, 0, t.Z * 16 + 8 - Island.Width / 2), 11)) if (!p.Bush && Math.Abs(works.At(p.Transform.Origin.X, p.Transform.Origin.Z)) > 0.02f) trees++;
+                foreach (var p in planting.Around(new Vector3(t.X * 16 + 8 - Island.Width / 2, 0, t.Z * 16 + 8 - Island.Width / 2), 11)) if (!p.Bush && Math.Abs(works.At(p.Transform.Origin.X, p.Transform.Origin.Z)) > 0.02f)
+                    {
+                        trees++;
+                        GD.Print($"{p.Species.Name} at {p.Transform.Origin.X:0.0}, {p.Transform.Origin.Z:0.0} lost {works.At(p.Transform.Origin.X, p.Transform.Origin.Z):0.00} m of ground; size {p.Transform.Basis.Scale.Y:0.00}, radius {p.Species.Chopped?.Radius}, {planting.Around(p.Transform.Origin, 1).Count()} plants there, on a sample {works.At(MathF.Round(p.Transform.Origin.X * 2) / 2, MathF.Round(p.Transform.Origin.Z * 2) / 2):0.00}");
+                    }
             GD.Print($"{moved} of {tried} random strokes moved something; furthest from the first ground {most:0.00} m, steepest {steep:0.00}, squares differ by {seam * 1000:0.0} mm at their borders, {trees} trees lost their ground");
         }, Vector3.Zero, Vector3.Zero));
         return scenes;

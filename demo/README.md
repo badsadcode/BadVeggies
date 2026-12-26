@@ -58,9 +58,18 @@ All rocks are [BadRocks](https://github.com/badsadcode/BadRocks) exports, and on
 ![Rivers and lakes from the air, a mountain stream among redwoods, a lake with lilies and an evening on another](../docs/images/world-rivers.jpg)
 
 **Rivers and lakes.** `Waterways.cs` lets rain run down the finished island. Hollows that collect enough of it become lakes and ponds,
-and where enough water comes together a stream starts: 34 rivers, about 25 km, and 18 lakes and ponds. It then digs the beds, bends the rivers on gentle ground
+and where enough water comes together a stream starts: 38 rivers, about 39 km. It then digs the beds, bends the rivers on gentle ground
 and lets them end in a lake, a larger river or the sea. The village keeps its ground. The current carries ripples, foam and swimmers;
 steep stretches turn white. From more than 400 m away rivers are painted on the ground, lakes are always drawn.
+
+A river wells up in a small pool between mossy boulders, runs off as a brook a metre or two wide and grows over the next 260 m. After that its width
+keeps changing: narrows and pools, broad stretches with gravel bars on flat ground, and a wide mouth. Each bank has its own bays, and bends are
+deepest on the outside. The ground has a sample every 4 m, too coarse for a brook, so the shader draws its edge within a wider bed (`Waterways.Narrow`).
+
+**Stones in the rivers.** `RiverStones.cs` places about 5,000 stones and boulders, more of them in rapids. Each knows its own outline at the waterline.
+The shader gets the 32 nearest and works out the foam for every pixel (`river_rocks.gdshaderinc`): it hugs the stone, piles up in front and drifts away in torn threads behind.
+
+`-- --rivers list` prints every river with its widths and places to look at with `--at`.
 
 There are no waterfalls, digging does not change the water, and boats only sail on the sea.
 

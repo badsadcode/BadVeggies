@@ -94,8 +94,10 @@ public sealed class Island
         {
             float edge = Waterways.Edge[p];
             Forest[p] *= Noise.Smooth(1.5f, 6, edge);
-            Flow[p] = Math.Max(Flow[p], 0.97f * (1 - Noise.Smooth(0.5f, 11, edge)));
-            if (Waterways.Level[p] < Height[p] - 0.4f || edge < 11) return;
+            // The first trickle of a stream leaves the ground round it as it was.
+            if (Waterways.Narrow.TryGetValue(p, out var little)) Flow[p] *= Noise.Smooth(1.2f, 5, little.Shown);
+            Flow[p] = Math.Max(Flow[p], Waterways.Gravel[p]);
+            if (Waterways.Level[p] < Height[p] - (edge < 11 ? 0 : 0.4f)) return;
             Forest[p] = 0;
             Flow[p] = Math.Max(Flow[p], 0.75f);
         });

@@ -29,11 +29,14 @@ varying float share; // of the swell
 varying vec2 current;  // metres a second
 varying float lake;    // 1 in lakes
 varying vec2 tilt;     // of the whole surface, where a stream runs downhill
+varying vec3 little;   // where the bed is wider than the water: metres from its middle, from its spring, half its width
+#include "river_rocks.gdshaderinc"
 
 void vertex() {
 	world = VERTEX;
 	current = UV;
 	lake = UV2.x;
+	little = CUSTOM0.xyz;
 	tilt = -NORMAL.xz / NORMAL.y;
 }
 
@@ -115,6 +118,10 @@ void fragment() {
 #ifdef FRESH
 	// Far away the ground is too coarse for a river, and terrain.gdshader paints it instead.
 	if (lake < 0.5 && hash12(FRAGCOORD.xy) < smoothstep(380.0, 440.0, dist)) discard;
+	// A trickle on a bed that is wider than itself. The edge wanders a little.
+	float edge_noise = texture(waves, world.xz / 4.3).b - 0.5 + (texture(waves, world.zx / 1.3).b - 0.5) * 0.4;
+	float room = little.z * (1.0 + edge_noise * 0.9) - length(vec2(min(little.y - 1.2, 0.0), little.x + edge_noise * 0.8 * smoothstep(0.0, 8.0, little.y)));
+	if (room <= 0.0) discard;
 	float speed = length(current), rapid = smoothstep(1.1, 2.6, speed), moving = smoothstep(0.05, 0.4, speed);
 	vec4 small = carried(world.xz / 3.1, current / 3.1, 2.2), large = carried(world.zx / 9.0, current.yx / 9.0, 3.4);
 	// Foam is drawn out along the current.
@@ -124,7 +131,10 @@ void fragment() {
 	slope += ((small.rg - 0.5) * 0.30 + (large.gr - 0.5) * 0.35) * mix(0.0, 1.0, moving) * (0.35 + 0.9 * rapid) / (1.0 + dist / 150.0);
 	// Over stones quick water stands in waves that stay where they are.
 	slope += (texture(waves, world.xz / 5.5).rg - 0.5) * rapid * 0.8 / (1.0 + dist / 200.0);
+	float ring = 0.0, churn = 0.0;
+	if (dist < 130.0) around_rocks(world.xz, current, small.b, slope, ring, churn);
 	float bed_here = land_height(height_map, world_width, world.xz);
+	bed_here = max(bed_here, world.y - room * 0.35);
 #else
 	vec2 slope = wave_slope(world.xz) * strength + swell(world.xz).yz * share;
 	float broad = texture(waves, world.xz / 5.3 + wind_time * 0.02).b, fine = texture(waves, world.zx / 1.4 - wind_time * 0.03).b;
@@ -174,6 +184,9 @@ void fragment() {
 	vec3 bed = view_position(bent, INV_PROJECTION_MATRIX);
 	if (bed.z > VERTEX.z) { bent = SCREEN_UV; bed = view_position(bent, INV_PROJECTION_MATRIX); }
 	float path = distance(bed, VERTEX);
+#ifdef FRESH
+	path = path * smoothstep(0.0, 0.4, room) + 0.8 * smoothstep(0.0, 0.35, room) * (1.0 - smoothstep(1.5, 4.0, little.z));
+#endif
 	vec3 pass = exp(-absorption * path);
 	vec3 below = textureLod(screen, bent, 0.0).rgb * pass;
 
@@ -183,10 +196,14 @@ void fragment() {
 
 #ifdef FRESH
 	float film = world.y - bed_here;
-	float lace = lacy.b * 0.55 + small.b * 0.45, stones = texture(waves, world.xz / 6.5).b * 0.6 + texture(waves, world.zx / 17.0).b * 0.4;
-	float white = rapid * (0.35 + 0.65 * smoothstep(0.38, 0.62, stones)) + smoothstep(2.4, 4.2, speed) * 0.5;
+	float threads = carried(world.zx / 0.83, current.yx / 0.83, 1.3).b;
+	float lace = lacy.b * 0.40 + small.b * 0.25 + threads * 0.35, stones = texture(waves, world.xz / 6.5).b * 0.6 + texture(waves, world.zx / 17.0).b * 0.4;
+	float white = rapid * (0.12 + 0.55 * smoothstep(0.40, 0.62, stones)) + smoothstep(2.4, 4.2, speed) * 0.28;
 	white = max(white, (1.0 - smoothstep(0.02, 0.22, film)) * (0.12 * moving + 0.5 * rapid));
-	float foam = smoothstep(0.0, 0.34, lace - mix(0.70, 0.28, clamp(white, 0.0, 1.0))) * smoothstep(0.0, 0.3, white);
+	// Behind stones the foam is torn to threads and drifts away; right at them it is dense.
+	white = max(white, min(churn * 1.5, 0.95));
+	float foam = smoothstep(0.0, 0.20, lace - mix(0.72, 0.33, clamp(white, 0.0, 1.0))) * smoothstep(0.0, 0.3, white);
+	foam = max(foam, ring * smoothstep(0.22, 0.62, lace * 0.75 + ring * 0.42) * 0.95);
 	float thin = smoothstep(0.0, 0.05, film);
 	foam *= thin;
 #else

@@ -21,6 +21,7 @@ public sealed partial class FreshWater : Node3D
                     var up = new List<Vector3>();
                     var flow = new List<Vector2>();
                     var kind = new List<Vector2>();
+                    var little = new List<float>();
                     var corners = new List<int>();
                     var known = new Dictionary<int, int>();
                     for (int j = cz * Side; j < Math.Min((cz + 1) * Side, N - 1); j++)
@@ -41,9 +42,10 @@ public sealed partial class FreshWater : Node3D
                     arrays[(int)Mesh.ArrayType.Normal] = up.ToArray();
                     arrays[(int)Mesh.ArrayType.TexUV] = flow.ToArray();
                     arrays[(int)Mesh.ArrayType.TexUV2] = kind.ToArray();
+                    arrays[(int)Mesh.ArrayType.Custom0] = little.ToArray();
                     arrays[(int)Mesh.ArrayType.Index] = corners.ToArray();
                     var mesh = new ArrayMesh();
-                    mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+                    mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, flags: (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.RgbFloat << (int)Mesh.ArrayFormat.FormatCustom0Shift));
                     AddChild(new MeshInstance3D
                     {
                         Mesh = mesh, MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -67,6 +69,8 @@ public sealed partial class FreshWater : Node3D
                         up.Add(new Vector3(-Rise(q, 1), 1, -Rise(q, N)).Normalized());
                         flow.Add(new Vector2(ways.FlowX[q], ways.FlowZ[q]));
                         kind.Add(new Vector2(lake ? 1 : 0, 0));
+                        var (across, along, shown) = ways.Narrow.GetValueOrDefault(q, (0, 99, 40));
+                        little.AddRange([across, along, shown]);
                         return known[q] = points.Count - 1;
                     }
                 }

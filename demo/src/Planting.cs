@@ -63,7 +63,7 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
         return sorter.Finish(layer == Layer.Near ? 30 : 75);
     }
 
-    private readonly Dictionary<string, Species[]> _stones = new[] { "granite_stone", "mossy_stone", "limestone_stone", "sandstone_stone", "red_stone", "river_stone" }.ToDictionary(n => n, n => Rocks.Load(n, quality, 200))
+    private readonly Dictionary<string, Species[]> _stones = new[] { "granite_stone", "mossy_stone", "limestone_stone", "sandstone_stone", "red_stone" }.ToDictionary(n => n, n => Rocks.Load(n, quality, 200))
         .Concat(new[] { "granite_boulder", "mossy_boulder", "mossy_group", "leaning_rock", "shore_boulder", "slate_jagged", "limestone_boulder", "limestone_cluster", "basalt_boulder", "sandstone_boulder", "sandstone_group", "red_boulder" }
             .ToDictionary(n => n, n => Rocks.Load(n, quality, 450))).ToDictionary(p => p.Key, p => p.Value);
 
@@ -72,10 +72,10 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
     {
         var (i, j, x, z, h, forest, size, _, _, slope, biome, wet) = site;
         float chance = 0.012f + 0.13f * Smooth(0.5f, 1.0f, slope) + 0.08f * Smooth(0.65f, 0.9f, island.Sample(island.Flow, x, z)) + (h < 4 ? 0.03f : 0);
-        if (biome == Biome.Wetlands || Noise.Random(i, j, seed + 6) >= chance) return null;
+        if (wet || biome == Biome.Wetlands || Noise.Random(i, j, seed + 6) >= chance) return null;
         float pick = Noise.Random(i, j, seed + 30);
         // Many small ones, few large ones.
-        string name = wet ? pick < 0.75f ? "river_stone" : "shore_boulder" : h < 4 ? pick < 0.4f ? "granite_stone" : "shore_boulder"
+        string name = h < 4 ? pick < 0.4f ? "granite_stone" : "shore_boulder"
             : h > 380 ? pick < 0.45f ? "granite_stone" : pick < 0.8f ? "granite_boulder" : "slate_jagged"
             : biome switch
             {
@@ -93,9 +93,13 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
         return (rock, new Transform3D(new Basis(Vector3.Up, size * 60).Scaled(Vector3.One * scale), new Vector3(x, h - Math.Min(steep * rock.Width * 0.45f, rock.Height * 0.6f) * scale, z)));
     }
 
+    /// <summary>What lies in the rivers.</summary>
+    public RiverStones? InRivers { get; set; }
+
     /// <summary>Every loose rock within some metres of a point.</summary>
     public IEnumerable<(Species Rock, Transform3D At)> StonesAround(Vector3 point, float reach)
     {
+        foreach (var stone in InRivers?.Around(point.X, point.Z, reach) ?? []) yield return (stone.Rock, stone.At);
         foreach (var patch in Around().OfType<CellContent>().SelectMany(c => c.Patches).Where(p => _stones.Values.Any(s => s.Contains(p.Species))))
             for (int i = 0; i < patch.Count; i++)
             {
@@ -299,7 +303,7 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
                 if (village.Worn(x, z) > 0.25f + 0.4f * Noise.Random(gi, gj, seed + 25)) continue;
                 if (h is < -0.5f or > 600) continue;
                 var biome = BiomeAt(x, z, gi, gj, 15);
-                if (h < 2.4f && biome != Biome.Wetlands || island.WaterAt(x, z) is > 0 and var water && h < water + 0.15f) continue;
+                if (h < 2.4f && biome != Biome.Wetlands || island.WaterAt(x, z) is > 0 and var water && h < water + 0.15f && (island.Waterways.BesideTrickle(x, z) ?? 0) < 0.25f + 0.9f * Noise.Random(gi, gj, seed + 26)) continue;
                 var flora = _floras[biome];
                 var (sx, sz) = island.SlopeAt(x, z);
                 float slope = MathF.Sqrt(sx * sx + sz * sz), forest = island.Sample(island.Forest, x, z), flow = island.Sample(island.Flow, x, z);

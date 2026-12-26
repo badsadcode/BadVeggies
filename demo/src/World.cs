@@ -26,6 +26,7 @@ public sealed partial class World : Node3D
 	private Landmarks _landmarks = null!;
 	private Lumber _lumber = null!;
 	private Farm _farm = null!;
+	private RiverStones _riverStones = null!;
 	private Lodes _lodes = null!;
 	private Miner _miner = null!;
 	private Digger _digger = null!;
@@ -129,6 +130,9 @@ public sealed partial class World : Node3D
 
 		var lodes = _lodes = new Lodes(island.Wild, village, landmarks, Seed, Quality);
 		var planting = _planting = new Planting(island.Wild, island.Works!, village, landmarks, lodes, Seed, Quality);
+		var inRivers = planting.InRivers = _riverStones = new RiverStones(island.Wild, Seed, Quality);
+		GD.Print($"{island.Waterways.Courses.Count()} rivers, {island.Waterways.Courses.Sum(c => c[^1].Along) / 1000:0.0} km, {inRivers.Count} stones in them");
+		if (Capture.Option("--rivers") != null) inRivers.Describe(island);
 		var veins = new PlantField(GetWorld3D().Scenario, Lodes.Cell, Lodes.Range, lodes.Grow);
 		AddChild(_miner = new Miner(island, lodes, veins, _explorer));
 		var stones = _explorer.Stones = new Stones(planting, landmarks, _miner);
@@ -146,6 +150,7 @@ public sealed partial class World : Node3D
 			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true, pickings: _pickings),
 			new PlantField(scenario, Landmarks.Cell, 9000, landmarks.Grow),
 			veins,
+			new PlantField(scenario, RiverStones.Cell, RiverStones.Range, inRivers.Grow),
 		];
 		AddChild(_lumber = new Lumber(island, planting, _pickings, _fields[3..], _explorer, _terrain.HeightMap));
 		AddChild(_digger = new Digger(island, village, planting, landmarks, _miner, _lumber, _explorer));
@@ -160,6 +165,7 @@ public sealed partial class World : Node3D
 			_fields[0].Reshape(change, Gone);
 			_fields[1].Reshape(change, Gone);
 			_fields[3].Reshape(change, (_, _) => false);
+			_fields[^1].Reshape(change, (_, _) => false);
 			_lumber.Reshape(change);
 			_miner.Reshape(change);
 			stones.Refresh();
@@ -216,6 +222,7 @@ public sealed partial class World : Node3D
 		_freshMaterial.SetShaderParameter("water_light", _atmosphere.WaterLight);
 		var viewer = _explorer.GlobalPosition;
 		RenderingServer.GlobalShaderParameterSet("viewer", viewer);
+		_riverStones.Tell(_freshMaterial, viewer);
 		_terrain.Update(viewer);
 		_village.Update(viewer, step);
 		_homes.Update(viewer, step);
