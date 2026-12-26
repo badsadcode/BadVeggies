@@ -64,7 +64,7 @@ public sealed class Places(Island island, Settlement village, Homes homes)
         if (place[0] == '@') return Numbers(place[1..]) is var v ? Outside(v[0], v[1], Mathf.DegToRad(v[2])) : null!;
         var (what, use) = Seat(place);
         var (kind, number) = Split(what);
-        return By(village.About[kind], village.Objects[kind][number], use, -1);
+        return By(village.About(kind, number), village.Objects[kind][number], use, -1);
 
         Spot Outside(float x, float z, float yaw) => new(new Vector3(x, island.HeightAt(x, z), z), yaw, -1, doing);
 

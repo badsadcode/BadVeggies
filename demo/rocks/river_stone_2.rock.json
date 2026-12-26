@@ -1,0 +1,89 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "cobble",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.1747,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "river_stone_2.glb",
+      "triangles": 110,
+      "skins": {},
+      "error": 0.0096,
+      "until": 16.5857
+    },
+    {
+      "model": "river_stone_2_lod1.glb",
+      "triangles": 40,
+      "skins": {},
+      "error": 0.0294,
+      "until": 42.6841
+    },
+    {
+      "model": "river_stone_2_lod2.glb",
+      "triangles": 14,
+      "skins": {},
+      "error": 0.0815,
+      "until": 217.1755
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.4067,
+      -0.1511,
+      -0.3016
+    ],
+    "max": [
+      0.4022,
+      0.3513,
+      0.2989
+    ]
+  },
+  "recipe": {
+    "name": "river_stone 2",
+    "kind": "cobble",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 2,
+    "width": 0.8,
+    "height": 0.35,
+    "depth": 0.6,
+    "slope": 20,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0,
+    "layerHeight": 0.11,
+    "tilt": 4,
+    "fractures": 0,
+    "blockSize": 0.14,
+    "chips": 0,
+    "rounding": 0.95,
+    "roughness": 0.25,
+    "pits": 0,
+    "moss": 0,
+    "lichen": 0,
+    "snow": 0,
+    "wet": 0.4,
+    "tide": 0,
+    "colors": 0.6,
+    "color": "",
+    "budget": 110
+  },
+  "collision": {
+    "model": "river_stone_2_collision.glb",
+    "shape": "convex",
+    "triangles": 60
+  }
+}

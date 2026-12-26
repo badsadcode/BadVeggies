@@ -3,7 +3,8 @@ using Godot;
 namespace BadVeggies.World;
 
 /// <summary>One drawable level: shown between two distances, for a plant at scale 1.</summary>
-public sealed record Level(Mesh Mesh, Material Material, float From, float To, RenderingServer.ShadowCastingSetting Shadow);
+/// <param name="Material">For the whole mesh, or null if its surfaces have their own.</param>
+public sealed record Level(Mesh Mesh, Material? Material, float From, float To, RenderingServer.ShadowCastingSetting Shadow);
 
 /// <summary>Something that can be planted many times.</summary>
 /// <param name="Range">Beyond this many metres none are drawn; infinity for always.</param>

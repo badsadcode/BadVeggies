@@ -1,0 +1,93 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "dolmen",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.4499,
+    "fitsSlope": 10
+  },
+  "levels": [
+    {
+      "model": "dolmen.glb",
+      "triangles": 357,
+      "skins": {
+        "moss": 109
+      },
+      "error": 0.0133,
+      "until": 48.4603
+    },
+    {
+      "model": "dolmen_lod1.glb",
+      "triangles": 153,
+      "skins": {
+        "moss": 52
+      },
+      "error": 0.1679,
+      "until": 179.1407
+    },
+    {
+      "model": "dolmen_lod2.glb",
+      "triangles": 69,
+      "skins": {},
+      "error": 0.6475,
+      "until": 1183.3081
+    }
+  ],
+  "bounds": {
+    "min": [
+      -2.111,
+      -0.5619,
+      -1.5113
+    ],
+    "max": [
+      2.1096,
+      2.9112,
+      1.5109
+    ]
+  },
+  "recipe": {
+    "name": "dolmen",
+    "kind": "dolmen",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 1,
+    "width": 4.2,
+    "height": 2.9,
+    "depth": 3,
+    "slope": 10,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.9,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 1.2,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.4,
+    "lichen": 0.4,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 280
+  },
+  "collision": {
+    "model": "dolmen_collision.glb",
+    "shape": "surface",
+    "triangles": 150
+  }
+}

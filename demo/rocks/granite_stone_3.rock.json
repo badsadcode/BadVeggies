@@ -1,0 +1,89 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "boulder",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.3056,
+    "fitsSlope": 30
+  },
+  "levels": [
+    {
+      "model": "granite_stone_3.glb",
+      "triangles": 130,
+      "skins": {},
+      "error": 0.0092,
+      "until": 11.5099
+    },
+    {
+      "model": "granite_stone_3_lod1.glb",
+      "triangles": 48,
+      "skins": {},
+      "error": 0.0158,
+      "until": 29.059
+    },
+    {
+      "model": "granite_stone_3_lod2.glb",
+      "triangles": 14,
+      "skins": {},
+      "error": 0.0452,
+      "until": 273.4206
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.4522,
+      -0.2477,
+      -0.3764
+    ],
+    "max": [
+      0.4518,
+      0.498,
+      0.3799
+    ]
+  },
+  "recipe": {
+    "name": "granite_stone 3",
+    "kind": "boulder",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 23,
+    "width": 0.9,
+    "height": 0.5,
+    "depth": 0.75,
+    "slope": 30,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.54,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 0.72,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0,
+    "lichen": 0.3,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 130
+  },
+  "collision": {
+    "model": "granite_stone_3_collision.glb",
+    "shape": "convex",
+    "triangles": 60
+  }
+}

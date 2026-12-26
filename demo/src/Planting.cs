@@ -11,7 +11,7 @@ public sealed record Standing(Species Species, Transform3D Transform, (int, int)
 /// Decides what grows where. Every answer depends only on the position, so cells can be built in any order, on any
 /// thread, and thrown away and rebuilt at will: nothing about hundreds of thousands of trees has to be stored.
 /// </summary>
-public sealed class Planting(Island island, Settlement village, uint seed, float quality)
+public sealed class Planting(Island island, Settlement village, Landmarks landmarks, uint seed, float quality)
 {
     public const float TreeCell = 64, GiantCell = 128, FarCell = 256, GroundCell = 32;
     public const float GroundRange = 130;
@@ -29,7 +29,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
     /// <summary>One of each forest tree.</summary>
     public IEnumerable<Species> TreeSpecies => _floras.Values.SelectMany(f => f.Low).Distinct();
 
-    public CellContent? Trees(int cx, int cz, float cellSize, Layer layer, IReadOnlyList<Species>? rocks = null)
+    public CellContent? Trees(int cx, int cz, float cellSize, Layer layer)
     {
         var sorter = new Sorter();
         // The grid is shared by all cell sizes, so the far forest is made of exactly the same trees.
@@ -54,18 +54,59 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
                 var up = new Vector3(-sx, 1.5f, -sz).Normalized();
                 if (!wet && h is > 2 and < 560 && slope < 0.6f && Noise.Random(i, j, seed + 9) < 0.004f + 0.035f * Smooth(0.2f, 0.7f, forest))
                     sorter.Add(Flora.Choose(_floras[biome].Fallen, size * 31 % 1), x, h - 0.06f, z, Lerp(0.75f, 1.3f, size), size * 60, up);
-                else if (rocks != null)
-                {
-                    float chance = 0.004f + 0.10f * Smooth(0.5f, 1.0f, slope) + 0.05f * Smooth(0.65f, 0.9f, island.Sample(island.Flow, x, z)) + (h < 4 ? 0.02f : 0);
-                    if (biome != Biome.Wetlands && Noise.Random(i, j, seed + 6) < chance)
-                    {
-                        // The steeper the ground, the deeper it sits, or its downhill side would hang in the air.
-                        float big = 0.35f + 2.6f * MathF.Pow(size, 5) + size * 0.7f;
-                        sorter.Add(rocks[(int)(size * 97) % rocks.Count], x, h - 0.2f - big * 0.4f * Math.Min(slope, 2.5f), z, big, size * 60, up);
-                    }
-                }
+                else if (StoneOn(site) is { } stone) sorter.Add(stone.Rock, stone.At);
             }
         return sorter.Finish(layer == Layer.Near ? 30 : 75);
+    }
+
+    private readonly Dictionary<string, Species[]> _stones = new[] { "granite_stone", "mossy_stone", "limestone_stone", "sandstone_stone", "red_stone", "river_stone" }.ToDictionary(n => n, n => Rocks.Load(n, quality, 200))
+        .Concat(new[] { "granite_boulder", "mossy_boulder", "mossy_group", "leaning_rock", "shore_boulder", "slate_jagged", "limestone_boulder", "limestone_cluster", "basalt_boulder", "sandstone_boulder", "sandstone_group", "red_boulder" }
+            .ToDictionary(n => n, n => Rocks.Load(n, quality, 450))).ToDictionary(p => p.Key, p => p.Value);
+
+    /// <summary>The loose rock on a spot where nothing grows, if any.</summary>
+    private (Species Rock, Transform3D At)? StoneOn(in Site site)
+    {
+        var (i, j, x, z, h, forest, size, _, _, slope, biome, wet) = site;
+        float chance = 0.012f + 0.13f * Smooth(0.5f, 1.0f, slope) + 0.08f * Smooth(0.65f, 0.9f, island.Sample(island.Flow, x, z)) + (h < 4 ? 0.03f : 0);
+        if (biome == Biome.Wetlands || Noise.Random(i, j, seed + 6) >= chance) return null;
+        float pick = Noise.Random(i, j, seed + 30);
+        // Many small ones, few large ones.
+        string name = wet ? pick < 0.75f ? "river_stone" : "shore_boulder" : h < 4 ? pick < 0.4f ? "granite_stone" : "shore_boulder"
+            : h > 380 ? pick < 0.45f ? "granite_stone" : pick < 0.8f ? "granite_boulder" : "slate_jagged"
+            : biome switch
+            {
+                Biome.Poland when forest < 0.25f => pick < 0.6f ? "granite_stone" : pick < 0.96f ? "granite_boulder" : "leaning_rock",
+                Biome.Poland => pick < 0.55f ? "mossy_stone" : pick < 0.88f ? "mossy_boulder" : "mossy_group",
+                Biome.Redwoods => pick < 0.5f ? "mossy_stone" : pick < 0.7f ? "mossy_boulder" : pick < 0.92f ? "basalt_boulder" : "mossy_group",
+                Biome.Rainforest or Biome.Orient => pick < 0.55f ? "limestone_stone" : pick < 0.88f ? "limestone_boulder" : "limestone_cluster",
+                Biome.Outback => pick < 0.6f ? "red_stone" : "red_boulder",
+                _ => pick < 0.55f ? "sandstone_stone" : pick < 0.88f ? "sandstone_boulder" : "sandstone_group",
+            };
+        var kinds = _stones[name];
+        var rock = kinds[(int)(size * 97) % kinds.Length];
+        float scale = Lerp(0.65f, Species.LargestScale, size * size), steep = Math.Max(slope - Rocks.Body(rock).Slope * 0.8f, 0);
+        // On ground steeper than it was made for it sits deeper, or its downhill side would hang in the air.
+        return (rock, new Transform3D(new Basis(Vector3.Up, size * 60).Scaled(Vector3.One * scale), new Vector3(x, h - Math.Min(steep * rock.Width * 0.45f, rock.Height * 0.6f) * scale, z)));
+    }
+
+    /// <summary>Every loose rock within some metres of a point.</summary>
+    public IEnumerable<(Species Rock, Transform3D At)> StonesAround(Vector3 point, float reach)
+    {
+        foreach (var patch in Around().OfType<CellContent>().SelectMany(c => c.Patches).Where(p => _stones.Values.Any(s => s.Contains(p.Species))))
+            for (int i = 0; i < patch.Count; i++)
+            {
+                float[] t = patch.Transforms;
+                int k = i * 12;
+                if (new Vector2(t[k + 3] - point.X, t[k + 11] - point.Z).Length() > reach) continue;
+                yield return (patch.Species, new Transform3D(new Vector3(t[k], t[k + 4], t[k + 8]), new Vector3(t[k + 1], t[k + 5], t[k + 9]), new Vector3(t[k + 2], t[k + 6], t[k + 10]), new Vector3(t[k + 3], t[k + 7], t[k + 11])));
+            }
+
+        IEnumerable<CellContent?> Around()
+        {
+            const float cell = TreeSpacing * 2;
+            for (int z = Mathf.FloorToInt((point.Z - reach) / cell) - 1; z <= (point.Z + reach) / cell; z++)
+                for (int x = Mathf.FloorToInt((point.X - reach) / cell) - 1; x <= (point.X + reach) / cell; x++) yield return Trees(x, z, cell, Layer.Near);
+        }
     }
 
     /// <summary>One spot of the grid that all trees and bushes stand on.</summary>
@@ -76,7 +117,7 @@ public sealed class Planting(Island island, Settlement village, uint seed, float
         float x = (i + Noise.Random(i, j, seed) * 0.85f) * TreeSpacing, z = (j + Noise.Random(i, j, seed + 1) * 0.85f) * TreeSpacing;
         if (Math.Abs(x) > Island.Width / 2 - 8 || Math.Abs(z) > Island.Width / 2 - 8) return null;
         float h = island.HeightAt(x, z);
-        if (h < -0.8f || village.Cleared(x, z) > Noise.Random(i, j, seed + 14) * 0.9f + 0.02f) return null;
+        if (h < -0.8f || landmarks.Covers(x, z) || village.Cleared(x, z) > Noise.Random(i, j, seed + 14) * 0.9f + 0.02f) return null;
         var biome = BiomeAt(x, z, i, j, 60);
         if (h < 1.5f && biome != Biome.Wetlands) return null;
         var (sx, sz) = island.SlopeAt(x, z);

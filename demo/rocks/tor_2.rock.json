@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "tor",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 2.5836,
+    "fitsSlope": 22
+  },
+  "levels": [
+    {
+      "model": "tor_2.glb",
+      "triangles": 999,
+      "skins": {
+        "moss": 99
+      },
+      "error": 0.069,
+      "until": 178.7972
+    },
+    {
+      "model": "tor_2_lod1.glb",
+      "triangles": 366,
+      "skins": {
+        "moss": 32
+      },
+      "error": 0.1664,
+      "until": 319.2225
+    },
+    {
+      "model": "tor_2_lod2.glb",
+      "triangles": 124,
+      "skins": {},
+      "error": 0.4998,
+      "until": 571.0556
+    },
+    {
+      "model": "tor_2_lod3.glb",
+      "triangles": 46,
+      "skins": {},
+      "error": 0.9967,
+      "until": 2864.3264
+    }
+  ],
+  "bounds": {
+    "min": [
+      -4.5016,
+      -2.5688,
+      -3.4843
+    ],
+    "max": [
+      4.5163,
+      7.0049,
+      3.4903
+    ]
+  },
+  "recipe": {
+    "name": "tor 2",
+    "kind": "tor",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 2,
+    "width": 9,
+    "height": 7,
+    "depth": 7,
+    "slope": 22,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 1.23,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 1.64,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.15,
+    "lichen": 0.4,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 900
+  },
+  "collision": {
+    "model": "tor_2_collision.glb",
+    "shape": "surface",
+    "triangles": 900
+  }
+}

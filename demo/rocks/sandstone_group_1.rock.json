@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "boulder_group",
+    "type": "sandstone",
+    "style": "stylized",
+    "buried": 0.9541,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "sandstone_group_1.glb",
+      "triangles": 468,
+      "skins": {
+        "moss": 123
+      },
+      "error": 0.0637,
+      "until": 16.3403
+    },
+    {
+      "model": "sandstone_group_1_lod1.glb",
+      "triangles": 393,
+      "skins": {
+        "moss": 107
+      },
+      "error": 0.0637,
+      "until": 107.772
+    },
+    {
+      "model": "sandstone_group_1_lod2.glb",
+      "triangles": 110,
+      "skins": {},
+      "error": 0.3934,
+      "until": 150.8808
+    },
+    {
+      "model": "sandstone_group_1_lod3.glb",
+      "triangles": 55,
+      "skins": {},
+      "error": 0.5381,
+      "until": 1276.6155
+    }
+  ],
+  "bounds": {
+    "min": [
+      -2.3917,
+      -1.1119,
+      -1.7996
+    ],
+    "max": [
+      2.2989,
+      2.3715,
+      1.8003
+    ]
+  },
+  "recipe": {
+    "name": "sandstone_group 1",
+    "kind": "boulder_group",
+    "rock": "sandstone",
+    "style": "stylized",
+    "seed": 1,
+    "width": 4.6,
+    "height": 2.2,
+    "depth": 3.6,
+    "slope": 20,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.7,
+    "layerHeight": 0.3,
+    "tilt": 4,
+    "fractures": 0.3,
+    "blockSize": 1.2,
+    "chips": 0.2,
+    "rounding": 0.6,
+    "roughness": 0.3,
+    "pits": 0.2,
+    "moss": 0.3,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 800
+  },
+  "collision": {
+    "model": "sandstone_group_1_collision.glb",
+    "shape": "surface",
+    "triangles": 462
+  }
+}

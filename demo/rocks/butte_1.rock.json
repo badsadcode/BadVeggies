@@ -1,0 +1,96 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "butte",
+    "type": "sandstone",
+    "style": "stylized",
+    "buried": 7.1256,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "butte_1.glb",
+      "triangles": 1080,
+      "skins": {},
+      "error": 0.1677,
+      "until": 219.3172
+    },
+    {
+      "model": "butte_1_lod1.glb",
+      "triangles": 402,
+      "skins": {},
+      "error": 0.3881,
+      "until": 527.0248
+    },
+    {
+      "model": "butte_1_lod2.glb",
+      "triangles": 150,
+      "skins": {},
+      "error": 0.8155,
+      "until": 985.7796
+    },
+    {
+      "model": "butte_1_lod3.glb",
+      "triangles": 56,
+      "skins": {},
+      "error": 1.9223,
+      "until": 11036.022
+    }
+  ],
+  "bounds": {
+    "min": [
+      -18.0445,
+      -7.1275,
+      -15.0702
+    ],
+    "max": [
+      17.9505,
+      26.0334,
+      14.8483
+    ]
+  },
+  "recipe": {
+    "name": "butte 1",
+    "kind": "butte",
+    "rock": "sandstone",
+    "style": "stylized",
+    "seed": 1,
+    "width": 36,
+    "height": 26,
+    "depth": 30,
+    "slope": 20,
+    "taper": 0.45,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.21000001,
+    "layerHeight": 4,
+    "tilt": 1,
+    "fractures": 0.3,
+    "blockSize": 5.11,
+    "chips": 0.35,
+    "rounding": 0.6,
+    "roughness": 0.3,
+    "pits": 0.2,
+    "moss": 0,
+    "lichen": 0,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 1080
+  },
+  "collision": {
+    "model": "butte_1_collision.glb",
+    "shape": "surface",
+    "triangles": 1080
+  }
+}

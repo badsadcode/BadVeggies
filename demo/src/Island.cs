@@ -69,6 +69,9 @@ public sealed class Island
     /// <summary>How deep the water is; negative is how far above it the ground rises.</summary>
     public float DepthAt(float x, float z) => WaterAt(x, z) - HeightAt(x, z);
 
+    /// <summary>Whether a rock stands in the way of a boat.</summary>
+    public Func<float, float, bool> Blocked { get; set; } = (_, _) => false;
+
     /// <summary>The current of a river, metres a second along x and z.</summary>
     public (float X, float Z) CurrentAt(float x, float z) => WaterAt(x, z) > 0 ? (Sample(Waterways.FlowX, x, z), Sample(Waterways.FlowZ, x, z)) : (0, 0);
 

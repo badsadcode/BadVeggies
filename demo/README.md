@@ -38,6 +38,16 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 Mountain forests, dead trees and fallen logs are in all of them. To plant something else, add its recipe, run
 `make-plants.ps1` and name it in `Flora.cs`. A recipe's `Name` has to match its file name.
 
+## The rocks
+
+All rocks are [BadRocks](https://github.com/badsadcode/BadRocks) exports, and only files are used. `make-rocks.ps1` makes them from `rocks/rocks.batch.json`.
+
+- **Loose rocks** follow the ground: granite around the inlet, with moss in the woods, sandstone in the dry west, red in the outback, limestone in the south, slate and granite on the mountains, rounded stones in rivers and on beaches. `Planting.cs` places them.
+- **Landmarks** are a few hundred large ones that `Landmarks.cs` places at the start: arches, hoodoos and buttes in the desert, granite domes in the savanna, karst towers in the rainforest, stone circles and tors in the meadows, sea stacks off the coast. Trees, animals and boats keep clear of them.
+- You can bump into every rock, and climb those that are not too steep. The body for that comes with the export.
+
+`-- --shots <folder> --rocks walk` lists all landmarks and sends somebody at each of them from eight sides, to see whether a rock lets them in.
+
 ## The water
 
 ![Lilies on a pond, the loch shore, a coral reef and a kelp forest](../docs/images/world-water.jpg)
@@ -93,7 +103,7 @@ If the island itself changes, `land.r32` has to be cut anew, and the game says s
 Every building but the windmill can be walked into: homes, barns, tavern, smithy and chapel, 37 rooms in all.
 
 - **Models.** BadVillages exports a second model with rooms for each building (`_inside.glb`). It stands in for the closed one within 34 m, so houses further away cost what they did before.
-- **Furniture.** It follows the Slavic style of the village, with cupboards and chests painted with flowers.
+- **Furniture.** BadVillages says what stands where, and [BadProps](https://github.com/badsadcode/BadProps) makes a piece for each place, in the colours of the village. `make-props.ps1` does that after `make-village.ps1`; barrels, carts, haystacks and the like in the yards come from there too. A place without a file in `props` keeps the piece that came with the house, such as the chests and cupboards painted with flowers.
 - **Walls.** `Solids.cs` stops you at the real triangles, without the physics engine. Furniture counts as boxes. Knee-high steps are climbed.
 - **Light.** The sky would light a closed room as if it had no roof. At the start, `Interior.cs` sends rays through each building and stores in a small 3D texture how much daylight comes in with the door shut and open, and how far the fires shine. It takes about two seconds. The amounts are raised a lot, since real rooms with such windows are nearly black. No lamps, no extra shadow maps.
 - **Eyes.** The exposure rises when you step inside, so the view through the window gets brighter too.

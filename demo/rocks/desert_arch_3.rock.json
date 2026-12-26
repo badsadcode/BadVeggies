@@ -1,0 +1,96 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "arch",
+    "type": "sandstone",
+    "style": "stylized",
+    "buried": 4.374,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "desert_arch_3.glb",
+      "triangles": 780,
+      "skins": {},
+      "error": 0.1367,
+      "until": 185.4678
+    },
+    {
+      "model": "desert_arch_3_lod1.glb",
+      "triangles": 290,
+      "skins": {},
+      "error": 0.2613,
+      "until": 282.8803
+    },
+    {
+      "model": "desert_arch_3_lod2.glb",
+      "triangles": 108,
+      "skins": {},
+      "error": 0.5053,
+      "until": 577.0471
+    },
+    {
+      "model": "desert_arch_3_lod3.glb",
+      "triangles": 40,
+      "skins": {},
+      "error": 1.0393,
+      "until": 5754.3096
+    }
+  ],
+  "bounds": {
+    "min": [
+      -11.0026,
+      -4.2945,
+      -3.0672
+    ],
+    "max": [
+      11.0454,
+      14.9883,
+      3.0265
+    ]
+  },
+  "recipe": {
+    "name": "desert_arch 3",
+    "kind": "arch",
+    "rock": "sandstone",
+    "style": "stylized",
+    "seed": 3,
+    "width": 22,
+    "height": 15,
+    "depth": 6,
+    "slope": 20,
+    "taper": 0.35,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.7,
+    "layerHeight": 0.58,
+    "tilt": 4,
+    "fractures": 0.3,
+    "blockSize": 2.33,
+    "chips": 0.2,
+    "rounding": 0.6,
+    "roughness": 0.3,
+    "pits": 0.2,
+    "moss": 0,
+    "lichen": 0.15,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 780
+  },
+  "collision": {
+    "model": "desert_arch_3_collision.glb",
+    "shape": "surface",
+    "triangles": 780
+  }
+}

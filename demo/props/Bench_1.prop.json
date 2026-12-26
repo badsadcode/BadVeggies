@@ -1,0 +1,93 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "bench",
+    "size": [
+      1.6,
+      0.495,
+      0.36
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 1,
+    "use": [
+      {
+        "kind": "sit",
+        "at": [
+          -0.376,
+          0.495,
+          0
+        ],
+        "facing": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "kind": "sit",
+        "at": [
+          0.376,
+          0.495,
+          0
+        ],
+        "facing": [
+          0,
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.8,
+      0,
+      -0.18
+    ],
+    "max": [
+      0.8,
+      0.495,
+      0.18
+    ]
+  },
+  "levels": [
+    {
+      "model": "Bench_1.glb",
+      "triangles": 96,
+      "until": 10.2784
+    },
+    {
+      "model": "Bench_1_lod1.glb",
+      "triangles": 56,
+      "until": 34.2615
+    },
+    {
+      "model": "Bench_1_lod2.glb",
+      "triangles": 40,
+      "until": 222.6997
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "Bench_1",
+    "type": "bench",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      1.6,
+      0.495,
+      0.36
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 1,
+    "settings": {
+      "wood": "pine"
+    }
+  }
+}

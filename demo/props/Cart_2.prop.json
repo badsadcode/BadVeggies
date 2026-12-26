@@ -1,0 +1,88 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "cart",
+    "size": [
+      1.68,
+      1.346,
+      5.0307
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 2
+  },
+  "bounds": {
+    "min": [
+      -0.84,
+      0.012,
+      -1.2413
+    ],
+    "max": [
+      0.84,
+      1.346,
+      2.5119
+    ]
+  },
+  "levels": [
+    {
+      "model": "Cart_2.glb",
+      "triangles": 618,
+      "until": 32.8316
+    },
+    {
+      "model": "Cart_2_lod1.glb",
+      "triangles": 405,
+      "until": 109.4387
+    },
+    {
+      "model": "Cart_2_lod2.glb",
+      "triangles": 191,
+      "until": 711.3514
+    }
+  ],
+  "parts": {
+    "wheel_left": {
+      "kind": "turn",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "max": 360,
+      "rest": 0
+    },
+    "wheel_right": {
+      "kind": "turn",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "max": 360,
+      "rest": 0
+    }
+  },
+  "recipe": {
+    "format": "badprops-1",
+    "name": "Cart_2",
+    "type": "cart",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      1.68,
+      1.346,
+      5.0307
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 2,
+    "settings": {
+      "load": "hay",
+      "wood": "oak"
+    }
+  }
+}

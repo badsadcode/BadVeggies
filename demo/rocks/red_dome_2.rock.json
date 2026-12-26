@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "inselberg",
+    "type": "sandstone",
+    "style": "stylized",
+    "buried": 5.934,
+    "fitsSlope": 16
+  },
+  "levels": [
+    {
+      "model": "red_dome_2.glb",
+      "triangles": 678,
+      "skins": {
+        "moss": 18
+      },
+      "error": 0.1312,
+      "until": 185.5259
+    },
+    {
+      "model": "red_dome_2_lod1.glb",
+      "triangles": 262,
+      "skins": {
+        "moss": 16
+      },
+      "error": 0.2642,
+      "until": 376.7676
+    },
+    {
+      "model": "red_dome_2_lod2.glb",
+      "triangles": 90,
+      "skins": {},
+      "error": 0.6498,
+      "until": 853.2878
+    },
+    {
+      "model": "red_dome_2_lod3.glb",
+      "triangles": 34,
+      "skins": {},
+      "error": 1.3035,
+      "until": 10777.08
+    }
+  ],
+  "bounds": {
+    "min": [
+      -19.0723,
+      -5.9566,
+      -15.955
+    ],
+    "max": [
+      18.9681,
+      20.049,
+      16.1238
+    ]
+  },
+  "recipe": {
+    "name": "red_dome 2",
+    "kind": "inselberg",
+    "rock": "sandstone",
+    "style": "stylized",
+    "seed": 6,
+    "width": 38,
+    "height": 20,
+    "depth": 32,
+    "slope": 16,
+    "taper": 0.4,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.2,
+    "layerHeight": 1.28,
+    "tilt": 4,
+    "fractures": 0.25,
+    "blockSize": 5.11,
+    "chips": 0.15,
+    "rounding": 0.85,
+    "roughness": 0.15,
+    "pits": 0.2,
+    "moss": 0.15,
+    "lichen": 0.35,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.8,
+    "color": "#a4532f",
+    "budget": 660
+  },
+  "collision": {
+    "model": "red_dome_2_collision.glb",
+    "shape": "surface",
+    "triangles": 660
+  }
+}

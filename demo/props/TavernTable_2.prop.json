@@ -1,0 +1,147 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "table_set",
+    "size": [
+      1.6,
+      0.99,
+      1.68
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 2,
+    "use": [
+      {
+        "kind": "sit",
+        "at": [
+          0.36,
+          0.456,
+          0.69
+        ],
+        "facing": [
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "kind": "sit",
+        "at": [
+          -0.36,
+          0.456,
+          0.69
+        ],
+        "facing": [
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "kind": "sit",
+        "at": [
+          -0.36,
+          0.456,
+          -0.69
+        ],
+        "facing": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "kind": "sit",
+        "at": [
+          0.36,
+          0.456,
+          -0.69
+        ],
+        "facing": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "kind": "light",
+        "at": [
+          0,
+          0.92,
+          -0.0988
+        ],
+        "color": [
+          1,
+          0.62,
+          0.27
+        ],
+        "range": 3
+      }
+    ],
+    "holds": [
+      {
+        "at": [
+          0,
+          0.76,
+          0
+        ],
+        "size": [
+          1.6,
+          0.8232
+        ],
+        "clear": 1
+      }
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.8,
+      0,
+      -0.84
+    ],
+    "max": [
+      0.8,
+      0.9715,
+      0.84
+    ]
+  },
+  "levels": [
+    {
+      "model": "TavernTable_2.glb",
+      "triangles": 910,
+      "until": 15.1344
+    },
+    {
+      "model": "TavernTable_2_lod1.glb",
+      "triangles": 323,
+      "until": 50.448
+    },
+    {
+      "model": "TavernTable_2_lod2.glb",
+      "triangles": 72,
+      "until": 327.912
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "TavernTable_2",
+    "type": "table_set",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      1.6,
+      0.99,
+      1.68
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 2,
+    "settings": {
+      "wood": "oak"
+    }
+  }
+}

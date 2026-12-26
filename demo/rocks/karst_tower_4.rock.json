@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "karst_tower",
+    "type": "limestone",
+    "style": "stylized",
+    "buried": 5.9463,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "karst_tower_4.glb",
+      "triangles": 2099,
+      "skins": {
+        "moss": 1019
+      },
+      "error": 0.3101,
+      "until": 465.6366
+    },
+    {
+      "model": "karst_tower_4_lod1.glb",
+      "triangles": 787,
+      "skins": {
+        "moss": 385
+      },
+      "error": 0.7038,
+      "until": 833.9902
+    },
+    {
+      "model": "karst_tower_4_lod2.glb",
+      "triangles": 150,
+      "skins": {},
+      "error": 1.4854,
+      "until": 3216.506
+    },
+    {
+      "model": "karst_tower_4_lod3.glb",
+      "triangles": 60,
+      "skins": {},
+      "error": 6.2722,
+      "until": 11388.901
+    }
+  ],
+  "bounds": {
+    "min": [
+      -15.1814,
+      -5.8165,
+      -13.1313
+    ],
+    "max": [
+      15.2217,
+      38.0783,
+      12.8834
+    ]
+  },
+  "recipe": {
+    "name": "karst_tower 4",
+    "kind": "karst_tower",
+    "rock": "limestone",
+    "style": "stylized",
+    "seed": 4,
+    "width": 30,
+    "height": 38,
+    "depth": 26,
+    "slope": 20,
+    "taper": 0.4,
+    "opening": 0.6,
+    "undercut": 0.4,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.4,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.135,
+    "layerHeight": 3.5,
+    "tilt": 4,
+    "fractures": 0.6,
+    "blockSize": 3.43,
+    "chips": 0.25,
+    "rounding": 0.35,
+    "roughness": 0.45,
+    "pits": 0.25,
+    "moss": 0.9,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 1080
+  },
+  "collision": {
+    "model": "karst_tower_4_collision.glb",
+    "shape": "surface",
+    "triangles": 1080
+  }
+}

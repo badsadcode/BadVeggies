@@ -29,6 +29,8 @@ public sealed partial class Explorer : Camera3D
 
     /// <summary>Boats, once there are any.</summary>
     public Fleet? Fleet { get; set; }
+    /// <summary>Rocks, once there are any.</summary>
+    public Stones? Stones { get; set; }
     /// <summary>How high the feet of a swimmer are.</summary>
     public const float Afloat = -1.45f;
     public Vector3 Feet => Position + Vector3.Up * (_lag - EyeHeight);
@@ -122,6 +124,7 @@ public sealed partial class Explorer : Camera3D
         for (int i = 0; i < steps; i++)
         {
             var next = _homes.PushOut(_village.KeepOut(Crowd(feet + move / steps)));
+            if (Stones != null) next = Stones.PushOut(feet, next);
             if (Fleet != null) next = Fleet.PushOut(next, !_leaping);
             feet = next;
             if (Grounded && fall <= 0) feet.Y = Settle(feet);
@@ -129,7 +132,7 @@ public sealed partial class Explorer : Camera3D
         if (Grounded && fall <= 0) _lag = Math.Clamp(_lag + feet.Y - start.Y, -0.45f, 0.45f);
         else
         {
-            float rise = fall * delta, room = Math.Min(_homes.Headroom(feet + Vector3.Up * 0.5f), Fleet?.Headroom(feet + Vector3.Up * 0.5f) ?? 99) + 0.5f - Solids.Tall;
+            float rise = fall * delta, room = Math.Min(Math.Min(_homes.Headroom(feet + Vector3.Up * 0.5f), Stones?.Headroom(feet + Vector3.Up * 0.5f) ?? 99), Fleet?.Headroom(feet + Vector3.Up * 0.5f) ?? 99) + 0.5f - Solids.Tall;
             if (rise > room) (rise, fall) = (Math.Max(room, 0), 0);
             feet.Y += rise;
             float floor = Standing(feet);
@@ -148,7 +151,7 @@ public sealed partial class Explorer : Camera3D
     }
 
     /// <summary>The height somebody's feet rest at: the ground, a step or a floor.</summary>
-    private float Standing(Vector3 feet) => Math.Max(Math.Max(_island.HeightAt(feet.X, feet.Z), Water(feet)), Math.Max(_homes.Floor(feet), Fleet?.Floor(feet) ?? float.NegativeInfinity));
+    private float Standing(Vector3 feet) => Math.Max(Math.Max(_island.HeightAt(feet.X, feet.Z), Water(feet)), Math.Max(_homes.Floor(feet), Math.Max(Stones?.Floor(feet) ?? float.NegativeInfinity, Fleet?.Floor(feet) ?? float.NegativeInfinity)));
     private float Water(Vector3 feet) => Afloat + Swell.At(_island, feet.X, feet.Z);
 
     /// <summary>Drifts forward in a slow curve, keeping its distance from the ground ahead.</summary>

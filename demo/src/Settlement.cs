@@ -33,8 +33,11 @@ public sealed class Settlement
     public Texture2D AtlasNormal { get; }
     /// <summary>Every model with its transforms in the world, trees left out.</summary>
     public IReadOnlyDictionary<string, List<Transform3D>> Objects { get; }
-    /// <summary>What is known about some of the objects.</summary>
-    public IReadOnlyDictionary<string, Furnishing> About { get; }
+    private readonly Dictionary<string, Furnishing> _about = [];
+    /// <summary>The names of the BadProps pieces that stand in for a model, taking turns. Empty if it keeps its own.</summary>
+    public static string[] StandIns(string model) => [.. Enumerable.Range(1, 9).Select(i => $"{model}_{i}").TakeWhile(Prop.Exists)];
+    /// <summary>What is known about one of the objects that people use.</summary>
+    public Furnishing About(string model, int number) => StandIns(model) is { Length: > 0 } pieces ? Prop.Load(pieces[number % pieces.Length]).What is { Type: not "" } what ? what : throw new InvalidDataException($"{model}: the piece does not say what it is") : _about[model];
     /// <summary>Trees and bushes the village wants. BadVeggies has nicer ones than BadVillages.</summary>
     public IReadOnlyList<(string Kind, Transform3D At)> Trees { get; }
 
@@ -51,16 +54,15 @@ public sealed class Settlement
 
         var objects = new Dictionary<string, List<Transform3D>>();
         var trees = new List<(string, Transform3D)>();
-        var about = new Dictionary<string, Furnishing>();
         foreach (var group in layout.RootElement.GetProperty("objects").EnumerateArray())
         {
             string model = group.GetProperty("model").GetString()!;
             var places = group.GetProperty("at").EnumerateArray().Select(Place).ToList();
             if (model.StartsWith("Tree") || model == "Bush") trees.AddRange(places.Select(p => (model, p)));
             else objects[model] = places;
-            if (group.TryGetProperty("prop", out var prop)) about[model] = Furnishing.From(Json.ParseString(prop.GetRawText()).AsGodotDictionary());
+            if (group.TryGetProperty("prop", out var prop)) _about[model] = Furnishing.From(Json.ParseString(prop.GetRawText()).AsGodotDictionary());
         }
-        (Objects, Trees, About) = (objects, trees, about);
+        (Objects, Trees) = (objects, trees);
         foreach (var building in layout.RootElement.GetProperty("buildings").EnumerateArray())
         {
             float[] w = [.. building.GetProperty("walls").EnumerateArray().Select(v => v.GetSingle())];
@@ -141,17 +143,29 @@ public sealed partial class SettlementView : Node3D
         foreach (var (model, places) in village.Objects)
         {
             if (model == "Crops") continue; // Farm plants real ones
+            if (Settlement.StandIns(model) is { Length: > 0 } pieces)
+            {
+                for (int i = 0; i < pieces.Length; i++)
+                {
+                    float near = 0;
+                    foreach (var (piece, until) in Prop.Levels(pieces[i]))
+                    {
+                        var (paint, to) = (Paint(GD.Load<Shader>("res://shaders/prop.gdshader"), Prop.Atlas, Prop.AtlasNormal, near, until * stretch), until * stretch);
+                        var node = Many(piece.ToMesh(), [.. places.Where((_, n) => n % pieces.Length == i)]);
+                        node.MaterialOverride = paint;
+                        _levels.Add((node, near, to));
+                        near = to;
+                    }
+                }
+                continue;
+            }
             float from = Interior.Exists(model) ? Homes.Range : 0;
             for (int level = 0; ResourceLoader.Exists($"res://village/{model}_LOD{level}.glb"); level++)
             {
                 var root = GD.Load<PackedScene>($"res://village/{model}_LOD{level}.glb").Instantiate();
                 var source = root as MeshInstance3D ?? (MeshInstance3D)root.FindChildren("*", nameof(MeshInstance3D), true, false)[0];
                 float to = source.HasMeta("extras") && source.GetMeta("extras").AsGodotDictionary().TryGetValue("maxDistance", out var distance) ? distance.AsSingle() * stretch : 1e6f;
-                var material = new ShaderMaterial { Shader = shader };
-                material.SetShaderParameter("atlas", village.Atlas);
-                material.SetShaderParameter("atlas_normal", village.AtlasNormal);
-                material.SetShaderParameter("shown_from", from);
-                material.SetShaderParameter("shown_to", to);
+                var material = Paint(shader, village.Atlas, village.AtlasNormal, from, to);
                 GeometryInstance3D node;
                 if (model == "WindmillSails")
                 {
@@ -159,12 +173,7 @@ public sealed partial class SettlementView : Node3D
                     _sails.Transform = places[0];
                     _sails.AddChild(node);
                 }
-                else
-                {
-                    var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = source.Mesh, InstanceCount = places.Count };
-                    for (int i = 0; i < places.Count; i++) many.SetInstanceTransform(i, places[i]);
-                    AddChild(node = new MultiMeshInstance3D { Multimesh = many });
-                }
+                else node = Many(source.Mesh, places);
                 node.MaterialOverride = material;
                 _levels.Add((node, from, to));
                 root.Free();
@@ -172,6 +181,25 @@ public sealed partial class SettlementView : Node3D
             }
         }
         AddChild(_sails);
+
+        MultiMeshInstance3D Many(Mesh mesh, IReadOnlyList<Transform3D> places)
+        {
+            var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = places.Count };
+            for (int i = 0; i < places.Count; i++) many.SetInstanceTransform(i, places[i]);
+            var node = new MultiMeshInstance3D { Multimesh = many };
+            AddChild(node);
+            return node;
+        }
+
+        static ShaderMaterial Paint(Shader shader, Texture2D atlas, Texture2D normal, float from, float to)
+        {
+            var material = new ShaderMaterial { Shader = shader };
+            material.SetShaderParameter("atlas", atlas);
+            material.SetShaderParameter("atlas_normal", normal);
+            material.SetShaderParameter("shown_from", from);
+            material.SetShaderParameter("shown_to", to);
+            return material;
+        }
     }
 
     public void Update(Vector3 viewer, float delta)

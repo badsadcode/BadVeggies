@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "boulder",
+    "type": "basalt",
+    "style": "stylized",
+    "buried": 0.7982,
+    "fitsSlope": 30
+  },
+  "levels": [
+    {
+      "model": "basalt_boulder_2.glb",
+      "triangles": 655,
+      "skins": {
+        "moss": 235
+      },
+      "error": 0.0117,
+      "until": 16.0532
+    },
+    {
+      "model": "basalt_boulder_2_lod1.glb",
+      "triangles": 247,
+      "skins": {
+        "moss": 91
+      },
+      "error": 0.0237,
+      "until": 30.5991
+    },
+    {
+      "model": "basalt_boulder_2_lod2.glb",
+      "triangles": 58,
+      "skins": {},
+      "error": 0.054,
+      "until": 68.3133
+    },
+    {
+      "model": "basalt_boulder_2_lod3.glb",
+      "triangles": 20,
+      "skins": {},
+      "error": 0.1267,
+      "until": 734.6125
+    }
+  ],
+  "bounds": {
+    "min": [
+      -1.2174,
+      -0.6716,
+      -1.0118
+    ],
+    "max": [
+      1.2058,
+      1.4066,
+      1.0187
+    ]
+  },
+  "recipe": {
+    "name": "basalt_boulder 2",
+    "kind": "boulder",
+    "rock": "basalt",
+    "style": "stylized",
+    "seed": 2,
+    "width": 2.4,
+    "height": 1.4,
+    "depth": 2,
+    "slope": 30,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.43,
+    "tilt": 4,
+    "fractures": 0.55,
+    "blockSize": 0.32,
+    "chips": 0.55,
+    "rounding": 0.15,
+    "roughness": 0.45,
+    "pits": 0.15,
+    "moss": 0.6,
+    "lichen": 0.3,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 420
+  },
+  "collision": {
+    "model": "basalt_boulder_2_collision.glb",
+    "shape": "convex",
+    "triangles": 60
+  }
+}

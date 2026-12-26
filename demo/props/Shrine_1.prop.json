@@ -1,0 +1,91 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "shrine",
+    "size": [
+      1.1,
+      3.35,
+      1.04
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 1,
+    "use": [
+      {
+        "kind": "light",
+        "at": [
+          0.147,
+          1.6864,
+          0.2816
+        ],
+        "color": [
+          1,
+          0.62,
+          0.27
+        ],
+        "range": 3
+      },
+      {
+        "kind": "work",
+        "at": [
+          0,
+          0,
+          0.92
+        ],
+        "facing": [
+          0,
+          0,
+          -1
+        ]
+      }
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.5174,
+      0,
+      -0.5174
+    ],
+    "max": [
+      0.5174,
+      3.35,
+      0.5174
+    ]
+  },
+  "levels": [
+    {
+      "model": "Shrine_1.glb",
+      "triangles": 316,
+      "until": 22.0569
+    },
+    {
+      "model": "Shrine_1_lod1.glb",
+      "triangles": 206,
+      "until": 73.5231
+    },
+    {
+      "model": "Shrine_1_lod2.glb",
+      "triangles": 92,
+      "until": 477.8998
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "Shrine_1",
+    "type": "shrine",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      1.1,
+      3.35,
+      1.04
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 1
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "balanced_rock",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.555,
+    "fitsSlope": 12
+  },
+  "levels": [
+    {
+      "model": "balanced_rock_1.glb",
+      "triangles": 110,
+      "skins": {
+        "moss": 6
+      },
+      "error": 0.1006,
+      "until": 146.6272
+    },
+    {
+      "model": "balanced_rock_1_lod1.glb",
+      "triangles": 41,
+      "skins": {
+        "moss": 7
+      },
+      "error": 0.5564,
+      "until": 1253.1068
+    }
+  ],
+  "bounds": {
+    "min": [
+      -2.2612,
+      -0.5186,
+      -1.5758
+    ],
+    "max": [
+      2.2249,
+      3.2432,
+      1.7058
+    ]
+  },
+  "recipe": {
+    "name": "balanced_rock 1",
+    "kind": "balanced_rock",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 1,
+    "width": 4.4,
+    "height": 3.2,
+    "depth": 3,
+    "slope": 12,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.5,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.97,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 1.29,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.15,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 130
+  },
+  "collision": {
+    "model": "balanced_rock_1_collision.glb",
+    "shape": "surface",
+    "triangles": 110
+  }
+}

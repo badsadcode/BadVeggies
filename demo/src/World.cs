@@ -111,23 +111,27 @@ public sealed partial class World : Node3D
 		_freshMaterial.SetShaderParameter("height_map", _terrain.HeightMap);
 		AddChild(new FreshWater(island, _freshMaterial));
 
+		var landmarks = new Landmarks(island, village, Seed, Quality);
+		island.Blocked = landmarks.Covers;
 		AddChild(_fleet = new Fleet(island, _explorer, water));
 		_explorer.Fleet = _fleet;
 		if (Capture.Option("--boats") is { } boats && Capture.Option("--shots") is { } log) _boatTour = new BoatTour(log, boats);
 
-		var planting = _planting = new Planting(island, village, Seed, Quality);
+		var planting = _planting = new Planting(island, village, landmarks, Seed, Quality);
+		_explorer.Stones = new Stones(planting, landmarks);
+		if (Capture.Option("--rocks") is { } rocks) RockTour.Run(rocks, landmarks, planting, _explorer, island);
 		var garden = new WaterGarden(island, Seed, Quality);
 		var farm = _farm = new Farm(village, island, Seed, Quality);
-		var rocks = Rocks.Create(4, albedo, normal, 420);
 		var scenario = GetWorld3D().Scenario;
 		_fields =
 		[
 			new PlantField(scenario, Planting.GroundCell, Planting.GroundRange, planting.Ground),
 			new PlantField(scenario, WaterGarden.Cell, WaterGarden.Range, garden.Grow),
 			new PlantField(scenario, Farm.Cell, Farm.Range, farm.Grow, pickings: _pickings),
-			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, Planting.Layer.Near, rocks), skipLast: true, pickings: _pickings),
+			new PlantField(scenario, Planting.TreeCell, planting.NearTreeRange, (x, z) => planting.Trees(x, z, Planting.TreeCell, Planting.Layer.Near), skipLast: true, pickings: _pickings),
 			new PlantField(scenario, Planting.GiantCell, planting.GiantRange, (x, z) => planting.Trees(x, z, Planting.GiantCell, Planting.Layer.Giants), skipLast: true),
 			new PlantField(scenario, Planting.FarCell, 9000, (x, z) => planting.Trees(x, z, Planting.FarCell, Planting.Layer.Far), onlyLast: true, pickings: _pickings),
+			new PlantField(scenario, Landmarks.Cell, 9000, landmarks.Grow),
 		];
 		AddChild(_lumber = new Lumber(island, planting, _pickings, _fields[3..], _explorer, _terrain.HeightMap));
 		AddChild(_picker = new Picker(planting, farm, _pickings, [_fields[2], _fields[3], _fields[5]], _explorer));
@@ -137,7 +141,7 @@ public sealed partial class World : Node3D
 			_tour = new ChopTour(folder, chop == "all" ? Directory.GetFiles(ProjectSettings.GlobalizePath("res://plants"), "*_Chopped.glb").Select(f => Path.GetFileName(f)[..^12]).ToList() : chop.Split(','));
 		if (Capture.Option("--houses") is { } houses && Capture.Option("--shots") is { } rooms)
 			_houseTour = new HouseTour(rooms, houses, float.Parse(Capture.Option("--hour") ?? "15", System.Globalization.CultureInfo.InvariantCulture));
-		var footing = new Footing(island, village, planting, rocks);
+		var footing = new Footing(island, village, planting, landmarks);
 		_wildlife = new Wildlife(scenario, footing, Seed, Quality * 2.6f, _homes.Lofts(), _homes.Corners(), p => _homes.LightAt(p)?.Day);
 		AddChild(_people = new Villagers(island, village, _homes, footing));
 		var sparks = new Sparks();

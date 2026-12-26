@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "boulder",
+    "type": "limestone",
+    "style": "stylized",
+    "buried": 0.7982,
+    "fitsSlope": 30
+  },
+  "levels": [
+    {
+      "model": "limestone_boulder_2.glb",
+      "triangles": 589,
+      "skins": {
+        "moss": 169
+      },
+      "error": 0.0138,
+      "until": 15.8619
+    },
+    {
+      "model": "limestone_boulder_2_lod1.glb",
+      "triangles": 214,
+      "skins": {
+        "moss": 58
+      },
+      "error": 0.0289,
+      "until": 29.2718
+    },
+    {
+      "model": "limestone_boulder_2_lod2.glb",
+      "triangles": 58,
+      "skins": {},
+      "error": 0.0571,
+      "until": 75.7528
+    },
+    {
+      "model": "limestone_boulder_2_lod3.glb",
+      "triangles": 20,
+      "skins": {},
+      "error": 0.1477,
+      "until": 734.6125
+    }
+  ],
+  "bounds": {
+    "min": [
+      -1.1906,
+      -0.637,
+      -1.008
+    ],
+    "max": [
+      1.1974,
+      1.4223,
+      1.0094
+    ]
+  },
+  "recipe": {
+    "name": "limestone_boulder 2",
+    "kind": "boulder",
+    "rock": "limestone",
+    "style": "stylized",
+    "seed": 2,
+    "width": 2.4,
+    "height": 1.4,
+    "depth": 2,
+    "slope": 30,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.45,
+    "layerHeight": 0.27,
+    "tilt": 4,
+    "fractures": 0.6,
+    "blockSize": 0.47,
+    "chips": 0.35,
+    "rounding": 0.35,
+    "roughness": 0.45,
+    "pits": 0.25,
+    "moss": 0.5,
+    "lichen": 0.3,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 420
+  },
+  "collision": {
+    "model": "limestone_boulder_2_collision.glb",
+    "shape": "convex",
+    "triangles": 60
+  }
+}

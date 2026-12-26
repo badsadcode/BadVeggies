@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "inselberg",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 4.0759,
+    "fitsSlope": 16
+  },
+  "levels": [
+    {
+      "model": "kopje_2.glb",
+      "triangles": 683,
+      "skins": {
+        "moss": 23
+      },
+      "error": 0.0646,
+      "until": 95.2195
+    },
+    {
+      "model": "kopje_2_lod1.glb",
+      "triangles": 263,
+      "skins": {
+        "moss": 17
+      },
+      "error": 0.1691,
+      "until": 218.3856
+    },
+    {
+      "model": "kopje_2_lod2.glb",
+      "triangles": 90,
+      "skins": {},
+      "error": 0.3619,
+      "until": 528.5976
+    },
+    {
+      "model": "kopje_2_lod3.glb",
+      "triangles": 34,
+      "skins": {},
+      "error": 0.922,
+      "until": 7507.1226
+    }
+  ],
+  "bounds": {
+    "min": [
+      -12.9709,
+      -4.0759,
+      -11.0306
+    ],
+    "max": [
+      12.9779,
+      15.0221,
+      10.9914
+    ]
+  },
+  "recipe": {
+    "name": "kopje 2",
+    "kind": "inselberg",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 2,
+    "width": 26,
+    "height": 15,
+    "depth": 22,
+    "slope": 16,
+    "taper": 0.4,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 3.48,
+    "tilt": 4,
+    "fractures": 0.25,
+    "blockSize": 4.65,
+    "chips": 0.15,
+    "rounding": 0.85,
+    "roughness": 0.15,
+    "pits": 0,
+    "moss": 0.15,
+    "lichen": 0.35,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.8,
+    "color": "",
+    "budget": 660
+  },
+  "collision": {
+    "model": "kopje_2_collision.glb",
+    "shape": "surface",
+    "triangles": 660
+  }
+}

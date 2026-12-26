@@ -231,7 +231,7 @@ public sealed partial class Ship : Node3D
             for (int j = -1; j <= 1; j++)
             {
                 var p = at + bow * (i * 0.22f * model.Length) + port * (j * 0.36f * model.Beam);
-                worst = Math.Max(worst, island.HeightAt(p.X, p.Y) + deep * (j == 0 ? 1 : 0.7f));
+                worst = Math.Max(worst, (island.Blocked(p.X, p.Y) ? 0 : island.HeightAt(p.X, p.Y)) + deep * (j == 0 ? 1 : 0.7f));
             }
         }
         foreach (var other in others)

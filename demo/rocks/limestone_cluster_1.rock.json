@@ -1,0 +1,93 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "rock_cluster",
+    "type": "limestone",
+    "style": "stylized",
+    "buried": 1.0327,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "limestone_cluster_1.glb",
+      "triangles": 735,
+      "skins": {
+        "moss": 269
+      },
+      "error": 0,
+      "until": 29.6307
+    },
+    {
+      "model": "limestone_cluster_1_lod1.glb",
+      "triangles": 460,
+      "skins": {
+        "moss": 175
+      },
+      "error": 0.03,
+      "until": 98.6721
+    },
+    {
+      "model": "limestone_cluster_1_lod2.glb",
+      "triangles": 109,
+      "skins": {},
+      "error": 0.3544,
+      "until": 1395.3873
+    }
+  ],
+  "bounds": {
+    "min": [
+      -2.5102,
+      -1.1742,
+      -1.7994
+    ],
+    "max": [
+      2.5109,
+      2.8128,
+      1.8007
+    ]
+  },
+  "recipe": {
+    "name": "limestone_cluster 1",
+    "kind": "rock_cluster",
+    "rock": "limestone",
+    "style": "stylized",
+    "seed": 1,
+    "width": 5,
+    "height": 2.8,
+    "depth": 3.6,
+    "slope": 20,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.45,
+    "layerHeight": 0.44,
+    "tilt": 4,
+    "fractures": 0.6,
+    "blockSize": 0.76,
+    "chips": 0.35,
+    "rounding": 0.35,
+    "roughness": 0.45,
+    "pits": 0.25,
+    "moss": 0.4,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 800
+  },
+  "collision": {
+    "model": "limestone_cluster_1_collision.glb",
+    "shape": "surface",
+    "triangles": 388
+  }
+}

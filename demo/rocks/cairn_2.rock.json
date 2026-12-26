@@ -1,0 +1,89 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "cairn",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.3645,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "cairn_2.glb",
+      "triangles": 655,
+      "skins": {},
+      "error": 0.031,
+      "until": 45.0181
+    },
+    {
+      "model": "cairn_2_lod1.glb",
+      "triangles": 225,
+      "skins": {},
+      "error": 0.1756,
+      "until": 86.9935
+    },
+    {
+      "model": "cairn_2_lod2.glb",
+      "triangles": 125,
+      "skins": {},
+      "error": 0.3393,
+      "until": 553.574
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.8,
+      -0.392,
+      -0.7646
+    ],
+    "max": [
+      0.8095,
+      1.5022,
+      0.7686
+    ]
+  },
+  "recipe": {
+    "name": "cairn 2",
+    "kind": "cairn",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 2,
+    "width": 1.6,
+    "height": 1.5,
+    "depth": 1.5,
+    "slope": 20,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.57,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 0.76,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0,
+    "lichen": 0.35,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 660
+  },
+  "collision": {
+    "model": "cairn_2_collision.glb",
+    "shape": "surface",
+    "triangles": 820
+  }
+}

@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "spire",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 4.37,
+    "fitsSlope": 45
+  },
+  "levels": [
+    {
+      "model": "spire_1.glb",
+      "triangles": 1212,
+      "skins": {
+        "moss": 373
+      },
+      "error": 0,
+      "until": 213.9058
+    },
+    {
+      "model": "spire_1_lod1.glb",
+      "triangles": 462,
+      "skins": {
+        "moss": 167
+      },
+      "error": 0.6828,
+      "until": 418.9309
+    },
+    {
+      "model": "spire_1_lod2.glb",
+      "triangles": 111,
+      "skins": {},
+      "error": 1.6338,
+      "until": 755.2105
+    },
+    {
+      "model": "spire_1_lod3.glb",
+      "triangles": 40,
+      "skins": {},
+      "error": 2.9453,
+      "until": 5166.9497
+    }
+  ],
+  "bounds": {
+    "min": [
+      -4.006,
+      -12.9465,
+      -4.0105
+    ],
+    "max": [
+      4.0085,
+      20.0103,
+      4.0063
+    ]
+  },
+  "recipe": {
+    "name": "spire 1",
+    "kind": "spire",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 1,
+    "width": 8,
+    "height": 20,
+    "depth": 8,
+    "slope": 45,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 1.99,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 2.66,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.3,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 840
+  },
+  "collision": {
+    "model": "spire_1_collision.glb",
+    "shape": "surface",
+    "triangles": 994
+  }
+}

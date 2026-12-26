@@ -1,0 +1,96 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "standing_stone",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.65,
+    "fitsSlope": 15
+  },
+  "levels": [
+    {
+      "model": "standing_stone_1.glb",
+      "triangles": 250,
+      "skins": {},
+      "error": 0.0143,
+      "until": 22.3801
+    },
+    {
+      "model": "standing_stone_1_lod1.glb",
+      "triangles": 92,
+      "skins": {},
+      "error": 0.0346,
+      "until": 52.083
+    },
+    {
+      "model": "standing_stone_1_lod2.glb",
+      "triangles": 34,
+      "skins": {},
+      "error": 0.0675,
+      "until": 159.7952
+    },
+    {
+      "model": "standing_stone_1_lod3.glb",
+      "triangles": 14,
+      "skins": {},
+      "error": 0.3116,
+      "until": 754.7312
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.6091,
+      -0.6418,
+      -0.3986
+    ],
+    "max": [
+      0.6065,
+      2.9985,
+      0.399
+    ]
+  },
+  "recipe": {
+    "name": "standing_stone 1",
+    "kind": "standing_stone",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 1,
+    "width": 1.2,
+    "height": 3,
+    "depth": 0.8,
+    "slope": 15,
+    "taper": 0.4,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.92,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 1.23,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.3,
+    "lichen": 0.5,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 250
+  },
+  "collision": {
+    "model": "standing_stone_1_collision.glb",
+    "shape": "surface",
+    "triangles": 128
+  }
+}

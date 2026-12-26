@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "arch",
+    "type": "limestone",
+    "style": "stylized",
+    "buried": 3.9809,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "sea_arch_1.glb",
+      "triangles": 866,
+      "skins": {
+        "moss": 86
+      },
+      "error": 0.125,
+      "until": 131.758
+    },
+    {
+      "model": "sea_arch_1_lod1.glb",
+      "triangles": 327,
+      "skins": {
+        "moss": 37
+      },
+      "error": 0.2417,
+      "until": 190.1985
+    },
+    {
+      "model": "sea_arch_1_lod2.glb",
+      "triangles": 108,
+      "skins": {},
+      "error": 0.3709,
+      "until": 591.0898
+    },
+    {
+      "model": "sea_arch_1_lod3.glb",
+      "triangles": 40,
+      "skins": {},
+      "error": 1.1526,
+      "until": 5175.722
+    }
+  ],
+  "bounds": {
+    "min": [
+      -9.9585,
+      -3.8937,
+      -2.9261
+    ],
+    "max": [
+      10.006,
+      13.041,
+      2.9014
+    ]
+  },
+  "recipe": {
+    "name": "sea_arch 1",
+    "kind": "arch",
+    "rock": "limestone",
+    "style": "stylized",
+    "seed": 1,
+    "width": 20,
+    "height": 13,
+    "depth": 6,
+    "slope": 20,
+    "taper": 0.35,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.45,
+    "layerHeight": 0.79,
+    "tilt": 4,
+    "fractures": 0.6,
+    "blockSize": 1.37,
+    "chips": 0.35,
+    "rounding": 0.35,
+    "roughness": 0.45,
+    "pits": 0.25,
+    "moss": 0.35,
+    "lichen": 0.15,
+    "snow": 0,
+    "wet": 0,
+    "tide": 1.2,
+    "colors": 0.5,
+    "color": "",
+    "budget": 780
+  },
+  "collision": {
+    "model": "sea_arch_1_collision.glb",
+    "shape": "surface",
+    "triangles": 780
+  }
+}

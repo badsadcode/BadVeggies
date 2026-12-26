@@ -1,0 +1,65 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "water_trough",
+    "size": [
+      1.8,
+      0.5,
+      0.6
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 2
+  },
+  "bounds": {
+    "min": [
+      -0.9,
+      0,
+      -0.304
+    ],
+    "max": [
+      0.9,
+      0.5,
+      0.304
+    ]
+  },
+  "levels": [
+    {
+      "model": "Trough_2.glb",
+      "triangles": 160,
+      "until": 11.7728
+    },
+    {
+      "model": "Trough_2_lod1.glb",
+      "triangles": 112,
+      "until": 39.2428
+    },
+    {
+      "model": "Trough_2_lod2.glb",
+      "triangles": 60,
+      "until": 255.0784
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "Trough_2",
+    "type": "water_trough",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      1.8,
+      0.5,
+      0.6
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 2,
+    "settings": {
+      "wood": "oak"
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "boulder_group",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.9541,
+    "fitsSlope": 20
+  },
+  "levels": [
+    {
+      "model": "mossy_group_2.glb",
+      "triangles": 688,
+      "skins": {
+        "moss": 263
+      },
+      "error": 0,
+      "until": 53.6157
+    },
+    {
+      "model": "mossy_group_2_lod1.glb",
+      "triangles": 467,
+      "skins": {
+        "moss": 172
+      },
+      "error": 0.0772,
+      "until": 75.062
+    },
+    {
+      "model": "mossy_group_2_lod2.glb",
+      "triangles": 144,
+      "skins": {},
+      "error": 0.0945,
+      "until": 1276.6155
+    }
+  ],
+  "bounds": {
+    "min": [
+      -2.3113,
+      -1.1355,
+      -1.8117
+    ],
+    "max": [
+      2.3108,
+      2.2133,
+      1.8009
+    ]
+  },
+  "recipe": {
+    "name": "mossy_group 2",
+    "kind": "boulder_group",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 2,
+    "width": 4.6,
+    "height": 2.2,
+    "depth": 3.6,
+    "slope": 20,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.82,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 1.09,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.45,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 800
+  },
+  "collision": {
+    "model": "mossy_group_2_collision.glb",
+    "shape": "surface",
+    "triangles": 502
+  }
+}

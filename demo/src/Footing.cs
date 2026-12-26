@@ -13,7 +13,7 @@ public sealed record Perch(Vector3 Still, (int, int)? Tree, Vector3 Root = defau
 }
 
 /// <summary>Where animals can set their feet: heights, water, slopes, and everything they would bump into.</summary>
-public sealed class Footing(Island island, Settlement village, Planting planting, IReadOnlyList<Species> rocks)
+public sealed class Footing(Island island, Settlement village, Planting planting, Landmarks landmarks)
 {
     private const float Cell = 32;
     private static readonly string[] Hanging = ["ivy_trunk", "liana", "spanish_moss"];
@@ -81,7 +81,7 @@ public sealed class Footing(Island island, Settlement village, Planting planting
     {
         var found = _built[(cx, cz)].ToList();
         foreach (var layer in new[] { Planting.Layer.Near, Planting.Layer.Giants })
-            foreach (var patch in planting.Trees(cx, cz, Cell, layer, layer == Planting.Layer.Near ? rocks : null)?.Patches ?? [])
+            foreach (var patch in planting.Trees(cx, cz, Cell, layer)?.Patches ?? [])
             {
                 if (Hanging.Contains(patch.Species.Name)) continue;
                 float radius = patch.Species.Chopped is { } tree && patch.Species.Height > 2 ? tree.Radius : patch.Species.Width * 0.3f;
@@ -92,6 +92,10 @@ public sealed class Footing(Island island, Settlement village, Planting planting
                     found.Add(new Vector3(t[i + 3], t[i + 11], Math.Clamp(radius * scale, 0.1f, 2.5f)));
                 }
             }
+        foreach (var rock in landmarks.Around((cx + 0.5f) * Cell, (cz + 0.5f) * Cell, Cell * 0.75f))
+            foreach (var foot in Rocks.Body(rock.Species).Foot)
+                if (rock.At * new Vector3(foot.X, 0, foot.Y) is var p && Mathf.FloorToInt(p.X / Cell) == cx && Mathf.FloorToInt(p.Z / Cell) == cz)
+                    found.Add(new Vector3(p.X, p.Z, Rocks.Step * 0.75f * rock.At.Basis.Column1.Length()));
         return [.. found];
     }
 

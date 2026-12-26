@@ -1,0 +1,89 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "boulder",
+    "type": "sandstone",
+    "style": "stylized",
+    "buried": 0.3031,
+    "fitsSlope": 30
+  },
+  "levels": [
+    {
+      "model": "red_stone_2.glb",
+      "triangles": 130,
+      "skins": {},
+      "error": 0.0097,
+      "until": 12.1522
+    },
+    {
+      "model": "red_stone_2_lod1.glb",
+      "triangles": 48,
+      "skins": {},
+      "error": 0.0208,
+      "until": 32.3857
+    },
+    {
+      "model": "red_stone_2_lod2.glb",
+      "triangles": 14,
+      "skins": {},
+      "error": 0.0632,
+      "until": 267.8293
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.4494,
+      -0.2254,
+      -0.3805
+    ],
+    "max": [
+      0.446,
+      0.452,
+      0.3715
+    ]
+  },
+  "recipe": {
+    "name": "red_stone 2",
+    "kind": "boulder",
+    "rock": "sandstone",
+    "style": "stylized",
+    "seed": 72,
+    "width": 0.9,
+    "height": 0.45,
+    "depth": 0.75,
+    "slope": 30,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.7,
+    "layerHeight": 0.2,
+    "tilt": 4,
+    "fractures": 0.3,
+    "blockSize": 0.79,
+    "chips": 0.2,
+    "rounding": 0.6,
+    "roughness": 0.3,
+    "pits": 0.2,
+    "moss": 0,
+    "lichen": 0.3,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "#a4532f",
+    "budget": 130
+  },
+  "collision": {
+    "model": "red_stone_2_collision.glb",
+    "shape": "convex",
+    "triangles": 60
+  }
+}

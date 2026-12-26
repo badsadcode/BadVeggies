@@ -1,8 +1,11 @@
-// Walls and props of the village. With INDOORS defined, the near model with rooms in it.
+// Walls and props of the village. With INDOORS defined, the near model with rooms in it; with PROPS, pieces from BadProps.
 #include "common.gdshaderinc"
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D atlas_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+#ifdef PROPS
+uniform sampler2D glow_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable; // embers and lamps
+#endif
 uniform float shown_from = 0.0;
 uniform float shown_to = 1000.0;
 
@@ -58,6 +61,9 @@ void fragment() {
 	// Painted for a bright toy world; the island is lit like a real one.
 	vec3 color = texture(atlas, UV).rgb * COLOR.rgb;
 	ALBEDO = mix(vec3(dot(color, vec3(0.3, 0.6, 0.1))), color, 0.85) * 0.72;
+#if defined(PROPS) && defined(INDOORS)
+	ALBEDO *= 1.3; // BadProps uses darker colours than the houses
+#endif
 	// The models carry no tangents: the screen tells which way the picture runs over the surface.
 	// Which way is down on the screen differs between graphics APIs, hence the sign.
 	vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
@@ -85,9 +91,13 @@ void fragment() {
 	EMISSION = ALBEDO * vec3(1.0, 0.58, 0.3) * facing(glow, n) * inside * flicker * fire_energy;
 	// Daylight has been all over the wood before it gets here.
 	ALBEDO *= mix(vec3(1.0), vec3(1.16, 1.0, 0.8), inside);
+#ifdef PROPS
+	EMISSION += texture(glow_map, UV).rgb * flicker * fire_energy;
+#else
 	// The chapel's stained glass, the one picture of a window that is not a hole. By day it shines.
 	vec2 glass = (UV * 1024.0 - vec2(320.0, 784.0)) / vec2(64.0, 128.0);
 	if (inside > 0.5 && clamp(glass, 0.0, 1.0) == glass) EMISSION += color * color * 1.6 * smoothstep(-0.1, 0.35, sun_direction.y);
+#endif
 	if (UV2.y > 0.0) EMISSION = mix(vec3(1.0, 0.5, 0.12), vec3(1.0, 0.16, 0.02), smoothstep(0.0, 0.3, UV2.y)) * 1.5 * fire_energy;
 #endif
 }

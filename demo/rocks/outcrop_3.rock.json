@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "outcrop",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 2.8559,
+    "fitsSlope": 30
+  },
+  "levels": [
+    {
+      "model": "outcrop_3.glb",
+      "triangles": 1299,
+      "skins": {
+        "moss": 489
+      },
+      "error": 0,
+      "until": 39.7994
+    },
+    {
+      "model": "outcrop_3_lod1.glb",
+      "triangles": 514,
+      "skins": {
+        "moss": 216
+      },
+      "error": 0.0777,
+      "until": 166.8881
+    },
+    {
+      "model": "outcrop_3_lod2.glb",
+      "triangles": 119,
+      "skins": {},
+      "error": 0.6509,
+      "until": 306.5063
+    },
+    {
+      "model": "outcrop_3_lod3.glb",
+      "triangles": 81,
+      "skins": {},
+      "error": 1.153,
+      "until": 2609.3652
+    }
+  ],
+  "bounds": {
+    "min": [
+      -4.5132,
+      -3.6545,
+      -3.5119
+    ],
+    "max": [
+      4.5114,
+      4.5129,
+      3.5118
+    ]
+  },
+  "recipe": {
+    "name": "outcrop 3",
+    "kind": "outcrop",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 3,
+    "width": 9,
+    "height": 4.5,
+    "depth": 7,
+    "slope": 30,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 1.13,
+    "tilt": 4,
+    "fractures": 0.5,
+    "blockSize": 1.51,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.4,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 900
+  },
+  "collision": {
+    "model": "outcrop_3_collision.glb",
+    "shape": "surface",
+    "triangles": 402
+  }
+}

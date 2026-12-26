@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "leaning_rock",
+    "type": "granite",
+    "style": "stylized",
+    "buried": 0.555,
+    "fitsSlope": 12
+  },
+  "levels": [
+    {
+      "model": "leaning_rock.glb",
+      "triangles": 439,
+      "skins": {
+        "moss": 124
+      },
+      "error": 0.0034,
+      "until": 72.0051
+    },
+    {
+      "model": "leaning_rock_lod1.glb",
+      "triangles": 158,
+      "skins": {
+        "moss": 55
+      },
+      "error": 0.2808,
+      "until": 116.9636
+    },
+    {
+      "model": "leaning_rock_lod2.glb",
+      "triangles": 44,
+      "skins": {},
+      "error": 0.4562,
+      "until": 163.749
+    },
+    {
+      "model": "leaning_rock_lod3.glb",
+      "triangles": 24,
+      "skins": {},
+      "error": 0.5688,
+      "until": 1123.8776
+    }
+  ],
+  "bounds": {
+    "min": [
+      -2.1995,
+      -0.6374,
+      -1.1093
+    ],
+    "max": [
+      2.2101,
+      2.6085,
+      1.1002
+    ]
+  },
+  "recipe": {
+    "name": "leaning_rock",
+    "kind": "leaning_rock",
+    "rock": "granite",
+    "style": "stylized",
+    "seed": 1,
+    "width": 4.4,
+    "height": 2.6,
+    "depth": 2.2,
+    "slope": 12,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.4,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.84,
+    "tilt": 34,
+    "fractures": 0.5,
+    "blockSize": 1.11,
+    "chips": 0.35,
+    "rounding": 0.5,
+    "roughness": 0.35,
+    "pits": 0,
+    "moss": 0.35,
+    "lichen": 0.2,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 320
+  },
+  "collision": {
+    "model": "leaning_rock_collision.glb",
+    "shape": "surface",
+    "triangles": 208
+  }
+}

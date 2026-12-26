@@ -168,7 +168,7 @@ public sealed class PlantField : IDisposable
         RenderingServer.MultimeshSetMesh(mesh, level.Mesh.GetRid());
         RenderingServer.MultimeshSetBuffer(mesh, Buffer(patch));
         var instance = RenderingServer.InstanceCreate2(mesh, _scenario);
-        RenderingServer.InstanceGeometrySetMaterialOverride(instance, level.Material.GetRid());
+        if (level.Material is { } material) RenderingServer.InstanceGeometrySetMaterialOverride(instance, material.GetRid());
         RenderingServer.InstanceGeometrySetCastShadowsSetting(instance, level.Shadow);
         return (mesh, instance);
     }

@@ -3,7 +3,7 @@
 param([string]$BadVillages = (Join-Path $PSScriptRoot '../../BadVillages'))
 $ErrorActionPreference = 'Stop'
 $village = Join-Path $PSScriptRoot 'village'
-$made = Join-Path ([IO.Path]::GetTempPath()) 'badveggies-village'
+$made = Join-Path $PSScriptRoot '.godot/badveggies-village'
 if (Test-Path $made) { Remove-Item $made -Recurse }
 dotnet run --project (Join-Path $BadVillages 'src/BadVillages.Cli') -c Release -- export --recipe (Join-Path $village 'village.village.json') --land (Join-Path $village 'land.r32') --name village --models all --interiors yes --ground no --out $made
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

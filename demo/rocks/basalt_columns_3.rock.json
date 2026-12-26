@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "basalt_columns",
+    "type": "basalt",
+    "style": "stylized",
+    "buried": 2.8199,
+    "fitsSlope": 25
+  },
+  "levels": [
+    {
+      "model": "basalt_columns_3.glb",
+      "triangles": 1119,
+      "skins": {
+        "moss": 459
+      },
+      "error": 0.2368,
+      "until": 182.5733
+    },
+    {
+      "model": "basalt_columns_3_lod1.glb",
+      "triangles": 395,
+      "skins": {
+        "moss": 149
+      },
+      "error": 0.356,
+      "until": 255.6026
+    },
+    {
+      "model": "basalt_columns_3_lod2.glb",
+      "triangles": 90,
+      "skins": {},
+      "error": 0.4572,
+      "until": 758.0071
+    },
+    {
+      "model": "basalt_columns_3_lod3.glb",
+      "triangles": 34,
+      "skins": {},
+      "error": 0.7585,
+      "until": 3322.1387
+    }
+  ],
+  "bounds": {
+    "min": [
+      -5.6435,
+      -2.8306,
+      -4.471
+    ],
+    "max": [
+      5.1974,
+      6.8687,
+      4.3518
+    ]
+  },
+  "recipe": {
+    "name": "basalt_columns 3",
+    "kind": "basalt_columns",
+    "rock": "basalt",
+    "style": "stylized",
+    "seed": 3,
+    "width": 11,
+    "height": 7,
+    "depth": 9,
+    "slope": 25,
+    "taper": 0.5,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.52,
+    "steps": 0.45,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.1,
+    "layerHeight": 0.74,
+    "tilt": 4,
+    "fractures": 0.55,
+    "blockSize": 0.55,
+    "chips": 0.55,
+    "rounding": 0.15,
+    "roughness": 0.45,
+    "pits": 0.15,
+    "moss": 0.35,
+    "lichen": 0.25,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 660
+  },
+  "collision": {
+    "model": "basalt_columns_3_collision.glb",
+    "shape": "surface",
+    "triangles": 660
+  }
+}

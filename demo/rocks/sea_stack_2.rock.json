@@ -1,0 +1,100 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "sea_stack",
+    "type": "limestone",
+    "style": "stylized",
+    "buried": 2.5681,
+    "fitsSlope": 25
+  },
+  "levels": [
+    {
+      "model": "sea_stack_2.glb",
+      "triangles": 877,
+      "skins": {
+        "moss": 97
+      },
+      "error": 0.0952,
+      "until": 143.9641
+    },
+    {
+      "model": "sea_stack_2_lod1.glb",
+      "triangles": 327,
+      "skins": {
+        "moss": 37
+      },
+      "error": 0.202,
+      "until": 242.5922
+    },
+    {
+      "model": "sea_stack_2_lod2.glb",
+      "triangles": 108,
+      "skins": {},
+      "error": 0.4117,
+      "until": 438.5742
+    },
+    {
+      "model": "sea_stack_2_lod3.glb",
+      "triangles": 40,
+      "skins": {},
+      "error": 0.8552,
+      "until": 4566.6865
+    }
+  ],
+  "bounds": {
+    "min": [
+      -5.021,
+      -2.5044,
+      -4.5584
+    ],
+    "max": [
+      5.0604,
+      17.0219,
+      4.4943
+    ]
+  },
+  "recipe": {
+    "name": "sea_stack 2",
+    "kind": "sea_stack",
+    "rock": "limestone",
+    "style": "stylized",
+    "seed": 2,
+    "width": 10,
+    "height": 17,
+    "depth": 9,
+    "slope": 25,
+    "taper": 0.45,
+    "opening": 0.6,
+    "undercut": 0.45,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.45,
+    "layerHeight": 1.03,
+    "tilt": 6,
+    "fractures": 0.6,
+    "blockSize": 1.79,
+    "chips": 0.35,
+    "rounding": 0.35,
+    "roughness": 0.45,
+    "pits": 0.25,
+    "moss": 0.35,
+    "lichen": 0.25,
+    "snow": 0,
+    "wet": 0,
+    "tide": 1,
+    "colors": 0.5,
+    "color": "",
+    "budget": 780
+  },
+  "collision": {
+    "model": "sea_stack_2_collision.glb",
+    "shape": "surface",
+    "triangles": 780
+  }
+}

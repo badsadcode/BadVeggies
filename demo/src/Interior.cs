@@ -5,6 +5,7 @@ namespace BadVeggies.World;
 /// <summary>
 /// The inside of one building model, from BadVillages' "_inside.glb": everything that stands still as one mesh, the doors,
 /// what stops a person, and how much daylight and firelight reaches each spot. All copies of a house share it.
+/// Furniture comes from BadProps where res://props has a piece for the place.
 /// </summary>
 public sealed class Interior
 {
@@ -24,9 +25,11 @@ public sealed class Interior
     private readonly List<(Vector3 At, float Size)> _flames = [];
     private readonly float[] _indoors;
     private readonly Vector3[] _corners;
+    private readonly int _props; // the first corner that belongs to a piece from BadProps
     private Vector4[] _shut = [], _open = [], _fire = [];
     private Vector3I _cells;
 
+    /// <summary>The first surface has the village's own picture, the second, if there is one, that of BadProps.</summary>
     public Mesh Mesh { get; private set; } = null!;
     public IReadOnlyList<Door> Doors { get; }
     public IReadOnlyList<Room> Rooms { get; }
@@ -55,6 +58,7 @@ public sealed class Interior
         List<Vector3> corners = [], normals = [];
         List<Vector2> uvs = [];
         List<Color> colors = [];
+        var pieces = new List<(Prop Prop, Transform3D At)>();
         foreach (var node in root.FindChildren("*", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>())
         {
             var at = Transform3D.Identity;
@@ -68,7 +72,20 @@ public sealed class Interior
                 for (int i = 0; i < index.Length; i += 3) _leaves.Add((at * p[index[i]], at * p[index[i + 1]], at * p[index[i + 2]]));
                 continue;
             }
-            if (node.HasMeta("extras") && node.GetMeta("extras").AsGodotDictionary().TryGetValue("prop", out var prop)) furniture[node.Name] = (Furnishing.From(prop.AsGodotDictionary()), at);
+            if (node.HasMeta("extras") && node.GetMeta("extras").AsGodotDictionary().TryGetValue("prop", out var prop))
+            {
+                if (Prop.Exists($"{model}_{node.Name}"))
+                {
+                    var piece = Prop.Load($"{model}_{node.Name}");
+                    furniture[node.Name] = (piece.What, at);
+                    pieces.Add((piece, at));
+                    var low = piece.Corners.Aggregate((a, b) => a.Min(b));
+                    var size = piece.Corners.Aggregate((a, b) => a.Max(b)) - low;
+                    if (low.Y + size.Y > 0.12f) solid.AddRange(Solids.Box(new Aabb(low, size), at, true));
+                    continue;
+                }
+                furniture[node.Name] = (Furnishing.From(prop.AsGodotDictionary()), at);
+            }
             var normal = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
             var uv = arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array();
             var color = arrays[(int)Mesh.ArrayType.Color].AsColorArray();
@@ -79,6 +96,16 @@ public sealed class Interior
             else if (node.Mesh.GetAabb() is { } box && box.End.Y > 0.12f) solid.AddRange(Solids.Box(box, at, true));
         }
         root.Free();
+        _props = corners.Count;
+        var burning = new List<(int From, int Count)>();
+        foreach (var (piece, at) in pieces)
+        {
+            burning.AddRange(piece.Flames.Select(f => (f.From + corners.Count, f.Count)));
+            corners.AddRange(piece.Corners.Select(p => at * p));
+            normals.AddRange(piece.Normals.Select(n => (at.Basis * n).Normalized()));
+            uvs.AddRange(piece.UVs);
+            colors.AddRange(piece.Colors);
+        }
         Doors = doors;
         Furniture = furniture;
         Solids = new Solids(solid);
@@ -87,8 +114,16 @@ public sealed class Interior
 
         var second = new Vector2[_corners.Length]; // x: how much of a room's wall it is, y: metres above the foot of a flame
         for (int i = 0; i < _corners.Length; i += 3)
-            if (!IsFlame(uvs, i)) _still.Add((_corners[i], _corners[i + 1], _corners[i + 2]));
+            if (i < _props ? !IsFlame(uvs, i) : !burning.Any(f => i >= f.From && i < f.From + f.Count)) _still.Add((_corners[i], _corners[i + 1], _corners[i + 2]));
         FindFlames(uvs, second);
+        foreach (var (from, count) in burning)
+        {
+            var fire = _corners[from..(from + count)];
+            float foot = fire.Min(p => p.Y), top = fire.Max(p => p.Y);
+            var middle = fire.Aggregate((a, b) => a + b) / count;
+            for (int k = from; k < from + count; k++) second[k].Y = _corners[k].Y - foot + 0.001f;
+            _flames.Add((middle with { Y = (top + foot) / 2 }, Math.Max(top - foot, fire.Max(p => new Vector2(p.X - middle.X, p.Z - middle.Z).Length()) * 1.6f) * (count > 45 ? 1.5f : 1))); // a hearth lights the room, a candle its table
+        }
         _arrays.Resize((int)Mesh.ArrayType.Max);
         _arrays[(int)Mesh.ArrayType.Vertex] = _corners;
         _arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
@@ -113,7 +148,7 @@ public sealed class Interior
     {
         var piece = new Dictionary<Vector3I, int>();
         var members = new Dictionary<int, List<int>>();
-        for (int i = 0; i < _corners.Length; i += 3)
+        for (int i = 0; i < _props; i += 3)
         {
             if (!IsFlame(uvs, i)) continue;
             Vector3I[] keys = [.. Enumerable.Range(i, 3).Select(k => (Vector3I)(_corners[k] * 1000).Round())];
@@ -281,9 +316,22 @@ public sealed class Interior
         for (int i = 0; i < second.Length; i++) second[i].X = _indoors[i / 3];
         _arrays[(int)Mesh.ArrayType.TexUV2] = second;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, _arrays);
+        Surface(0, _props);
+        if (_props < _corners.Length) Surface(_props, _corners.Length);
         Mesh = mesh;
         Light = (Texture(_shut), Texture(_open), Texture(_fire));
+
+        void Surface(int from, int to)
+        {
+            var part = new Godot.Collections.Array();
+            part.Resize((int)Mesh.ArrayType.Max);
+            part[(int)Mesh.ArrayType.Vertex] = _corners[from..to];
+            part[(int)Mesh.ArrayType.Normal] = _arrays[(int)Mesh.ArrayType.Normal].AsVector3Array()[from..to];
+            part[(int)Mesh.ArrayType.TexUV] = _arrays[(int)Mesh.ArrayType.TexUV].AsVector2Array()[from..to];
+            part[(int)Mesh.ArrayType.Color] = _arrays[(int)Mesh.ArrayType.Color].AsColorArray()[from..to];
+            part[(int)Mesh.ArrayType.TexUV2] = second[from..to];
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, part);
+        }
 
         Texture3D Texture(Vector4[] light)
         {

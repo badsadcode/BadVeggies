@@ -37,21 +37,26 @@ public sealed partial class Homes : Node3D
 
     public Homes(Settlement village)
     {
-        var shader = GD.Load<Shader>("res://shaders/interior.gdshader");
+        Shader shader = GD.Load<Shader>("res://shaders/interior.gdshader"), pieces = GD.Load<Shader>("res://shaders/prop_inside.gdshader");
         foreach (string model in village.Objects.Keys.Where(Interior.Exists)) _interiors[model] = new Interior(model);
         Parallel.ForEach(_interiors.Values, inside => inside.Bake());
         foreach (var (model, inside) in _interiors)
         {
             inside.Finish();
-            var material = new ShaderMaterial { Shader = shader };
-            material.SetShaderParameter("atlas", village.Atlas);
-            material.SetShaderParameter("atlas_normal", village.AtlasNormal);
-            material.SetShaderParameter("shown_to", Range);
-            material.SetShaderParameter("light_corner", inside.Lit.Position);
-            material.SetShaderParameter("light_size", inside.Lit.Size);
-            material.SetShaderParameter("day_shut", inside.Light.Shut);
-            material.SetShaderParameter("day_open", inside.Light.Open);
-            material.SetShaderParameter("fire", inside.Light.Fire);
+            ShaderMaterial[] materials = [new() { Shader = shader }, new() { Shader = pieces }]; // one for each surface
+            foreach (var material in materials)
+            {
+                bool own = material == materials[0];
+                material.SetShaderParameter("atlas", own ? village.Atlas : Prop.Atlas);
+                material.SetShaderParameter("atlas_normal", own ? village.AtlasNormal : Prop.AtlasNormal);
+                if (!own) material.SetShaderParameter("glow_map", Prop.Glow);
+                material.SetShaderParameter("shown_to", Range);
+                material.SetShaderParameter("light_corner", inside.Lit.Position);
+                material.SetShaderParameter("light_size", inside.Lit.Size);
+                material.SetShaderParameter("day_shut", inside.Light.Shut);
+                material.SetShaderParameter("day_open", inside.Light.Open);
+                material.SetShaderParameter("fire", inside.Light.Fire);
+            }
             foreach (var at in village.Objects[model])
             {
                 var house = Show(inside.Mesh, at);
@@ -60,7 +65,8 @@ public sealed partial class Homes : Node3D
 
                 MeshInstance3D Show(Mesh mesh, Transform3D where)
                 {
-                    var node = new MeshInstance3D { Mesh = mesh, Transform = where, MaterialOverride = material };
+                    var node = new MeshInstance3D { Mesh = mesh, Transform = where };
+                    for (int s = 0; s < mesh.GetSurfaceCount(); s++) node.SetSurfaceOverrideMaterial(s, materials[s]);
                     AddChild(node);
                     node.SetInstanceShaderParameter("house", new Vector4(at.Origin.X, at.Origin.Y, at.Origin.Z, at.Basis.GetEuler().Y));
                     node.SetInstanceShaderParameter("opened", 0f);

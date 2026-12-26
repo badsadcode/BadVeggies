@@ -1,0 +1,80 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "barrel",
+    "size": [
+      0.7386,
+      0.881,
+      0.75
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 2,
+    "holds": [
+      {
+        "at": [
+          0,
+          0.881,
+          0
+        ],
+        "size": [
+          0.4374,
+          0.4374
+        ],
+        "clear": 1
+      }
+    ]
+  },
+  "bounds": {
+    "min": [
+      -0.3633,
+      0,
+      -0.3633
+    ],
+    "max": [
+      0.3633,
+      0.881,
+      0.3633
+    ]
+  },
+  "levels": [
+    {
+      "model": "Barrel_2.glb",
+      "triangles": 249,
+      "until": 8.236
+    },
+    {
+      "model": "Barrel_2_lod1.glb",
+      "triangles": 132,
+      "until": 27.4532
+    },
+    {
+      "model": "Barrel_2_lod2.glb",
+      "triangles": 75,
+      "until": 178.4456
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "Barrel_2",
+    "type": "barrel",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      0.7386,
+      0.881,
+      0.75
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 2,
+    "settings": {
+      "hoops": "wood",
+      "wood": "oak"
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "format": "badrocks/1",
+  "rock": {
+    "kind": "jagged_rocks",
+    "type": "slate",
+    "style": "stylized",
+    "buried": 1.4112,
+    "fitsSlope": 35
+  },
+  "levels": [
+    {
+      "model": "slate_jagged_1.glb",
+      "triangles": 221,
+      "skins": {},
+      "error": 0,
+      "until": 63.6034
+    },
+    {
+      "model": "slate_jagged_1_lod1.glb",
+      "triangles": 63,
+      "skins": {},
+      "error": 0.2481,
+      "until": 169.1125
+    },
+    {
+      "model": "slate_jagged_1_lod2.glb",
+      "triangles": 39,
+      "skins": {},
+      "error": 0.6595,
+      "until": 1093.3715
+    }
+  ],
+  "bounds": {
+    "min": [
+      -1.8003,
+      -1.6986,
+      -1.1014
+    ],
+    "max": [
+      1.8007,
+      2.4005,
+      1.1013
+    ]
+  },
+  "recipe": {
+    "name": "slate_jagged 1",
+    "kind": "jagged_rocks",
+    "rock": "slate",
+    "style": "stylized",
+    "seed": 1,
+    "width": 3.6,
+    "height": 2.4,
+    "depth": 2.2,
+    "slope": 35,
+    "taper": 0.3,
+    "opening": 0.6,
+    "undercut": 0.3,
+    "column": 0.5,
+    "steps": 0.5,
+    "bend": 0,
+    "family": 1,
+    "closed": 0,
+    "stones": 0.5,
+    "mineral": "quartz",
+    "vein": 0,
+    "layers": 0.8,
+    "layerHeight": 0.11,
+    "tilt": 20,
+    "fractures": 0.55,
+    "blockSize": 0.47,
+    "chips": 0.3,
+    "rounding": 0.05,
+    "roughness": 0.2,
+    "pits": 0,
+    "moss": 0,
+    "lichen": 0.3,
+    "snow": 0,
+    "wet": 0,
+    "tide": 0,
+    "colors": 0.5,
+    "color": "",
+    "budget": 600
+  },
+  "collision": {
+    "model": "slate_jagged_1_collision.glb",
+    "shape": "surface",
+    "triangles": 134
+  }
+}

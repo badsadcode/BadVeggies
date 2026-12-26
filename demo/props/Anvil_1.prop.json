@@ -1,0 +1,62 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "anvil",
+    "size": [
+      0.84,
+      0.87,
+      0.54
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 1
+  },
+  "bounds": {
+    "min": [
+      -0.2472,
+      0,
+      -0.2477
+    ],
+    "max": [
+      0.4158,
+      0.8687,
+      0.262
+    ]
+  },
+  "levels": [
+    {
+      "model": "Anvil_1.glb",
+      "triangles": 181,
+      "until": 7.9465
+    },
+    {
+      "model": "Anvil_1_lod1.glb",
+      "triangles": 110,
+      "until": 26.4885
+    },
+    {
+      "model": "Anvil_1_lod2.glb",
+      "triangles": 67,
+      "until": 172.1752
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "Anvil_1",
+    "type": "anvil",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      0.84,
+      0.87,
+      0.54
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 1
+  }
+}

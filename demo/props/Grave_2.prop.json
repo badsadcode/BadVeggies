@@ -1,0 +1,62 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "grave_marker",
+    "size": [
+      0.56,
+      1.1,
+      0.08
+    ],
+    "mount": "floor",
+    "tags": [
+      "slavic",
+      "common"
+    ],
+    "seed": 2
+  },
+  "bounds": {
+    "min": [
+      -0.28,
+      0,
+      -0.0384
+    ],
+    "max": [
+      0.28,
+      1.1,
+      0.0384
+    ]
+  },
+  "levels": [
+    {
+      "model": "Grave_2.glb",
+      "triangles": 32,
+      "until": 7.4216
+    },
+    {
+      "model": "Grave_2_lod1.glb",
+      "triangles": 32,
+      "until": 24.7386
+    },
+    {
+      "model": "Grave_2_lod2.glb",
+      "triangles": 22,
+      "until": 160.8011
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "Grave_2",
+    "type": "grave_marker",
+    "era": "medieval",
+    "mount": "floor",
+    "village": "slavic",
+    "size": [
+      0.56,
+      1.1,
+      0.08
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 2
+  }
+}
