@@ -15,8 +15,9 @@ public sealed record Skill(string Id, string Name, float First, float Steeper, i
 /// <param name="From">The level of skill from which on work is this good, plus what the work itself is harder.</param>
 /// <param name="Holds">How much more goes into it.</param>
 /// <param name="Worth">What it is worth, compared with a common one.</param>
+/// <param name="Pace">How long work takes with a tool of it, compared with a common one.</param>
 /// <param name="Look">Which model it has: fit_table_neat for "neat", if there is one, or else fit_table, which is rustic.</param>
-public sealed record Quality(string Id, string Name, string Said, int From, float Holds, float Worth, string Colour, string Look = "")
+public sealed record Quality(string Id, string Name, string Said, int From, float Holds, float Worth, float Pace, string Colour, string Look = "")
 {
     /// <summary>"fine oak bench".</summary>
     public string Of(string thing) => Said == "" ? thing : $"{Said} {thing}";
@@ -38,8 +39,8 @@ public static class Qualities
 /// </summary>
 public sealed class Skills
 {
-    public const string Woodworking = "woodworking";
-    private const float Building = 4, Sawing = 1, Harder = 0.25f, Least = 0.25f;
+    public const string Woodworking = "woodworking", Smithing = "smithing";
+    private const float Building = 4, Sawing = 1, Harder = 0.25f, Least = 0.25f, LeastForged = 0.5f;
 
     /// <summary>How often somebody has built one kind of thing, and how many of those they took apart again.</summary>
     private readonly Dictionary<string, (int Built, int Undone)> _practice = [];
@@ -81,16 +82,19 @@ public sealed class Skills
     public Quality Of(Design design, Wood wood) => Qualities.For(Level(Woodworking) - design.Hard - wood.Hard);
 
     /// <summary>The next better quality, and the level it takes; null if there is none, or nobody can get that far.</summary>
-    public (Quality Quality, int Level)? Next(Design design, Wood wood)
+    public (Quality Quality, int Level)? Next(Design design, Wood wood) => Next(Woodworking, design.Hard + wood.Hard);
+
+    private (Quality Quality, int Level)? Next(string skill, int hard)
     {
-        var now = Of(design, wood);
+        var now = Qualities.For(Level(skill) - hard);
         var next = Qualities.All.FirstOrDefault(q => q.From > now.From);
-        return next != null && next.From + design.Hard + wood.Hard is var level && level <= Get(Woodworking).Most ? (next!, level) : null;
+        return next != null && next.From + hard is var level && level <= Get(skill).Most ? (next!, level) : null;
     }
 
-    /// <summary>What gets better at that level when it is built from soft wood, a line for each quality: "Fine from now on: stool, bench".</summary>
-    public static string Better(int level) => string.Concat(Designs.All.GroupBy(d => Qualities.For(level - d.Hard)).Select(g => (Quality: g.Key, All: g.Where(d => Qualities.For(level - 1 - d.Hard) != g.Key).ToList()))
-        .Where(g => g.All.Count > 0).Select(g => $"\n{g.Quality.Name} from now on: {string.Join(", ", g.All.Select(d => d.Name.ToLowerInvariant()))}"));
+    /// <summary>What gets better at that level, furniture when it is built from soft wood, a line for each quality: "Fine from now on: stool, bench".</summary>
+    public static string Better(Skill skill, int level) => string.Concat((skill.Id == Smithing ? Gear.Forgeable.Select(m => (Name: $"{m.ToString().ToLowerInvariant()} tools", Gear.Of(m).Hard)) : Designs.All.Select(d => (Name: d.Name.ToLowerInvariant(), d.Hard)))
+        .GroupBy(d => Qualities.For(level - d.Hard)).Select(g => (Quality: g.Key, All: g.Where(d => Qualities.For(level - 1 - d.Hard) != g.Key).ToList()))
+        .Where(g => g.All.Count > 0).Select(g => $"\n{g.Quality.Name} from now on: {string.Join(", ", g.All.Select(d => d.Name))}"));
 
     /// <summary>How much faster they saw than a beginner.</summary>
     public float SawSpeed => 1 + 0.05f * Level(Woodworking);
@@ -116,6 +120,21 @@ public sealed class Skills
     }
 
     private static string Key(Design design, Wood wood) => $"{wood.Id} {design.Id}";
+
+    // ---------------------------------------------------------------- smithing
+
+    /// <summary>What a tool would be if they made it now.</summary>
+    public Quality Of(Metal metal) => Qualities.For(Level(Smithing) - Gear.Of(metal).Hard);
+    public (Quality Quality, int Level)? Next(Metal metal) => Next(Smithing, Gear.Of(metal).Hard);
+
+    /// <summary>The same tool again teaches less, though never as little as furniture: ore is harder to come by than planks.</summary>
+    public void Forged(Craft craft, Metal metal)
+    {
+        string name = Gear.Name(craft, metal);
+        int made = _practice.GetValueOrDefault(name).Built;
+        _practice[name] = (made + 1, 0);
+        Learn(Smithing, Gear.Of(metal).Teaches * Math.Max(1f / (made + 1), LeastForged));
+    }
 
     // ---------------------------------------------------------------- saving
 

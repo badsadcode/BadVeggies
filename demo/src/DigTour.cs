@@ -39,7 +39,7 @@ public sealed class DigTour(string folder)
             digger.Work(delta);
         }
         if (!settled || _frames < scene.Wait) return;
-        if (scene.Hands) { GD.Print($"on the screen: {digger.Hint}"); digger.Press(null); digger.Out = false; digger.Rest(9); }
+        if (scene.Hands) { GD.Print($"on the screen: {digger.Hint}"); digger.Press(null); digger.Hands.Restore(-1); digger.Rest(9); }
         view.GetTexture().GetImage().SavePng(Path.Combine(folder, scene.Name + ".png"));
         GD.Print($"{scene.Name,-16} {stats()}");
         _frames = 0;
@@ -195,9 +195,9 @@ public sealed class DigTour(string folder)
         var plot = meadow + new Vector3(-13, 0, 3);
         plot.Y = island.HeightAt(plot.X, plot.Z);
         Vector3 stand = plot + new Vector3(0, 1.75f, 2.4f);
-        scenes.Add(new("13spade", () => { digger.Out = true; digger.Press(null); }, stand, plot, 60, true));
-        scenes.Add(new("14digging", () => { digger.Out = true; digger.Press(Job.Dig); }, stand, plot, 100, true));
-        scenes.Add(new("15bedrock", () => { digger.Out = true; for (int i = 0; i < 40; i++) Stroke(Job.Dig, plot.X, plot.Z); digger.Press(Job.Dig); }, stand + new Vector3(0, -1.6f, -1.4f), plot + Vector3.Down * 3, 100, true));
+        scenes.Add(new("13spade", () => { digger.Hands.Take(Craft.Spade); digger.Press(null); }, stand, plot, 60, true));
+        scenes.Add(new("14digging", () => { digger.Hands.Take(Craft.Spade); digger.Press(Job.Dig); }, stand, plot, 100, true));
+        scenes.Add(new("15bedrock", () => { digger.Hands.Take(Craft.Spade); for (int i = 0; i < 40; i++) Stroke(Job.Dig, plot.X, plot.Z); digger.Press(Job.Dig); }, stand + new Vector3(0, -1.6f, -1.4f), plot + Vector3.Down * 3, 100, true));
         foreach (var cave in digger.Caves?.All ?? [])
         {
             // Above it nobody gets through, however long they dig, and at the mouth the ground stays as it is.
@@ -218,17 +218,17 @@ public sealed class DigTour(string folder)
             var eye = at + off.Normalized() * 1.6f;
             eye.Y = cave.Floor(eye) + 1.75f;
             scenes.Add(new($"{cave.Name}1vein", () => { }, eye, at, 260));
-            scenes.Add(new($"{cave.Name}2hand", () => digger.Press(null), eye, at, 60, true));
-            scenes.Add(new($"{cave.Name}3mined", () => digger.Press(Job.Dig), eye, at, 200, true));
+            scenes.Add(new($"{cave.Name}2hand", () => { digger.Hands.Take(Craft.Pickaxe); digger.Press(null); }, eye, at, 60, true));
+            scenes.Add(new($"{cave.Name}3mined", () => { digger.Hands.Take(Craft.Pickaxe); digger.Press(Job.Dig); }, eye, at, 200, true));
             scenes.Add(new($"{cave.Name}4lumps", () => GD.Print($"{cave.Name}: the {vein.Mineral} is {(vein.Gone ? "out" : "still in the wall, PROBLEM")}, {miner.Lying} lumps lying about, pack: {miner.Pack}"), eye, at with { Y = eye.Y - 1.6f }, 60));
-            scenes.Add(new($"{cave.Name}5tunnel", () => { digger.Out = true; digger.Press(Job.Dig); }, eye, at, 500, true));
+            scenes.Add(new($"{cave.Name}5tunnel", () => { digger.Hands.Take(Craft.Pickaxe); digger.Press(Job.Dig); }, eye, at, 500, true));
             var gate = cave.Mouth + cave.Basis.Z * 3.4f;
-            scenes.Add(new($"{cave.Name}6gate", () => { digger.Out = true; digger.Press(Job.Dig); }, gate with { Y = island.HeightAt(gate.X, gate.Z) + 1.75f }, cave.Mouth + cave.Basis.Z * 1.5f + Vector3.Down * 0.3f, 100, true));
+            scenes.Add(new($"{cave.Name}6gate", () => { digger.Hands.Take(Craft.Spade); digger.Press(Job.Dig); }, gate with { Y = island.HeightAt(gate.X, gate.Z) + 1.75f }, cave.Mouth + cave.Basis.Z * 1.5f + Vector3.Down * 0.3f, 100, true));
         }
         var tin = lodes.All.First(l => l.Mineral == "tin");
         var by = tin.At.Origin + new Vector3(0, 0, tin.Radius + 0.4f);
         scenes.Add(new("16tin", () => { }, by + Vector3.Up * (island.HeightAt(by.X, by.Z) - by.Y + 2.2f) + Vector3.Back * 5, tin.At.Origin, 260));
-        scenes.Add(new("17pick", () => digger.Press(null), tin.At.Origin + new Vector3(0, 1.9f, tin.Radius - 0.9f), tin.At.Origin + Vector3.Up * 0.3f, 60, true));
+        scenes.Add(new("17pick", () => { digger.Hands.Take(Craft.Pickaxe); digger.Press(null); }, tin.At.Origin + new Vector3(0, 1.9f, tin.Radius - 0.9f), tin.At.Origin + Vector3.Up * 0.3f, 60, true));
         var iron = lodes.All.First(l => l.Mineral == "iron" && l.Hidden && l != lodes.All.First(o => o.Mineral == "iron"));
         scenes.Add(new("18clue", () => { }, iron.At.Origin + new Vector3(1, 2.4f, 4.5f), iron.At.Origin, 260));
 

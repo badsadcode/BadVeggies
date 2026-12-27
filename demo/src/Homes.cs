@@ -128,6 +128,14 @@ public sealed partial class Homes : Node3D
         Press(home, Mathf.Lerp(home.Pressed, goal, 0.6f));
     }
 
+    /// <summary>The player works them: how far the handle is pressed down, 0 to 1.</summary>
+    public void Pump(Transform3D house, float down)
+    {
+        if (_homes.Find(h => h.At == house) is not { } home) return;
+        home.Pumped = true;
+        Press(home, Mathf.Lerp(-0.2f, 0.24f, down));
+    }
+
     private static void Press(Home home, float much) => home.House.SetInstanceShaderParameter("pressed", home.Pressed = much);
 
     private static void Turn(Home home)

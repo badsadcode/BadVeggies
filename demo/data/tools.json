@@ -1,6 +1,6 @@
 [
-  {"metal": "Worn", "price": {}, "coins": 0, "pace": 1, "toBreak": 3, "toSplit": 3, "fell": 1, "scoop": 1},
-  {"metal": "Bronze", "price": {"copper_ore": 12, "tin_ore": 3}, "coins": 10, "pace": 0.9, "toBreak": 2, "toSplit": 2, "fell": 0.75, "scoop": 1.2},
-  {"metal": "Iron", "price": {"iron_ore": 16}, "coins": 25, "pace": 0.8, "toBreak": 2, "toSplit": 2, "fell": 0.55, "scoop": 1.35},
-  {"metal": "Steel", "price": {"iron_ore": 20, "coal": 12}, "coins": 60, "pace": 0.7, "toBreak": 1, "toSplit": 1, "fell": 0.4, "scoop": 1.5}
+  {"metal": "Worn", "price": {}, "coins": 0, "fee": 0, "hard": 0, "teaches": 0, "worth": 0, "pace": 1, "toBreak": 3, "toSplit": 3, "fell": 1, "scoop": 1},
+  {"metal": "Bronze", "price": {"copper_ore": 12, "tin_ore": 3}, "coins": 10, "fee": 3, "hard": 0, "teaches": 30, "worth": 24, "pace": 0.9, "toBreak": 2, "toSplit": 2, "fell": 0.75, "scoop": 1.2},
+  {"metal": "Iron", "price": {"iron_ore": 16}, "coins": 25, "fee": 6, "hard": 2, "teaches": 50, "worth": 45, "pace": 0.8, "toBreak": 2, "toSplit": 2, "fell": 0.55, "scoop": 1.35},
+  {"metal": "Steel", "price": {"iron_ore": 20, "coal": 12}, "coins": 60, "fee": 12, "hard": 4, "teaches": 80, "worth": 90, "pace": 0.7, "toBreak": 1, "toSplit": 1, "fell": 0.4, "scoop": 1.5}
 ]

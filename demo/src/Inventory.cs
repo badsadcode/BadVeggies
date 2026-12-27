@@ -10,7 +10,7 @@ public sealed partial class Inventory(Pack pack, Gear gear) : Dialog
     private const float Lasts = 4;
     /// <summary>One slot: something in the pack, or a tool.</summary>
     /// <param name="Count">0 for tools: they don't lie in the pack.</param>
-    private sealed record Entry(string Id, string Picture, string Name, string Kind, int Count, float Weight, string About);
+    private sealed record Entry(string Id, string Picture, string Name, string Kind, int Count, float Weight, string About, Made? Spare = null);
 
     private static readonly (string Kind, string Name)[] Tabs = [("all", "All"), ("tools", "Tools"), ("materials", "Materials"), ("food", "Food")];
     private string _tab = "all", _chosen = "", _answer = "";
@@ -75,17 +75,21 @@ public sealed partial class Inventory(Pack pack, Gear gear) : Dialog
     {
         foreach (var craft in Enum.GetValues<Craft>())
         {
-            var metal = gear[craft];
-            string name = Gear.Name(craft, metal), id = name.Replace(' ', '_');
-            string work = craft switch
-            {
-                Craft.Pickaxe => $"Breaks a chunk of ore in {Times(gear.ToBreak)}.",
-                Craft.Axe => metal == Metal.Worn ? "Fells a tree in 3 to 14 blows, and splits a trunk in 3." : $"Fells a tree in {gear.Of(craft).Fell:P0} of the blows a worn one takes, and splits a trunk in {Times(gear.ToSplit)}.",
-                _ => metal == Metal.Worn ? "Digs, heaps up and levels the ground." : $"Moves {gear.Scoop - 1:P0} more earth with every stroke than a worn one.",
-            };
-            yield return new Entry(id, "items/" + id, char.ToUpperInvariant(name[0]) + name[1..], "tools", 0, 0, work + (metal == Gear.Best ? "" : "\n\nThe smith in the village can make a better one."));
+            var tool = gear.Held(craft);
+            yield return Of(tool, "hand:" + craft, "In use. " + Does(tool) + (tool.Metal == Gear.Best ? "" : "\n\nThe smith in the village can make a better one, and so can you at the forge there."), null);
         }
+        for (int i = 0; i < gear.Spares.Count; i++) yield return Of(gear.Spares[i], "spare:" + i, Does(gear.Spares[i]), gear.Spares[i]);
         foreach (var (item, count) in pack.All) yield return new Entry(item.Id, "items/" + item.Id, item.Name, item.Kind, count, item.Weight, item.About);
+
+        static Entry Of(Made tool, string id, string about, Made? spare) =>
+            new(id, "items/" + Gear.Name(tool.Craft, tool.Metal).Replace(' ', '_'), char.ToUpperInvariant(tool.Name[0]) + tool.Name[1..], "tools", 0, 0, about, spare);
+
+        static string Does(Made tool) => tool.Craft switch
+        {
+            Craft.Pickaxe => $"Breaks a chunk of ore in {Times(tool.ToBreak)}.",
+            Craft.Axe => tool.Metal == Metal.Worn ? "Fells a tree in 3 to 14 blows, and splits a trunk in 3." : $"Fells a tree in {tool.Fell:P0} of the blows a worn one takes, and splits a trunk in {Times(tool.ToSplit)}.",
+            _ => tool.Metal == Metal.Worn ? "Digs, heaps up and levels the ground." : $"Moves {tool.Scoop - 1:P0} more earth with every stroke than a worn one.",
+        } + (tool.Metal == Metal.Worn ? "" : $" A swing takes {tool.Pace:P0} of the time.");
 
         static string Times(int blows) => blows == 1 ? "a single blow" : $"{blows} blows";
     }
@@ -145,6 +149,7 @@ public sealed partial class Inventory(Pack pack, Gear gear) : Dialog
         var icon = Look.Icon(entry.Picture, 128);
         icon.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
         var all = Look.Lay(true, Look.Px(10), icon, name, Line(), about);
+        if (entry.Spare is { } spare) all.AddChild(Look.Push("Use this one", () => { gear.Use(spare); _chosen = "hand:" + spare.Craft; Renew(); }));
         if (entry.Count == 0) return all;
         all.AddChild(Look.Lay(false, Look.Px(8), Look.Icon("weight", 22, Look.Quiet), Look.Say(entry.Count == 1 ? Kilos(entry.Weight) : $"{Kilos(entry.Weight * entry.Count)}   ({entry.Count} × {Kilos(entry.Weight)})", 18)));
         if (_answer != "")

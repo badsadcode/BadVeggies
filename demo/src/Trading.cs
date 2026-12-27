@@ -6,7 +6,7 @@ namespace BadVeggies.World;
 /// The merchant on the green: E in front of them opens a window with everything they would buy. Things from the pack go one by one or
 /// all at once. Furniture is too big to carry, so it is sold where it stands, if that is near their usual place.
 /// </summary>
-public sealed partial class Trading(Villagers people, Homes homes, Pack pack, Market market, Furniture furniture, Explorer explorer) : Dialog
+public sealed partial class Trading(Villagers people, Homes homes, Pack pack, Market market, Furniture furniture, Gear gear, Explorer explorer) : Dialog
 {
     private const float Reach = 2.9f, TooFar = 3.8f, Sees = 16;
     private const string Stall = "@645,731.2,-90";
@@ -47,6 +47,7 @@ public sealed partial class Trading(Villagers people, Homes homes, Pack pack, Ma
         var rows = Look.Lay(true, Look.Px(8));
         rows.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         foreach (var piece in furniture.All.Where(f => f.Node.Position.DistanceTo(Place) < Sees).OrderByDescending(f => Market.Worth(f.Design, f.Wood, f.Quality))) rows.AddChild(Row(piece));
+        foreach (var tool in gear.Spares.Where(t => t.Worth > 0).OrderByDescending(t => t.Worth)) rows.AddChild(Row(tool));
         foreach (var (item, count) in pack.All.Where(a => a.Item.Worth > 0).OrderByDescending(a => a.Item.Worth * a.Count)) rows.AddChild(Row(item, count));
         if (rows.GetChildCount() == 0) rows.AddChild(Look.Say("You have nothing to sell.", 20, Look.Quiet));
 
@@ -72,6 +73,18 @@ public sealed partial class Trading(Villagers people, Homes homes, Pack pack, Ma
                 furniture.Remove(piece);
                 pack.Coins += market.Buy(design, wood, quality);
             }));
+    }
+
+    private Control Row(Made tool)
+    {
+        int coins = market.Offer(tool);
+        string name = Gear.Name(tool.Craft, tool.Metal);
+        return Row(Look.Icon("items/" + name.Replace(' ', '_'), 72), char.ToUpperInvariant(name[0]) + name[1..], Look.Say(tool.Quality.Name, 18, new Color(tool.Quality.Colour)), Mood(market.Keen(tool)), false, Sell("Sell", coins, coins > 0, () =>
+        {
+            if (!gear.Give(tool)) return;
+            pack.Coins += market.Buy(tool);
+            _answer = $"\"{coins} for the {tool.Name}. Somebody will be glad of it.\"";
+        }));
     }
 
     private Control Row(Item item, int count)

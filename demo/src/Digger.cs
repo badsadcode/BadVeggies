@@ -22,13 +22,8 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     private string _complaint = "";
 
     public Gear Gear { get; init; } = new();
-    /// <summary>Holds a tool up for a moment, to look at it.</summary>
-    public void Show(Craft craft) => (craft == Craft.Spade ? _spade : _pick).Shown = Tool.Proud;
-
-    /// <summary>Whether the spade is out.</summary>
-    public bool Out { get; set; }
-    /// <summary>Whether the hands are full, so that nobody chops or picks.</summary>
-    public bool Busy => Out || _ore != null || _wall?.Ore != null;
+    /// <summary>The pickaxe or the spade has to be in them.</summary>
+    public Hands Hands { get; init; } = new();
     /// <summary>Caves, whose walls can be mined.</summary>
     public Caves? Caves { get; set; }
     public string Hint { get; private set; } = "";
@@ -85,33 +80,36 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     public void Work(float delta)
     {
         _complain -= delta;
-        // Under the ground there is no use for a spade.
-        bool rock = _wall is { } w && (w.Ore != null || Out), below = Caves?.Inside != null, ore = _ore != null || rock, able = ore ? _job == Job.Dig : Out && _ground != null;
+        bool pick = Hands.Held == Craft.Pickaxe, spade = Hands.Held == Craft.Spade;
+        string? mineral = _ore?.Lode.Mineral ?? _wall?.Ore?.Mineral;
         float before = _swing;
-        _swing = Math.Min(_swing + delta / (SwingTime * Gear.Pace(ore || Out && below ? Craft.Pickaxe : Craft.Spade)), 1);
-        if (_held && able && _swing >= 1) _swing = before = 0;
+        _swing = Math.Min(_swing + delta / (SwingTime * Gear.Pace(pick ? Craft.Pickaxe : Craft.Spade)), 1);
+        // The spade has work for every button, but only where there is ground.
+        if (_held && _swing >= 1 && (pick || spade) && (_job == Job.Dig || spade && _ground != null)) _swing = before = 0;
         if (before < Tool.HitAt && _swing >= Tool.HitAt)
         {
             _look = 0;
             Aim(0);
-            if (_ore is { } spot) { if (_job == Job.Dig) miner.Strike(spot); }
-            else if (_wall is { } wall && (wall.Ore != null || Out))
+            if (pick && _job == Job.Dig)
             {
-                if (_job != Job.Dig) { }
+                if (_ore is { } spot) miner.Strike(spot);
+                else if (_wall is not { } wall) { }
                 else if (Caves!.Strike(wall, -explorer.GlobalBasis.Z)) explorer.Shake(0.02f);
                 else (_complaint, _complain) = ("This rock is too hard. It keeps the way in open", 1.6f);
             }
-            else if (Out && _ground is { } at && _job is { } job)
+            else if (spade && _ore == null && _ground is { } at && _job is { } job)
             {
                 if (Work(job, at.X, at.Z, _level, Gear.Scoop) == null) (_complaint, _complain) = (Why(job, at), 1.6f);
                 else explorer.Shake(0.012f);
             }
         }
-        _pick.Pose(ore || Out && below, _swing, delta);
-        _spade.Pose(Out && !ore && !below, _swing, delta);
-        Mark(Out && !ore ? _ground : null);
-        Hint = below && _ore == null ? _complain > 0 ? _complaint : _wall?.Ore is { } vein ? $"{char.ToUpperInvariant(vein.Mineral[0])}{vein.Mineral[1..]} ore   click to mine" : Out ? "left mine the rock   Q put away" : "" : _ore is { } o ? $"{char.ToUpperInvariant(o.Lode.Mineral[0])}{o.Lode.Mineral[1..]} ore   {(miner.Progress(o) is (> 0 and var hits, var all) ? $"{hits} of {all}" : "click to mine")}"
-            : !Out ? "" : _complain > 0 ? _complaint : "left dig   right raise   middle level   Q put away";
+        _pick.Pose(pick, _swing, delta);
+        _spade.Pose(spade, _swing, delta);
+        Mark(spade && _ore == null ? _ground : null);
+        Hint = _complain > 0 ? _complaint
+            : mineral != null ? $"{char.ToUpperInvariant(mineral[0])}{mineral[1..]} ore   " + (!pick ? $"{Hands.Key(Craft.Pickaxe)}   take the pickaxe" : _ore is { } o && miner.Progress(o) is (> 0 and var hits, var all) ? $"{hits} of {all}" : "click to mine")
+            : spade && _ground != null ? "left dig   right raise   middle level"
+            : pick && _wall != null ? "click to mine the rock" : "";
     }
 
     /// <summary>One stroke, wherever and whoever it comes from.</summary>
@@ -200,14 +198,12 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     }
 
     /// <summary>Something in the hand, shown while there is use for it.</summary>
-    private sealed partial class Tool(string name, bool thrust, float edge) : Node3D
+    public sealed partial class Tool(string name, bool thrust, float edge) : Node3D
     {
         /// <summary>The moment in a swing, 0 to 1, when it lands.</summary>
-        public const float HitAt = 0.5f, Proud = 2.6f;
+        public const float HitAt = 0.5f;
         private readonly List<MeshInstance3D> _meshes = [];
         private float _raised;
-        /// <summary>Seconds left that it is held up to be looked at.</summary>
-        public float Shown { get; set; }
 
         /// <summary>Gives it a head of another metal.</summary>
         public void Dress(Metal metal)
@@ -232,8 +228,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
 
         public void Pose(bool ready, float swing, float delta)
         {
-            Shown = Math.Max(Shown - delta, 0);
-            _raised = Mathf.MoveToward(_raised, ready || Shown > 0 ? 1 : 0, delta * 5);
+            _raised = Mathf.MoveToward(_raised, ready ? 1 : 0, delta * 5);
             Visible = _raised > 0;
             float back = Mathf.SmoothStep(0, 0.3f, swing) - Mathf.SmoothStep(0.3f, HitAt, swing), through = Mathf.SmoothStep(0.3f, HitAt, swing) - Mathf.SmoothStep(HitAt + 0.08f, 1, swing), down = 0.6f * (1 - _raised);
             if (thrust)

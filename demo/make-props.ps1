@@ -45,9 +45,9 @@ Copy-Item "$made/*.glb", "$made/*.png", "$made/*.prop.json" $props -Exclude *_co
 Get-ChildItem $props -Filter *.import | Where-Object { -not (Test-Path ($_.FullName -replace '\.import$')) } | Remove-Item
 Remove-Item $made -Recurse
 
-# What people dig with.
+# What people dig and forge with.
 $tools = Join-Path $PSScriptRoot 'tools'
-foreach ($name in 'shovel', 'pickaxe') { dotnet $tool make $name --era medieval --static --levels no --collision no --seed 3 --out $tools; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
+foreach ($name in 'shovel', 'pickaxe', 'hammer', 'tongs') { dotnet $tool make $name --era medieval --static --levels no --collision no --seed 3 --out $tools; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
 Remove-Item (Join-Path $tools '*.prop.json')
 
 # What stands at the saw bench. Raw wood is painted by the game, one colour for each kind of tree.

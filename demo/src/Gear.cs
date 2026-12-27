@@ -8,12 +8,31 @@ public enum Metal { Worn, Bronze, Iron, Steel }
 /// <summary>What a tool of some metal costs and can do, as data/tools.json says.</summary>
 /// <param name="Price">Items the smith takes for it, the same for every tool.</param>
 /// <param name="Coins">What the smith asks for the work.</param>
+/// <param name="Fee">Coins that the smith asks of whoever makes one at the village forge.</param>
+/// <param name="Hard">Levels of smithing that it takes more than bronze to make it equally well.</param>
+/// <param name="Teaches">What somebody learns who makes one for the first time.</param>
+/// <param name="Worth">Coins that the merchant gives for a common one, 0 for what they don't want.</param>
 /// <param name="Pace">How long a swing takes, compared to a worn tool.</param>
 /// <param name="ToBreak">Blows of a pickaxe that break a chunk of ore.</param>
 /// <param name="ToSplit">Blows of an axe that turn a trunk on the ground into logs.</param>
 /// <param name="Fell">The share of the blows a tree takes from a worn axe.</param>
 /// <param name="Scoop">How much earth one stroke of a spade moves, compared to a worn one.</param>
-public sealed record Make(string Metal, Dictionary<string, int> Price, int Coins, float Pace, int ToBreak, int ToSplit, float Fell, float Scoop);
+public sealed record Make(string Metal, Dictionary<string, int> Price, int Coins, int Fee, int Hard, float Teaches, float Worth, float Pace, int ToBreak, int ToSplit, float Fell, float Scoop);
+
+/// <summary>A tool: what, from which metal, and how well it is made.</summary>
+public sealed record Made(Craft Craft, Metal Metal, Quality Quality)
+{
+    /// <summary>"fine bronze axe".</summary>
+    public string Name => Quality.Of(Gear.Name(Craft, Metal));
+    private Make Of => Gear.Of(Metal);
+    /// <summary>How long a swing takes, compared to a worn one. A bad edge is slow, a good one quick, whatever it is of.</summary>
+    public float Pace => Of.Pace * Quality.Pace;
+    public float Fell => Of.Fell * Quality.Pace;
+    public float Scoop => Metal == Metal.Worn ? 1 : 1 + (Of.Scoop - 1) / Quality.Pace;
+    public int ToBreak => Of.ToBreak;
+    public int ToSplit => Of.ToSplit;
+    public float Worth => Of.Worth * Quality.Worth;
+}
 
 /// <summary>
 /// The tools one player owns, what each metal is worth, and what the smith takes for it. No Godot types: with more
@@ -32,7 +51,9 @@ public sealed class Gear
 
     public static readonly Metal Best = Enum.GetValues<Metal>().Max();
     private static readonly Dictionary<Metal, Make> Makes = [];
-    private readonly Metal[] _metals = new Metal[3];
+    private readonly Made[] _held = [.. Enum.GetValues<Craft>().Select(c => new Made(c, Metal.Worn, Qualities.Find("common")))];
+    private readonly List<Made> _spares = [];
+    public static IEnumerable<Metal> Forgeable => Enum.GetValues<Metal>().Where(m => m != Metal.Worn);
 
     /// <summary>After the items, because prices are items.</summary>
     public static void Load(string json)
@@ -42,20 +63,24 @@ public sealed class Gear
         foreach (var metal in Enum.GetValues<Metal>()) foreach (string id in Price(metal).Keys) Items.Get(id);
     }
 
-    public Metal this[Craft craft] => _metals[(int)craft];
+    public Metal this[Craft craft] => Held(craft).Metal;
+    /// <summary>The one they work with.</summary>
+    public Made Held(Craft craft) => _held[(int)craft];
+    /// <summary>Others they carry, the newest last.</summary>
+    public IReadOnlyList<Made> Spares => _spares;
     public Order? Work { get; private set; }
     /// <summary>Somebody holds another tool than before.</summary>
     public event Action<Craft>? Changed;
 
     // ---------------------------------------------------------------- what they are worth
 
-    public Make Of(Craft craft) => Makes[this[craft]];
-    public float Pace(Craft craft) => Of(craft).Pace;
-    public int ToBreak => Of(Craft.Pickaxe).ToBreak;
-    public int ToSplit => Of(Craft.Axe).ToSplit;
+    public static Make Of(Metal metal) => Makes[metal];
+    public float Pace(Craft craft) => Held(craft).Pace;
+    public int ToBreak => Held(Craft.Pickaxe).ToBreak;
+    public int ToSplit => Held(Craft.Axe).ToSplit;
     /// <summary>Blows that fell a tree which takes a worn axe so many.</summary>
-    public int ToFell(int worn) => Math.Max((int)MathF.Round(worn * Of(Craft.Axe).Fell), 1);
-    public float Scoop => Of(Craft.Spade).Scoop;
+    public int ToFell(int worn) => Math.Max((int)MathF.Round(worn * Held(Craft.Axe).Fell), 1);
+    public float Scoop => Held(Craft.Spade).Scoop;
 
     // ---------------------------------------------------------------- what they cost
 
@@ -106,30 +131,75 @@ public sealed class Gear
         return Work.Ready;
     }
 
-    /// <summary>Takes what is ready, and leaves the old one with the smith.</summary>
+    /// <summary>Takes what is ready into the hand.</summary>
     public Order? Collect()
     {
         if (Work is not { Ready: true } done) return null;
         Work = null;
-        Set(done.Craft, done.Metal);
+        Use(new Made(done.Craft, done.Metal, Qualities.Find("common")));
         return done;
     }
 
-    public void Set(Craft craft, Metal metal)
+    /// <summary>Works with this one from now on. The one before goes to the spares, unless it is worn: nobody carries that home.</summary>
+    public void Use(Made tool)
     {
-        _metals[(int)craft] = metal;
-        Changed?.Invoke(craft);
+        var before = Held(tool.Craft);
+        if (_spares.FindIndex(s => ReferenceEquals(s, tool)) is >= 0 and var at) _spares.RemoveAt(at);
+        if (before.Metal != Metal.Worn) _spares.Add(before);
+        Set(tool);
+    }
+
+    /// <summary>Somebody made it themselves. It goes to the hand if it is better than what is there, otherwise to the spares.</summary>
+    /// <returns>Whether it is in the hand.</returns>
+    public bool Add(Made tool)
+    {
+        if (tool.Pace < Held(tool.Craft).Pace) { Use(tool); return true; }
+        _spares.Add(tool);
+        return false;
+    }
+
+    /// <summary>Gives a spare one away.</summary>
+    public bool Give(Made tool) => _spares.Remove(tool);
+
+    private void Set(Made tool)
+    {
+        _held[(int)tool.Craft] = tool;
+        Changed?.Invoke(tool.Craft);
+    }
+
+    // ---------------------------------------------------------------- made by hand
+
+    /// <summary>What it is made of besides ore: a handle, from whatever wood there is most of.</summary>
+    private static string? Handle(Pack pack) => Woods.All.Select(w => w.Plank).Where(p => pack[p] > 0).MaxBy(p => pack[p]);
+    public static bool HasHandle(Pack pack) => Handle(pack) != null;
+    public static bool CanForge(Pack pack, Metal metal) => pack.Has(Price(metal)) && HasHandle(pack) && pack.Coins >= Of(metal).Fee;
+
+    /// <summary>Takes ore, a plank and the smith's fee, or nothing if there isn't enough of something.</summary>
+    public static bool TakeFor(Pack pack, Metal metal)
+    {
+        if (!CanForge(pack, metal)) return false;
+        pack.Take(Price(metal));
+        pack.Coins -= Of(metal).Fee;
+        return pack.Take(new Dictionary<string, int> { [Handle(pack)!] = 1 });
     }
 
     // ---------------------------------------------------------------- saving
 
     public Dictionary<string, string> Store() => Enum.GetValues<Craft>().Where(c => this[c] != Metal.Worn).ToDictionary(c => c.ToString(), c => this[c].ToString());
+    /// <summary>How well the tools in the hand are made, where that isn't common.</summary>
+    public Dictionary<string, string> StoreFinish() => _held.Where(t => t.Quality.Id != "common").ToDictionary(t => t.Craft.ToString(), t => t.Quality.Id);
+    public List<SaveGame.Tool> StoreSpares() => [.. _spares.Select(t => new SaveGame.Tool(t.Craft.ToString(), t.Metal.ToString(), t.Quality.Id))];
     public SaveGame.Order? StoreWork() => Work is { } w ? new(w.Craft.ToString(), w.Metal.ToString(), w.Blows) : null;
 
     /// <summary>Names it doesn't know are left out.</summary>
-    public void Restore(Dictionary<string, string> tools, SaveGame.Order? work)
+    public void Restore(SaveGame.PlayerPart player)
     {
-        foreach (var (name, metal) in tools) if (Enum.TryParse<Craft>(name, out var craft) && Enum.TryParse<Metal>(metal, out var of)) Set(craft, of);
+        foreach (var (name, metal) in player.Tools) if (Read(name, metal, player.Finish.GetValueOrDefault(name, "common")) is { } tool) Set(tool);
+        foreach (var (name, metal, quality) in player.Spares) if (Read(name, metal, quality) is { } tool) _spares.Add(tool);
+        var work = player.Smith;
         if (work != null && Enum.TryParse<Craft>(work.Tool, out var what) && Enum.TryParse<Metal>(work.Metal, out var from)) Work = new Order(what, from, work.Blows);
     }
+
+    private static Made? Read(string name, string metal, string quality) =>
+        Enum.TryParse<Craft>(name, out var craft) && Enum.TryParse<Metal>(metal, out var of) ? new Made(craft, of, Qualities.Find(quality)) : null;
 }

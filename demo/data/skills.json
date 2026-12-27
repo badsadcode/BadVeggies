@@ -1,3 +1,4 @@
 [
-  {"id": "woodworking", "name": "Woodworking", "first": 25, "steeper": 1.7, "most": 13}
+  {"id": "woodworking", "name": "Woodworking", "first": 25, "steeper": 1.7, "most": 13},
+  {"id": "smithing", "name": "Smithing", "first": 20, "steeper": 1.7, "most": 13}
 ]

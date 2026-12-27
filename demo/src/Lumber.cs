@@ -19,8 +19,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     private float _swing = 1, _look;
 
     public Gear Gear { get; init; } = new();
-    /// <summary>Holds the axe up for a moment, to look at it.</summary>
-    public void Show() => _axe.Shown = 2.6f;
+    public Hands Hands { get; init; } = new();
     /// <summary>Blows that fell a tree with this axe.</summary>
     private int Needed(Tree tree) => Gear.ToFell(tree.Needed);
 
@@ -62,19 +61,21 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         return axe;
     }
 
-    /// <summary>Aims and swings. Not needed for trees that are already on their way down.</summary>
+    /// <summary>Aims and, with the axe in hand, swings. Not needed for trees that are already on their way down.</summary>
     /// <param name="busy">The hands hold something else.</param>
     public void Work(float delta, bool busy = false)
     {
         if (busy && _swing >= 1) { (_target, Hint, _look) = (null, "", 0); _axe.Pose(false, 1, delta); return; }
         if ((_look -= delta) <= 0) { _target = Aim(); _look = 0.08f; }
+        bool held = Hands.Held == Craft.Axe;
         float before = _swing;
         _swing = Math.Min(_swing + delta / (SwingTime * Gear.Pace(Craft.Axe)), 1);
-        if (_swinging && _swing >= 1 && _target != null) _swing = before = 0;
-        if (before < Axe.HitAt && _swing >= Axe.HitAt && (_target = Aim()) != null) _target = Strike(_target, -explorer.GlobalBasis.Z);
-        _axe.Pose(_target != null || _swing < 1, _swing, delta);
+        if (_swinging && _swing >= 1 && held) _swing = before = 0;
+        if (held && before < Axe.HitAt && _swing >= Axe.HitAt && (_target = Aim()) != null) _target = Strike(_target, -explorer.GlobalBasis.Z);
+        _axe.Pose(held, _swing, delta);
         Hint = _target switch
         {
+            { } any when !held => $"{Name(any as Standing ?? ((Tree)any).Plant)}   {Hands.Key(Craft.Axe)}   take the axe",
             Standing s => $"{Name(s)}   click to chop",
             Tree { State: State.Standing } t => $"{Name(t.Plant)}   {t.Hits} of {Math.Max(Needed(t), t.Hits)}",
             Tree t => $"{Name(t.Plant)}   chop into logs   {t.Hits} of {Math.Max(Gear.ToSplit, t.Hits)}",
@@ -561,8 +562,6 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         public const float HitAt = 0.55f;
         private readonly StandardMaterial3D _head = new() { Metallic = 0.35f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         private float _raised;
-        /// <summary>Seconds left that it is held up to be looked at.</summary>
-        public float Shown { get; set; }
 
         public void Dress(Metal metal) => (_head.AlbedoColor, _head.Roughness) = Smithy.Shine(metal);
 
@@ -591,8 +590,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
 
         public void Pose(bool ready, float swing, float delta)
         {
-            Shown = Math.Max(Shown - delta, 0);
-            _raised = Mathf.MoveToward(_raised, ready || Shown > 0 ? 1 : 0, delta * 5);
+            _raised = Mathf.MoveToward(_raised, ready ? 1 : 0, delta * 5);
             Visible = _raised > 0;
             // Back over the shoulder, then fast into the trunk, then home.
             float back = Mathf.SmoothStep(0, 0.35f, swing) - Mathf.SmoothStep(0.35f, HitAt, swing), through = Mathf.SmoothStep(0.35f, HitAt, swing) - Mathf.SmoothStep(HitAt + 0.05f, 1, swing);

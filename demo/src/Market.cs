@@ -6,7 +6,7 @@ namespace BadVeggies.World;
 /// </summary>
 public sealed class Market
 {
-    /// <summary>Coins' worth of one kind of goods, and pieces of one kind of furniture, after which the next is worth half.</summary>
+    /// <summary>Coins' worth of one kind of goods, and pieces of one kind of furniture or tool, after which the next is worth half.</summary>
     private const float Goods = 40, Pieces = 4;
     /// <summary>Seconds after which half of it is forgotten.</summary>
     private const float Forgets = 600;
@@ -25,6 +25,7 @@ public sealed class Market
 
     /// <summary>What part of the full price they still give for one more, 1 for all of it.</summary>
     public float Keen(Item item) => 1 / (1 + _bought.GetValueOrDefault(item.Id) / Goods);
+    public float Keen(Made tool) => 1 / (1 + _bought.GetValueOrDefault(tool.Craft.ToString()) / Pieces);
     public float Keen(Design design) => 1 / (1 + _bought.GetValueOrDefault(design.Id) / Pieces);
 
     /// <summary>What a piece is worth to somebody who has none.</summary>
@@ -33,6 +34,8 @@ public sealed class Market
     /// <summary>Coins for so many of them. The price falls with every one, also within one sale.</summary>
     public int Offer(Item item, int count) => Whole(Sum(item, count));
     public int Offer(Design design, Wood wood, Quality quality) => Whole(Worth(design, wood, quality) * Keen(design));
+
+    public int Offer(Made tool) => Whole(tool.Worth * Keen(tool));
 
     public int Buy(Item item, int count)
     {
@@ -45,6 +48,13 @@ public sealed class Market
     {
         int coins = Pay(Worth(design, wood, quality) * Keen(design));
         _bought[design.Id] = _bought.GetValueOrDefault(design.Id) + 1;
+        return coins;
+    }
+
+    public int Buy(Made tool)
+    {
+        int coins = Pay(tool.Worth * Keen(tool));
+        _bought[tool.Craft.ToString()] = _bought.GetValueOrDefault(tool.Craft.ToString()) + 1;
         return coins;
     }
 

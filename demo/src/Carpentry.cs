@@ -21,7 +21,7 @@ public sealed partial class Carpentry(Pack pack, Skills skills, Furniture furnit
         words.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         words.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         woods.AddChild(words);
-        woods.AddChild(Craft());
+        woods.AddChild(Level(Look, skills, Skills.Woodworking));
 
         var grid = new GridContainer { Columns = Columns };
         grid.AddThemeConstantOverride("h_separation", Look.Px(12));
@@ -31,9 +31,9 @@ public sealed partial class Carpentry(Pack pack, Skills skills, Furniture furnit
     }
 
     /// <summary>How good they are at it, and how far it is to the next level.</summary>
-    private Control Craft()
+    public static Control Level(Look Look, Skills skills, string id)
     {
-        var skill = Skills.Get(Skills.Woodworking);
+        var skill = Skills.Get(id);
         var frame = Look.Frame("bar_frame", 24, 6, 5);
         frame.CustomMinimumSize = new Vector2(Look.Px(200), Look.Px(24));
         frame.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;

@@ -73,6 +73,7 @@ public sealed partial class Explorer : Camera3D
         else if (e is InputEventMouseButton { Pressed: true } button)
         {
             if (button.ButtonIndex == MouseButton.Left) Input.MouseMode = Input.MouseModeEnum.Captured;
+            else if (!Flying) { }
             else if (button.ButtonIndex == MouseButton.WheelUp) _flySpeed = Math.Min(_flySpeed * 1.2f, 600);
             else if (button.ButtonIndex == MouseButton.WheelDown) _flySpeed = Math.Max(_flySpeed / 1.2f, 3);
         }

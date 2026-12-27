@@ -7,7 +7,7 @@ namespace BadVeggies.World;
 /// anvil and the tool is done after so many blows of the hammer that everybody can see and hear land. It waits there until
 /// somebody takes it.
 /// </summary>
-public sealed partial class Smithy(Villagers people, Homes homes, Pack pack, Gear gear, Explorer explorer) : Dialog
+public sealed partial class Smithy(Villagers people, Homes homes, Pack pack, Gear gear, Forge forge, Explorer explorer) : Dialog
 {
     private const float Reach = 2.9f, TooFar = 3.8f;
     private readonly Person _smith = people.Everyone.First(p => p.Model.Name == "smith");
@@ -24,16 +24,18 @@ public sealed partial class Smithy(Villagers people, Homes homes, Pack pack, Gea
 
     public override void _Ready()
     {
-        _smith.Prefers = spot => gear.Work != null && spot.Doing.Clip == "hammer_heavy";
+        // Somebody else at the forge: the smith goes to the anvil in the yard.
+        _smith.Prefers = spot => forge.Taken ? spot.Doing.Place == "Anvil.0" : gear.Work != null && spot.Doing.Clip == "hammer_heavy";
     }
 
-    public void Update()
+    /// <param name="other">How straight they look at something else to do in the smithy, 0 to 1.</param>
+    public void Update(float other)
     {
         if (_smith.Strikes && gear.Hammer()) Say($"Your {gear.Work!.Name} is ready at the smithy", 8);
         Vector3 eye = explorer.GlobalPosition, chest = _smith.Position + Vector3.Up * 1.2f, to = chest - eye;
         // Nobody talks through a wall.
         bool together = !people.Away && !explorer.Flying && (homes.LightAt(eye) == null) == (homes.LightAt(chest) == null);
-        _near = together && to.Length() < Reach && to.Normalized().Dot(-explorer.GlobalBasis.Z) > 0.75f;
+        _near = together && to.Length() < Reach && to.Normalized().Dot(-explorer.GlobalBasis.Z) > Math.Max(0.75f, other);
         if (Open && (!together || to.Length() > TooFar || !AtWork)) Show(false);
         _smith.Attends = Open ? eye : null;
         Hint = Open || !_near ? "" : !AtWork ? "The smith is done for today. The smithy opens at six"

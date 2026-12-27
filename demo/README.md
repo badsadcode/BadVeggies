@@ -13,16 +13,16 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | E | open or close the door in front of you; talk to the blacksmith; lift a log or put it down; use the saw bench; take planks; open a chest you built |
 | M | build furniture from planks: click puts it down, the wheel turns it, right click leaves it |
 | X | take apart the piece of furniture you look at; on a boat, go ashore |
-| click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
+| 1 to 8, or the wheel | on foot: take what is in that slot of the hotbar: 1 axe, 2 pickaxe, 3 spade. The same key, or Q, puts it away |
+| click, or hold | swing what you hold. The axe chops trees, and once they lie there, chops them into logs; the pickaxe mines ore and the rock of caves |
+| left, right, middle | with the spade: dig, heap up, level the ground to your feet |
 | I or Tab | open or close your pack |
 | right click, or hold | pick fruit, vegetables and grain |
-| Q | on foot: take the spade or put it away. Left digs, right heaps up, middle levels the ground to your feet |
-| click, or hold | mine the ore in front of you |
 | O, K, B, J | go to the next vein of ore, the next cave, the blacksmith, the saw bench |
 | L | lantern; in a cave it lights by itself |
 | F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
 | G | glide by itself |
-| 1 to 9, 0 | viewpoints; 0 is the village |
+| Ctrl and 1 to 9, 0 | viewpoints; 0 is the village |
 | R | the reef, under water |
 | [ ] and T | change the time of day, let it pass |
 | C, H, F12 | clouds, help, screenshot |
@@ -50,7 +50,7 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
 
-- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, how good you are at woodworking, your coins and what the merchant has bought lately, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, how good you are at woodworking and smithing, your spare tools and what lies in the forge, your coins and what the merchant has bought lately, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
 - **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
 - **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
 - **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
@@ -474,6 +474,27 @@ An order only makes the anvil the preferred place, and the blows that count are 
 
 `-- --shots <folder> --dig all` digs, heaps up, levels and mines in several places and checks the limits. `-- --press N,O,Q` presses keys one after another.
 
+## Smithing
+
+You can make a pickaxe, axe or spade yourself in the village smithy, at any hour. It takes the ore that the smith would want, a plank for the handle, and a few coins for the use of the forge:
+3 for bronze, 6 for iron, 12 for steel, much less than the smith asks for a finished tool.
+
+1. Look into the fire and press E to choose a tool and a metal.
+2. Hold the left button at the bellows until the metal glows. Coals alone don't get it hot enough.
+3. E takes it out of the fire with the tongs, and E lays it on the anvil.
+4. Hold the left button to hammer. It cools down, and cold metal doesn't give: back into the fire with it, and on you go.
+
+Smithing is a skill like woodworking, with the same five qualities. Bronze is the easiest, iron counts as 2 levels harder and steel as 4, so a masterly steel axe takes level 13.
+Every tool teaches something, half as much from the second one of a kind on. A better quality makes every swing quicker, fells trees in fewer blows and moves more earth, from
+10% slower than common for crude to 20% quicker for a masterwork. How many blows ore takes depends on the metal alone. What the smith sells is always common.
+
+A new tool goes to your hand if it is quicker than the one you use. All others are in the pack under Tools, where you can change to them, and the merchant buys them. Whatever the
+smith's tools replace goes there too. There is one forge for everybody, and one piece in it at a time; if you leave with hot metal in the tongs, it goes back into the fire.
+
+`Blank.cs` is the piece of metal: heat, blows, where it lies. It knows nothing of Godot. `Forge.cs` is the work and its looks, `hot_metal.gdshader` the glow, `Forging.cs` the window. How
+hard a metal is, what it teaches, what the forge costs and what a tool of it is worth is in `data/tools.json`; `pace` in `data/qualities.json` is what quality does to a tool.
+The hammer and the tongs are from BadProps. While you work, the smith goes to the anvil in the yard.
+
 ## How it works
 
 | File | Job |
@@ -481,7 +502,9 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Island.cs` | Heights from simulated uplift and river erosion, plus where forest grows. No Godot types. |
 | `Waterways.cs`, `FreshWater.cs` | Where rivers and lakes are, their level and current, and the meshes of their surface. The first has no Godot types. |
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
+| `Hands.cs`, `Hotbar.cs` | Which tool is in the hand, and the slots at the bottom of the screen. Five are still empty. |
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
+| `Blank.cs`, `Forge.cs`, `Forging.cs`, `hot_metal.gdshader` | Making tools by hand at the forge. |
 | `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
 | `Market.cs`, `Trading.cs` | What the merchant pays, and the window to sell. |
 | `Items.cs`, `data/items.json` | Everything that can be carried, and what one player carries. |

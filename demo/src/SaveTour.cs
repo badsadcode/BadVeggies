@@ -10,7 +10,7 @@ namespace BadVeggies.World;
 /// after that, reads the save, compares what it got with what is in the file, and takes the same pictures.
 /// "board" and "helm" read a save, get on a ship and save again.
 /// </summary>
-public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture, Skills skills, Market market)
+public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture, Skills skills, Market market, Forge forge)
 {
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
@@ -179,8 +179,13 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         for (int k = 0; k < 95; k++) sawmill.Saw(0.1f);
         GD.Print($"sawn: {sawmill.Store()}");
 
-        gear.Set(Craft.Axe, Metal.Bronze);
-        gear.Set(Craft.Spade, Metal.Steel);
+        gear.Use(new Made(Craft.Axe, Metal.Bronze, Qualities.Find("fine")));
+        gear.Use(new Made(Craft.Spade, Metal.Steel, Qualities.Find("common")));
+        digger.Hands.Take(Craft.Spade);
+        gear.Add(new Made(Craft.Axe, Metal.Bronze, Qualities.Find("crude")));
+        skills.Forged(Craft.Axe, Metal.Bronze);
+        forge.Begin(Craft.Pickaxe, Metal.Steel);
+        forge.Try(6, 5);
         gear.Begin(Craft.Pickaxe, Metal.Iron);
         homes.Restore([.. homes.All.Take(2).SelectMany(h => new[] { h.At.Origin.X, h.At.Origin.Z })]);
         fleet.Ships.First(s => s.Led == null && s.Model.Kind == "sloop").Put(new Vector2(480, 930), 1);

@@ -41,6 +41,8 @@ public sealed class SaveGame
         public Sawing? Saw { get; set; }
         public FactionPart? Factions { get; set; }
         public MarketPart? Market { get; set; }
+        /// <summary>What somebody is making at the forge.</summary>
+        public Forging? Forge { get; set; }
     }
 
     public sealed record SkyPart(float Hour = 0, float Speed = 0, float Clouds = 0);
@@ -98,6 +100,12 @@ public sealed class SaveGame
         public Dictionary<string, string> Tools { get; set; } = [];
         public SkillPart? Skills { get; set; }
         public int Coins { get; set; }
+        /// <summary>How well these are made, where that isn't common.</summary>
+        public Dictionary<string, string> Finish { get; set; } = [];
+        /// <summary>Tools they carry and don't use.</summary>
+        public List<Tool> Spares { get; set; } = [];
+        /// <summary>The slot of what they hold, or -1.</summary>
+        public int Hand { get; set; } = -1;
         /// <summary>What the smith is making for them.</summary>
         public Order? Smith { get; set; }
     }
@@ -107,6 +115,9 @@ public sealed class SaveGame
     /// <param name="Bought">How much of every kind the merchant has bought lately.</param>
     /// <param name="Change">Less than a coin that somebody still owes somebody.</param>
     public sealed record MarketPart(Dictionary<string, float> Bought, float Change);
+    public sealed record Tool(string What, string Metal, string Quality);
+    /// <param name="Place">Fire, Hand or Anvil.</param>
+    public sealed record Forging(string Tool, string Metal, int Blows, float Heat, string Place);
     public sealed record Order(string Tool, string Metal, int Blows);
     public sealed record Amount(string What, int Count);
     /// <param name="Number">Which of the player's boats of this kind, or which ship of a group.</param>
