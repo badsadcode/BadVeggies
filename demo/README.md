@@ -382,9 +382,9 @@ E opens a chest. A click moves one thing between chest and pack, Shift and click
 A chest has to be empty before you can take it apart.
 
 `data/furniture.json` says what there is, how many planks it takes and how much goes into it. For another piece, add it there and export its model in raw wood as
-`props/fit_<id>.glb`, with `fit_<id>_neat.glb` for good work if you like, see the end of `make-props.ps1`; a part called `lid` opens with the chest. The pictures in the window are the models themselves.
-All but the bed are `--look rustic` up to fine quality: uneven boards, chips, cracks and wood that has gone grey in places. Rustic models have textures of their own, `badprops_rustic_crafted_*.png`.
-The game sees from the model which ones it needs, so neat and rustic pieces can be mixed.
+`props/fit_<id>.glb`, with `fit_<id>_stylized.glb` for bad work and `fit_<id>_neat.glb` for good work if you like, see the end of `make-props.ps1`; a part called `lid` opens with the chest. The pictures in the window are the models themselves.
+All but the bed come in three looks: `--look stylized`, where boards sag and legs are bent, for crude and common work, `--look rustic`, straight but worn, for fine work, and neat ones above that.
+`"look"` in `data/qualities.json` says so. Stylized and rustic models share textures of their own, `badprops_rustic_crafted_*.png`. The game sees from the model which ones it needs.
 
 You bump into furniture, but villagers and animals walk through it. Nobody can sit or sleep on it, and nothing can be put on a table or a shelf.
 
@@ -393,8 +393,8 @@ You bump into furniture, but villagers and animals walk through it. Nobody can s
 Sawing and building make you better at woodworking. The skill has 13 levels, and the build window shows the level and how far it is to the next. What you build is crude, common, fine,
 excellent or a masterwork, and the window says which before any planks are gone. There is no luck in it: it depends on the level, on the piece (a chest is more work than a stool) and on the
 wood (oak, beech, maple and fruitwood are harder than pine, acacia is the hardest). The tooltip of a piece says what counts and which level the next quality takes. Nothing is locked: a beginner
-can build a bed, just not a good one. A better chest holds more, from 120 to 195 kg. Excellent pieces and masterworks have straight boards without cracks; the others look rustic. The bed looks the
-same in every quality. Each level also makes the saw a little faster.
+can build a bed, just not a good one. A better chest holds more, from 120 to 195 kg. Crude and common pieces are crooked, fine ones straight but worn, and
+from excellent on there isn't even a crack. The bed looks the same in every quality. Each level also makes the saw a little faster.
 
 Bigger and harder things teach more, and the same piece in the same wood teaches less every time, down to a quarter. What you took apart and only build again teaches nothing, so moving a chest is
 free, but one stack of planks makes no master. Furniture from older saves is common.

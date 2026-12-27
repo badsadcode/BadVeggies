@@ -275,11 +275,11 @@ public sealed partial class Furniture(Pack pack, Skills skills, Explorer explore
 
     // ---------------------------------------------------------------- looks
 
-    /// <summary>Good work has a neat model, if there is one: fit_table_neat beside fit_table.</summary>
+    /// <summary>Good work looks neat and bad work crooked, if there are such models.</summary>
     private static Shape ShapeOf(Design design, Quality quality)
     {
         string name = "fit_" + design.Id;
-        if (quality.Neat && Prop.Exists(name + "_neat")) name += "_neat";
+        if (quality.Look != "" && Prop.Exists($"{name}_{quality.Look}")) name += "_" + quality.Look;
         if (Shapes.TryGetValue(name, out var known)) return known;
         var whole = Prop.Load(name);
         var lid = Prop.Moving(name, "lid");
