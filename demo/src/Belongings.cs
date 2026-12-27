@@ -23,6 +23,13 @@ public sealed partial class Belongings(Pack pack, Explorer explorer) : Node3D
 
     /// <summary>What an item looks like when it lies about.</summary>
     public static void Show(string id, Mesh mesh, Material? material, float scale) => Shapes[id] = (mesh, material, scale);
+    /// <summary>For stacks, where one looks a little different from the next.</summary>
+    public static void Show(string id, Mesh[] meshes, Material? material, float scale)
+    {
+        Show(id, meshes[0], material, scale);
+        Kinds[id] = meshes;
+    }
+    private static readonly Dictionary<string, Mesh[]> Kinds = [];
     public static (Mesh Mesh, Material? Material, float Scale) Shape(string id) => Shapes.TryGetValue(id, out var shape) ? shape : (new BoxMesh { Size = Vector3.One * 0.2f }, null, 1);
 
     /// <summary>Puts something from the pack in front of the player.</summary>
@@ -134,7 +141,8 @@ public sealed partial class Belongings(Pack pack, Explorer explorer) : Node3D
                 // Never quite straight.
                 float a = i * 2.4f + pile.Yaw;
                 var place = new Vector3(MathF.Sin(a) * 0.04f, (i / Across + 0.5f) * (box.Size.Y + 0.003f), (i % Across - (Across - 1) / 2f) * (box.Size.Z + 0.012f));
-                pile.Node.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, VisibilityRangeEnd = 160, Transform = new Transform3D(new Basis(Vector3.Up, MathF.Sin(a * 3) * 0.012f), place) });
+                var board = Kinds.TryGetValue(pile.Item.Id, out var kinds) ? kinds[i * 7 / 3 % kinds.Length] : mesh;
+                pile.Node.AddChild(new MeshInstance3D { Mesh = board, MaterialOverride = material, VisibilityRangeEnd = 160, Transform = new Transform3D(new Basis(Vector3.Up, MathF.Sin(a * 3) * 0.012f), place) });
             }
             return;
         }

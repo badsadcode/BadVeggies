@@ -363,8 +363,9 @@ and after that every cut gives a plank: 2 to 16 of them, by how thick the log is
 E takes as many as you can carry and still run, but at least one. You can stop in the middle of a cut and go on later, also after a restart.
 
 `data/woods.json` says which trees give which wood, and the colours of the boards and their grain. There are ten woods. Palms, bamboo and cacti are in none of them and
-can't be sawn. For another wood, add it there and add its plank to `data/items.json` with `"stacked": true`. The grain has no texture: `timber.gdshader` works it out.
-The bench, saw and planks are simple shapes built in `Sawmill.cs`.
+can't be sawn. For another wood, add it there and add its plank to `data/items.json` with `"stacked": true`. 
+The bench, the whipsaw, the planks and the sawdust come from [BadProps](https://github.com/badsadcode/BadProps); `make-props.ps1` exports them. Planks are raw wood there, one
+model for all, and `raw_wood.gdshader` gives them their two colours. The open side of a log has no texture: `timber.gdshader` works its grain out.
 
 Sawing, planks and logs put down can be heard if `sounds/` holds `saw_stroke_01.ogg`, `plank_drop_01.ogg`, `log_thud_01.ogg` and so on, mono, as many of each as you
 like. The ones made for this game aren't in the repository, because their licence forbids sharing them as files. Without them the game is just quieter.
@@ -437,7 +438,7 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
 | `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
 | `Items.cs`, `data/items.json` | Everything that can be carried, and what one player carries. |
-| `Sawmill.cs`, `Woods.cs`, `timber.gdshader`, `data/woods.json` | The saw bench, the kinds of wood, and what sawn wood looks like. |
+| `Sawmill.cs`, `Woods.cs`, `raw_wood.gdshader`, `timber.gdshader`, `data/woods.json` | The saw bench, the kinds of wood, and what sawn wood looks like. |
 | `Inventory.cs`, `Look.cs`, `ui/` | The window with the pack; frames, buttons, fonts and pictures for any window. |
 | `Belongings.cs` | What somebody put down. |
 | `Sounds.cs`, `sounds/` | Short sounds where they happen. |

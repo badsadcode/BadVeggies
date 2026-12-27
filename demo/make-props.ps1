@@ -49,3 +49,10 @@ Remove-Item $made -Recurse
 $tools = Join-Path $PSScriptRoot 'tools'
 foreach ($name in 'shovel', 'pickaxe') { dotnet $tool make $name --era medieval --static --levels no --collision no --seed 3 --out $tools; if ($LASTEXITCODE) { exit $LASTEXITCODE } }
 Remove-Item (Join-Path $tools '*.prop.json')
+
+# What stands at the saw bench. Raw wood is painted by the game, one colour for each kind of tree.
+dotnet $tool make saw_bench --name fit_saw_bench --size '1.62,0.84,1.05' --wood weathered --shared --collision no --out $props
+dotnet $tool make whipsaw --name fit_whipsaw --size '0.2,1.5,0.36' --wood oak --middle --shared --levels no --collision no --out $props
+foreach ($i in 1..3) { dotnet $tool make plank --name "fit_plank_$i" --size '2.2,0.035,0.2' --middle --wood raw --wear 0 --seed $i --shared --levels no --collision no --out $props }
+dotnet $tool make sawdust --name fit_sawdust --size '1,0.2,0.8' --wood raw --wear 0 --shared --levels no --collision no --out $props
+Remove-Item (Join-Path $props 'fit_whipsaw.prop.json'), (Join-Path $props 'fit_plank_*.prop.json'), (Join-Path $props 'fit_sawdust.prop.json')

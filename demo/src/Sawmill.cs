@@ -9,8 +9,6 @@ namespace BadVeggies.World;
 public sealed partial class Sawmill : Node3D
 {
     private const float Top = 0.74f, Reach = 3.1f, CutTime = 1.5f, Stroke = 9.5f;
-    /// <summary>Metres along the log, up and across.</summary>
-    private static readonly Vector3 Board = new(2.2f, 0.035f, 0.2f);
 
     /// <summary>What lies on the bench.</summary>
     private sealed record Blank(Standing Plant, int Number)
@@ -31,7 +29,8 @@ public sealed partial class Sawmill : Node3D
     private readonly MeshInstance3D _log = new() { Visible = false };
     private readonly Node3D _saw = new();
     private static readonly Shader Timber = GD.Load<Shader>("res://shaders/timber.gdshader");
-    private readonly Dictionary<Wood, (Material Fresh, Mesh Plank)> _looks = [];
+    /// <summary>For where a log is cut open.</summary>
+    private readonly Dictionary<Wood, Material> _fresh = [];
     private Blank? _blank;
     private int _cuts;
     private float _along, _phase;
@@ -61,61 +60,52 @@ public sealed partial class Sawmill : Node3D
         Vector3 one = place * new Vector3(0.7f, 0, 0), other = place * new Vector3(-0.7f, 0, 0);
         place.Origin.Y = Math.Max(island.HeightAt(one.X, one.Z), island.HeightAt(other.X, other.Z));
         Transform = place;
+        var boards = Enumerable.Range(1, 3).Select(i => Prop.Load($"fit_plank_{i}").ToMesh(true)).ToArray();
+        var raw = GD.Load<Shader>("res://shaders/raw_wood.gdshader");
         foreach (var wood in Woods.All)
         {
-            var plank = new BoxMesh { Size = Board, Material = Paint(new Color(wood.Colour), new Color(wood.Grain), 0) };
-            _looks[wood] = (plank.Material, plank);
-            Belongings.Show(wood.Plank, plank, null, 1);
+            _fresh[wood] = Paint(Timber, wood);
+            Belongings.Show(wood.Plank, boards, Paint(raw, wood), 1);
         }
-        var old = Paint(new Color("#9A7B52"), new Color("#5F4526"), 0.45f);
-        foreach (float x in new[] { -0.7f, 0.7f })
+        float near = 0;
+        foreach (var (piece, until) in Prop.Levels("fit_saw_bench"))
         {
-            Beam(new Vector3(x, Top - 0.06f, 0), new Vector3(1.05f, 0.12f, 0.12f), new Vector3(0, 90, 0));
-            foreach (int side in new[] { -1, 1 })
-            {
-                foreach (int lean in new[] { -1, 1 }) Beam(new Vector3(x + lean * 0.11f, 0.24f, side * 0.45f), new Vector3(1.02f, 0.075f, 0.075f), new Vector3(side * -9, 0, 90 + lean * 11));
-                Beam(new Vector3(x, Top + 0.04f, side * 0.49f), new Vector3(0.2f, 0.05f, 0.05f), new Vector3(0, 0, 90)); // so that nothing rolls off
-            }
-            Beam(new Vector3(x, 0.3f, 0), new Vector3(0.9f, 0.06f, 0.05f), new Vector3(0, 90, 0));
+            Stand(this, piece, near, until * 1.5f);
+            near = until * 1.5f;
         }
+        // What has gathered under it over the years is mostly pine. It has no grain, and is paler than a board.
+        var pine = Woods.All.First(w => w.Id == "pine");
+        var dust = new MeshInstance3D { Mesh = Prop.Load("fit_sawdust").ToMesh(true), MaterialOverride = Paint(raw, pine with { Colour = "#F6D9A6", Grain = "#F6D9A6" }), VisibilityRangeEnd = 60 };
+        dust.Position = new Vector3(0.05f, island.HeightAt(place.Origin.X, place.Origin.Z) - place.Origin.Y - 0.02f, 0);
+        AddChild(dust);
         homes.Add(new Solids(Solids.Box(new Aabb(new Vector3(-0.95f, -0.3f, -0.5f), new Vector3(1.9f, Top + 0.35f, 1)), place, true)), place.Origin, 3);
 
-        // The whipsaw: a long blade, wider at the top, with a grip across each end.
-        var steel = new StandardMaterial3D { AlbedoColor = new Color(0.52f, 0.53f, 0.55f), Metallic = 0.4f, Roughness = 0.38f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
-        _saw.AddChild(new MeshInstance3D { Mesh = Blade(), MaterialOverride = steel });
-        foreach (var (y, wide) in new[] { (0.78f, 0.42f), (-0.74f, 0.3f) })
-            _saw.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(wide, 0.04f, 0.045f), Material = old }, Position = new Vector3(0, y, 0), RotationDegrees = new Vector3(0, 90, 0) });
+        Stand(_saw, Prop.Load("fit_whipsaw"), 0, 120);
         AddChild(_saw);
         AddChild(_log);
         Rest();
-
-        void Beam(Vector3 at, Vector3 size, Vector3 turn) => AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = old }, Position = at, RotationDegrees = turn, VisibilityRangeEnd = 220 });
     }
 
-    private static ShaderMaterial Paint(Color colour, Color grain, float wear)
+    /// <summary>Adds a piece from BadProps in its own colours.</summary>
+    private static void Stand(Node3D parent, Prop piece, float from, float to)
     {
-        var paint = new ShaderMaterial { Shader = Timber };
-        paint.SetShaderParameter("colour", colour);
-        paint.SetShaderParameter("grain", grain);
-        paint.SetShaderParameter("wear", wear);
+        var paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/prop.gdshader") };
+        paint.SetShaderParameter("atlas", Prop.Atlas);
+        paint.SetShaderParameter("atlas_normal", Prop.AtlasNormal);
+        paint.SetShaderParameter("shown_from", from);
+        paint.SetShaderParameter("shown_to", to);
+        parent.AddChild(new MeshInstance3D { Mesh = piece.ToMesh(), MaterialOverride = paint, VisibilityRangeEnd = to });
+    }
+
+    private static ShaderMaterial Paint(Shader shader, Wood wood)
+    {
+        var paint = new ShaderMaterial { Shader = shader };
+        paint.SetShaderParameter("board", new Color(wood.Colour));
+        paint.SetShaderParameter("grain", new Color(wood.Grain));
+        paint.SetShaderParameter("colour_map", Prop.Atlas);
+        paint.SetShaderParameter("normal_map", Prop.AtlasNormal);
+        paint.SetShaderParameter("surface_map", Prop.Surface);
         return paint;
-    }
-
-    /// <summary>In the plane of the cut, with teeth towards -X, the way it goes.</summary>
-    private static ArrayMesh Blade()
-    {
-        var tool = new SurfaceTool();
-        tool.Begin(Mesh.PrimitiveType.Triangles);
-        tool.SetNormal(Vector3.Back);
-        const int teeth = 36;
-        const float low = -0.72f, high = 0.76f;
-        for (int i = 0; i < teeth; i++)
-        {
-            float a = Mathf.Lerp(low, high, i / (float)teeth), b = Mathf.Lerp(low, high, (i + 1f) / teeth);
-            foreach (var p in new Vector3[] { new(0, a, 0), new(0, b, 0), new(Back(b), b, 0), new(0, a, 0), new(Back(b), b, 0), new(Back(a), a, 0), new(0, a, 0), new(-0.022f, a, 0), new(0, b, 0) }) tool.AddVertex(p);
-        }
-        return tool.Commit();
-        static float Back(float y) => Mathf.Lerp(0.09f, 0.17f, (y - low) / (high - low));
     }
 
     public override void _UnhandledInput(InputEvent e)
@@ -277,7 +267,7 @@ public sealed partial class Sawmill : Node3D
             face.SetNormal(Vector3.Back);
             for (int i = 0; i < round.Count; i++) foreach (var p in new[] { middle, round[i], round[(i + 1) % round.Count] }) face.AddVertex(p);
             face.Commit(mesh);
-            mesh.SurfaceSetMaterial(1, _looks[Woods.Of(blank.Plant.Species.Name)!].Fresh);
+            mesh.SurfaceSetMaterial(1, _fresh[Woods.Of(blank.Plant.Species.Name)!]);
         }
         (_log.Mesh, _log.Visible) = (mesh, true);
     }

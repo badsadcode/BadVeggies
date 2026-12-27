@@ -52,8 +52,12 @@ public sealed record Prop(Furnishing What, Vector3[] Corners, Vector3[] Normals,
         return new Prop(what, [.. corners], [.. normals], [.. uvs], [.. colors], flames);
     }
 
+    /// <summary>What the game calls metal and how rough things are.</summary>
+    public static Texture2D Surface => GD.Load<Texture2D>(Folder + "badprops_crafted_surface.png");
+
     /// <summary>A mesh of its own, for the piece alone.</summary>
-    public ArrayMesh ToMesh()
+    /// <param name="tangents">For shaders that read the relief the usual way.</param>
+    public ArrayMesh ToMesh(bool tangents = false)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -64,6 +68,7 @@ public sealed record Prop(Furnishing What, Vector3[] Corners, Vector3[] Normals,
         var tool = new SurfaceTool();
         tool.CreateFromArrays(arrays);
         tool.Index();
+        if (tangents) tool.GenerateTangents();
         return tool.Commit();
     }
 }

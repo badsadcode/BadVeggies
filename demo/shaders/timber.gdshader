@@ -1,9 +1,8 @@
 shader_type spatial;
-// Sawn wood without a texture: grain along X, worked out from where a point is in the piece. Every plank has its own, by where it lies.
+// A log cut open, without a texture: grain along X, worked out from where a point is in the log.
 
-uniform vec3 colour : source_color;
+uniform vec3 board : source_color;
 uniform vec3 grain : source_color;
-uniform float wear = 0.0; // 0 fresh from the saw, 1 grey from years in the rain
 
 varying vec3 at;
 varying flat float seed;
@@ -29,9 +28,9 @@ void fragment() {
 	float away = fwidth(ring);
 	float line = mix(smoothstep(0.35, 0.95, abs(fract(ring) * 2.0 - 1.0)), 0.35, smoothstep(0.3, 1.2, away));
 	float fibre = noise(vec2(at.x * 6.0 + seed, (at.z + at.y) * 220.0));
-	vec3 c = mix(colour, grain, line * 0.5 + (fibre - 0.5) * 0.22 * (1.0 - smoothstep(0.3, 1.2, fwidth(at.z * 220.0))));
+	vec3 c = mix(board, grain, line * 0.5 + (fibre - 0.5) * 0.22 * (1.0 - smoothstep(0.3, 1.2, fwidth(at.z * 220.0))));
 	c *= 0.94 + 0.12 * fract(seed * 7.3);
-	ALBEDO = mix(c, vec3(dot(c, vec3(0.33))) * vec3(0.78, 0.74, 0.68), wear);
+	ALBEDO = c;
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.3;
 }

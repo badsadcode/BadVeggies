@@ -1,0 +1,63 @@
+{
+  "format": "badprops-1",
+  "prop": {
+    "type": "saw_bench",
+    "size": [
+      1.62,
+      0.84,
+      1.05
+    ],
+    "mount": "floor",
+    "tags": [
+      "common"
+    ],
+    "seed": 1
+  },
+  "bounds": {
+    "min": [
+      -0.8102,
+      0.0006,
+      -0.525
+    ],
+    "max": [
+      0.8102,
+      0.84,
+      0.525
+    ]
+  },
+  "levels": [
+    {
+      "model": "fit_saw_bench.glb",
+      "triangles": 176,
+      "until": 12.6321
+    },
+    {
+      "model": "fit_saw_bench_lod1.glb",
+      "triangles": 144,
+      "until": 42.107
+    },
+    {
+      "model": "fit_saw_bench_lod2.glb",
+      "triangles": 144,
+      "until": 273.6955
+    }
+  ],
+  "recipe": {
+    "format": "badprops-1",
+    "name": "fit_saw_bench",
+    "type": "saw_bench",
+    "era": "medieval",
+    "mount": "floor",
+    "size": [
+      1.62,
+      0.84,
+      1.05
+    ],
+    "wealth": 0.45,
+    "wear": 0.3,
+    "seed": 1,
+    "settings": {
+      "wood": "weathered"
+    }
+  }
+}
