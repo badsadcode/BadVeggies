@@ -66,15 +66,15 @@ public sealed partial class Carpentry(Pack pack, Skills skills, Furniture furnit
         card.TooltipText = Why(design, wood);
         var planks = Look.Say($"{pack[wood.Plank]} / {design.Planks} planks", 18, enough ? Look.Text : Look.Warning);
         planks.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        card.AddChild(Look.Lay(true, Look.Px(4), Picture(design, wood, quality, 130), Look.Say(design.Name, 23, null, true), about,
+        card.AddChild(Look.Lay(true, Look.Px(4), Picture(Look, design, wood, quality, 130), Look.Say(design.Name, 23, null, true), about,
             Look.Lay(false, Look.Px(6), planks, Look.Say(quality.Name, 18, new Color(quality.Colour))), build));
         return card;
     }
 
     /// <summary>The thing itself, in its wood, seen from the front and a little from above.</summary>
-    private Control Picture(Design design, Wood wood, Quality quality, float size)
+    public static Control Picture(Look look, Design design, Wood wood, Quality quality, float size)
     {
-        var view = new SubViewport { Size = Vector2I.One * Look.Px(size), TransparentBg = true, OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
+        var view = new SubViewport { Size = Vector2I.One * look.Px(size), TransparentBg = true, OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.Once };
         var node = Furniture.Make(design, wood, quality).Node;
         foreach (var part in node.GetChildren().Append(node).OfType<MeshInstance3D>()) part.SetInstanceShaderParameter("daylight", 2f); // no clouds in here
         view.AddChild(node);
@@ -89,7 +89,7 @@ public sealed partial class Carpentry(Pack pack, Skills skills, Furniture furnit
         });
         view.AddChild(new DirectionalLight3D { LightColor = new Color(1, 0.95f, 0.86f), LightEnergy = 1.7f, RotationDegrees = new Vector3(-42, -10, 0) });
         view.AddChild(new DirectionalLight3D { LightColor = new Color(0.75f, 0.85f, 1), LightEnergy = 0.5f, RotationDegrees = new Vector3(-20, 120, 0) });
-        var picture = new TextureRect { Texture = view.GetTexture(), CustomMinimumSize = Vector2.One * Look.Px(size), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var picture = new TextureRect { Texture = view.GetTexture(), CustomMinimumSize = Vector2.One * look.Px(size), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
         picture.AddChild(view);
         return picture;
     }

@@ -50,7 +50,7 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
 
-- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, how good you are at woodworking, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, how good you are at woodworking, your coins and what the merchant has bought lately, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
 - **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
 - **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
 - **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
@@ -421,7 +421,7 @@ is how many levels more something takes. What each thing teaches is in `Skills.c
   and the shaders read the same changes from a texture. The land as it was stays available as `Island.Wild`, and decides what grows where.
   A stroke depends on nothing but its place and kind, so it could be sent to other players.
 
-There is no sound, and salt, silver and gold are good for nothing so far.
+There is no sound. Salt, silver and gold are good for nothing yet but selling.
 
 ## The pack
 
@@ -437,6 +437,20 @@ taken from the game's own models:
 
 The frames, buttons and icons in `ui/` were made for this game; `ui/README.md` describes them. The fonts, Alegreya SC and Source Sans 3, are under
 the SIL Open Font License, whose texts are beside them. `Items.cs` knows nothing of Godot: with more players, a server would keep one `Pack` for each.
+
+## Selling
+
+The merchant stands on the green from eight in the morning to six in the evening, except for a stroll now and then. Press E in front of them to see what
+they would buy: planks, ore and food from your pack, and furniture. Nobody can carry a cupboard, so build it on the green, within 16 m of where the
+merchant usually stands, and sell it there. A chest has to be empty. The coins are at the bottom of the pack; there is nothing to spend them on yet.
+
+A piece of furniture is worth more than its planks: 1.5 to 2 times as much, depending on how hard it is to make, times its quality, from 0.7 for crude to
+3.5 for a masterwork. The merchant pays less for every further one of a kind, half after four pieces of furniture or 40 coins' worth of
+anything else, and forgets half of that in ten minutes of play. It makes no difference whether you sell one by one or all at once.
+
+What things are worth is in the data: `worth` in `data/items.json` (coins for one; leave it out, and the merchant doesn't want it) and in
+`data/qualities.json`. How prices fall and recover is in `Market.cs`, which knows nothing of Godot: there is one for the world, while the coins belong to
+a player's `Pack`. `Trading.cs` is the window. The factions have an economy of their own, which knows nothing of this merchant yet.
 
 ## The blacksmith
 
@@ -469,6 +483,7 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
 | `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
+| `Market.cs`, `Trading.cs` | What the merchant pays, and the window to sell. |
 | `Items.cs`, `data/items.json` | Everything that can be carried, and what one player carries. |
 | `Furniture.cs`, `Designs.cs`, `Carpentry.cs`, `ChestWindow.cs`, `data/furniture.json` | What can be built from planks, putting it somewhere, and the windows to build and to fill a chest. |
 | `Skills.cs`, `data/skills.json`, `data/qualities.json` | What a player has learned, and how good their work is. No Godot types. |

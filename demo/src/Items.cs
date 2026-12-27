@@ -7,9 +7,10 @@ namespace BadVeggies.World;
 /// <param name="Many">More than one of it. Left out for what can't be counted, like ore.</param>
 /// <param name="Kind">The tab it is under.</param>
 /// <param name="Weight">Kilograms.</param>
+/// <param name="Worth">Coins that the merchant gives for one, 0 for what they don't want.</param>
 /// <param name="Mineral">What the rocks call it, for ore.</param>
 /// <param name="Stacked">Lies in neat stacks, and is only taken when somebody asks for it.</param>
-public sealed record Item(string Id, string Name, string Kind, float Weight, string About, string? Many = null, string? Mineral = null, bool Stacked = false)
+public sealed record Item(string Id, string Name, string Kind, float Weight, string About, float Worth = 0, string? Many = null, string? Mineral = null, bool Stacked = false)
 {
     /// <summary>"3 apples", "1 apple", "12 copper ore".</summary>
     public string Count(int count) => $"{count} {Named(count)}";
@@ -49,6 +50,8 @@ public static class Items
 public sealed class Pack
 {
     public const float Comfortable = 60;
+    /// <summary>Money. It weighs nothing.</summary>
+    public int Coins { get; set; }
     private readonly Dictionary<string, int> _counts = [];
     private readonly List<string> _order = []; // the newest kind last
 
@@ -106,6 +109,7 @@ public sealed class Pack
     public void Restore(SaveGame.PlayerPart player)
     {
         Fill(player.Items);
+        Coins = player.Coins;
         // Version 1 kept ore and food apart, under the names on the screen.
         foreach (var (name, count) in player.Ore.Select(o => (o.Key, o.Value)).Concat(player.Food.Select(f => (f.What, f.Count)))) if (Items.Old(name) is { } item && count > 0) Put(item.Id, count);
     }

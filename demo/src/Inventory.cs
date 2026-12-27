@@ -176,7 +176,9 @@ public sealed partial class Inventory(Pack pack, Gear gear) : Dialog
         frame.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         var fill = new TextureProgressBar { TextureProgress = Look.Picture("bar_fill", 308, 14), MaxValue = 1, Step = 0.001, Value = share, TintProgress = pack.TooHeavy ? Look.Warning : Look.Condition, NinePatchStretch = false };
         frame.AddChild(fill);
-        return Look.Lay(false, Look.Px(12), Look.Icon("weight", 26), Look.Say(Invariant($"{weight:0.0} of {Pack.Comfortable:0} kg")), frame, Look.Say(pack.TooHeavy ? "Too heavy to run" : "", 19, Look.Warning));
+        var heavy = Look.Say(pack.TooHeavy ? "Too heavy to run" : "", 19, Look.Warning);
+        heavy.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        return Look.Lay(false, Look.Px(12), Look.Icon("weight", 26), Look.Say(Invariant($"{weight:0.0} of {Pack.Comfortable:0} kg")), frame, heavy, Look.Say($"{pack.Coins}", 22), Look.Icon("coin", 26, Look.Condition));
     }
 
     private static string Kilos(float weight) => weight >= 1 ? Invariant($"{weight:0.#} kg") : weight >= 0.01f ? $"{weight * 1000:0} g" : Invariant($"{weight * 1000:0.#} g");

@@ -263,10 +263,16 @@ public sealed partial class Furniture(Pack pack, Skills skills, Explorer explore
         foreach (var (plank, count) in piece.Design.Price(piece.Wood)) pack.Add(plank, count);
         skills.TookApart(piece.Design, piece.Wood);
         Sounds.Play(this, "plank_drop", piece.Node.Position);
+        Remove(piece);
+        return true;
+    }
+
+    /// <summary>It is gone, and nobody gets anything back.</summary>
+    public void Remove(Piece piece)
+    {
         piece.Node.QueueFree();
         _pieces.Remove(piece);
         _seen = null;
-        return true;
     }
 
     private IEnumerable<Piece> Near(Vector3 p) => _pieces.Where(f => f.Node.Position.DistanceSquaredTo(p) < 25);

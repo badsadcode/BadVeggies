@@ -10,7 +10,7 @@ namespace BadVeggies.World;
 /// after that, reads the save, compares what it got with what is in the file, and takes the same pictures.
 /// "board" and "helm" read a save, get on a ship and save again.
 /// </summary>
-public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture, Skills skills)
+public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture, Skills skills, Market market)
 {
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
@@ -168,6 +168,9 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         var stool = Designs.Find("stool")!;
         skills.Built(stool, Woods.All[0]);
         skills.TookApart(stool, Woods.All[0]);
+
+        pack.Coins = 37;
+        market.Buy(Items.Get("oak_plank"), 13);
 
         // A log on the bench, half sawn.
         var oak = planting.Around(new Vector3(Settlement.X, 0, Settlement.Z), 400).First(t => t.Species.Name.StartsWith("oak"));

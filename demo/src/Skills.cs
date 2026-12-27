@@ -14,8 +14,9 @@ public sealed record Skill(string Id, string Name, float First, float Steeper, i
 /// <param name="Said">The word in front of its name, or nothing for what is neither good nor bad.</param>
 /// <param name="From">The level of skill from which on work is this good, plus what the work itself is harder.</param>
 /// <param name="Holds">How much more goes into it.</param>
+/// <param name="Worth">What it is worth, compared with a common one.</param>
 /// <param name="Look">Which model it has: fit_table_neat for "neat", if there is one, or else fit_table, which is rustic.</param>
-public sealed record Quality(string Id, string Name, string Said, int From, float Holds, string Colour, string Look = "")
+public sealed record Quality(string Id, string Name, string Said, int From, float Holds, float Worth, string Colour, string Look = "")
 {
     /// <summary>"fine oak bench".</summary>
     public string Of(string thing) => Said == "" ? thing : $"{Said} {thing}";

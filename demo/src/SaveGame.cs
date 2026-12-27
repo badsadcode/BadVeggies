@@ -40,6 +40,7 @@ public sealed class SaveGame
         /// <summary>The log on the saw bench, if there is one.</summary>
         public Sawing? Saw { get; set; }
         public FactionPart? Factions { get; set; }
+        public MarketPart? Market { get; set; }
     }
 
     public sealed record SkyPart(float Hour = 0, float Speed = 0, float Clouds = 0);
@@ -96,12 +97,16 @@ public sealed class SaveGame
         /// <summary>The metal of every tool that isn't worn any more.</summary>
         public Dictionary<string, string> Tools { get; set; } = [];
         public SkillPart? Skills { get; set; }
+        public int Coins { get; set; }
         /// <summary>What the smith is making for them.</summary>
         public Order? Smith { get; set; }
     }
     /// <param name="Learned">Experience in every skill.</param>
     /// <param name="Practice">For "oak chest" and so on: how many they built, and how many of these they took apart and haven't built again.</param>
     public sealed record SkillPart(Dictionary<string, float> Learned, Dictionary<string, int[]> Practice);
+    /// <param name="Bought">How much of every kind the merchant has bought lately.</param>
+    /// <param name="Change">Less than a coin that somebody still owes somebody.</param>
+    public sealed record MarketPart(Dictionary<string, float> Bought, float Change);
     public sealed record Order(string Tool, string Metal, int Blows);
     public sealed record Amount(string What, int Count);
     /// <param name="Number">Which of the player's boats of this kind, or which ship of a group.</param>
