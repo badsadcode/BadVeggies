@@ -77,7 +77,12 @@ public sealed class SaveGame
         public Aboard? On { get; set; }
         public Dictionary<string, int> Ore { get; set; } = [];
         public List<Amount> Food { get; set; } = [];
+        /// <summary>The metal of every tool that isn't worn any more.</summary>
+        public Dictionary<string, string> Tools { get; set; } = [];
+        /// <summary>What the smith is making for them.</summary>
+        public Order? Smith { get; set; }
     }
+    public sealed record Order(string Tool, string Metal, int Blows);
     /// <summary>What was picked last comes last.</summary>
     public sealed record Amount(string What, int Count);
     /// <param name="Number">Which of the player's boats of this kind, or which ship of a group.</param>

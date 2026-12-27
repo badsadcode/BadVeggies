@@ -9,7 +9,7 @@ namespace BadVeggies.World;
 public sealed partial class Digger(Island island, Settlement village, Planting planting, Landmarks landmarks, Miner miner, Lumber lumber, Explorer explorer) : Node3D
 {
     private const float Reach = 4.2f, SwingTime = 0.42f;
-    private readonly Tool _spade = new("shovel", true), _pick = new("pickaxe", false);
+    private readonly Tool _spade = new("shovel", true, 0.52f), _pick = new("pickaxe", false, 100);
     private readonly ImmediateMesh _ring = new();
     private readonly MeshInstance3D _mark = new();
     private readonly StandardMaterial3D _ink = new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, CullMode = BaseMaterial3D.CullModeEnum.Disabled, NoDepthTest = true };
@@ -20,6 +20,10 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     private Miner.Spot? _ore;
     private Caves.Spot? _wall;
     private string _complaint = "";
+
+    public Gear Gear { get; init; } = new();
+    /// <summary>Holds a tool up for a moment, to look at it.</summary>
+    public void Show(Craft craft) => (craft == Craft.Spade ? _spade : _pick).Shown = Tool.Proud;
 
     /// <summary>Whether the spade is out.</summary>
     public bool Out { get; set; }
@@ -35,6 +39,9 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     {
         explorer.AddChild(_spade);
         explorer.AddChild(_pick);
+        _spade.Dress(Gear[Craft.Spade]);
+        _pick.Dress(Gear[Craft.Pickaxe]);
+        Gear.Changed += craft => { if (craft == Craft.Spade) _spade.Dress(Gear[craft]); else if (craft == Craft.Pickaxe) _pick.Dress(Gear[craft]); };
         (_mark.Mesh, _mark.MaterialOverride, _mark.CastShadow) = (_ring, _ink, GeometryInstance3D.ShadowCastingSetting.Off);
         AddChild(_mark);
         miner.Sink = (at, to) => { for (int i = 0; i < 4 && island.HeightAt(at.X, at.Z) > to + 0.2f; i++) if (Work(Job.Dig, at.X, at.Z, 0) == null) break; };
@@ -78,10 +85,10 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     public void Work(float delta)
     {
         _complain -= delta;
-        float before = _swing;
-        _swing = Math.Min(_swing + delta / SwingTime, 1);
         // Under the ground there is no use for a spade.
         bool rock = _wall is { } w && (w.Ore != null || Out), below = Caves?.Inside != null, ore = _ore != null || rock, able = ore ? _job == Job.Dig : Out && _ground != null;
+        float before = _swing;
+        _swing = Math.Min(_swing + delta / (SwingTime * Gear.Pace(ore || Out && below ? Craft.Pickaxe : Craft.Spade)), 1);
         if (_held && able && _swing >= 1) _swing = before = 0;
         if (before < Tool.HitAt && _swing >= Tool.HitAt)
         {
@@ -96,7 +103,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
             }
             else if (Out && _ground is { } at && _job is { } job)
             {
-                if (Work(job, at.X, at.Z, _level) == null) (_complaint, _complain) = (Why(job, at), 1.6f);
+                if (Work(job, at.X, at.Z, _level, Gear.Scoop) == null) (_complaint, _complain) = (Why(job, at), 1.6f);
                 else explorer.Shake(0.012f);
             }
         }
@@ -108,9 +115,9 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     }
 
     /// <summary>One stroke, wherever and whoever it comes from.</summary>
-    public Change? Work(Job job, float x, float z, float level)
+    public Change? Work(Job job, float x, float z, float level, float strength = 1)
     {
-        if (island.Works!.Work(job, x, z, level, Room(x, z)) is not { } change) return null;
+        if (island.Works!.Work(job, x, z, level, Room(x, z), strength) is not { } change) return null;
         var at = new Vector3(x, island.HeightAt(x, z) + 0.1f, z);
         Bits.Burst(this, at, job == Job.Flatten ? 8 : 14, new Color(0.17f, 0.11f, 0.065f), 0.09f, 0.5f, Vector3.Up, 2.6f, 0.9f, 9.8f);
         Reshaped(change);
@@ -193,16 +200,29 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
     }
 
     /// <summary>Something in the hand, shown while there is use for it.</summary>
-    private sealed partial class Tool(string name, bool thrust) : Node3D
+    private sealed partial class Tool(string name, bool thrust, float edge) : Node3D
     {
         /// <summary>The moment in a swing, 0 to 1, when it lands.</summary>
-        public const float HitAt = 0.5f;
+        public const float HitAt = 0.5f, Proud = 2.6f;
+        private readonly List<MeshInstance3D> _meshes = [];
         private float _raised;
+        /// <summary>Seconds left that it is held up to be looked at.</summary>
+        public float Shown { get; set; }
+
+        /// <summary>Gives it a head of another metal.</summary>
+        public void Dress(Metal metal)
+        {
+            foreach (var mesh in _meshes) if (mesh.Mesh.SurfaceGetMaterial(0) is BaseMaterial3D own) mesh.MaterialOverride = Smithy.Skin(own, metal, edge);
+        }
 
         public override void _Ready()
         {
             var root = GD.Load<PackedScene>($"res://tools/{name}.glb").Instantiate<Node3D>();
-            foreach (var mesh in root.FindChildren("*", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>()) (mesh.CastShadow, mesh.Layers) = (GeometryInstance3D.ShadowCastingSetting.Off, Cavern.Both);
+            foreach (var mesh in root.FindChildren("*", nameof(MeshInstance3D), true, false).Cast<MeshInstance3D>())
+            {
+                (mesh.CastShadow, mesh.Layers) = (GeometryInstance3D.ShadowCastingSetting.Off, Cavern.Both);
+                _meshes.Add(mesh);
+            }
             // It lies along X in its file, with the business end at +X; here that end points away from the eye.
             root.Transform = thrust ? new Transform3D(new Basis(new Vector3(0, 0, -1), new Vector3(0, 1, 0), new Vector3(1, 0, 0)), Vector3.Zero)
                 : new Transform3D(new Basis(new Vector3(0, 1, 0), new Vector3(1, 0, 0), new Vector3(0, 0, -1)), Vector3.Zero);
@@ -212,7 +232,8 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
 
         public void Pose(bool ready, float swing, float delta)
         {
-            _raised = Mathf.MoveToward(_raised, ready ? 1 : 0, delta * 5);
+            Shown = Math.Max(Shown - delta, 0);
+            _raised = Mathf.MoveToward(_raised, ready || Shown > 0 ? 1 : 0, delta * 5);
             Visible = _raised > 0;
             float back = Mathf.SmoothStep(0, 0.3f, swing) - Mathf.SmoothStep(0.3f, HitAt, swing), through = Mathf.SmoothStep(0.3f, HitAt, swing) - Mathf.SmoothStep(HitAt + 0.08f, 1, swing), down = 0.6f * (1 - _raised);
             if (thrust)

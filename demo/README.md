@@ -10,12 +10,12 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | Key | Does |
 |---|---|
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
-| E | open or close the door in front of you |
+| E | open or close the door in front of you; talk to the blacksmith |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
 | right click, or hold | pick fruit, vegetables and grain |
 | Q | on foot: take the spade or put it away. Left digs, right heaps up, middle levels the ground to your feet |
 | click, or hold | mine the ore in front of you |
-| O, K | go to the next vein of ore, the next cave |
+| O, K, B | go to the next vein of ore, the next cave, the blacksmith |
 | L | lantern; in a cave it lights by itself |
 | F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
 | G | glide by itself |
@@ -47,7 +47,7 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
 
-- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, your boats, the time of day, the factions with all their ships, what you carry and where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
 - **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
 - **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
 - **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
@@ -337,17 +337,17 @@ A picked plant stays the instance it was. BadVeggies numbers the fruit in `TEXCO
 says how much is gone, and the shader folds that fruit into a point. No second model, no extra draw call.
 What flies into the basket is the plant's `_Fruit.glb`. From far away, where the plant is only a picture, fruit is painted over with leaf colour.
 
-You still walk through crops, there is no sound, and everything is ripe again at the next start.
+You still walk through crops, and there is no sound. What you picked stays picked, see [Saving](#saving).
 
 ## Chopping
 
 ![A sequoia falling, a felled willow, a redwood stump and a felled kapok](../docs/images/world-chopping.jpg)
 
 Every tree can be felled; thick ones take more hits. It falls away from you, the crown slumps where it meets the ground,
-and three more hits turn it into logs. The pieces come from the plant's `_Chopped.glb`, so stump, trunk and logs match.
+and three more hits, fewer with a [better axe](#the-blacksmith), turn it into logs. The pieces come from the plant's `_Chopped.glb`, so stump, trunk and logs match.
 Untouched trees cost nothing extra: they stay multimesh instances until the first hit.
 
-Falling trees pass through their neighbours and through houses, there is no sound, and everything has grown back at the next start.
+Falling trees pass through their neighbours and through houses, there is no sound, and nothing grows back.
 
 ## Digging and mining
 
@@ -362,13 +362,33 @@ Falling trees pass through their neighbours and through houses, there is no soun
 - **Ore.** `Lodes.cs` places about 70 veins from [BadRocks](https://github.com/badsadcode/BadRocks): copper, tin, iron, coal, salt, silver and gold, each
   where it suits the biome. A copper and a tin vein always lie near the village. Of most you see the top; some lie wholly under the ground, and only
   lumps on top give them away.
-- **Mining.** Three blows break a chunk and its ore drops; walk over it to pick it up. Chunks that nothing holds up any more fall and break by themselves.
+- **Mining.** With a worn pickaxe three blows break a chunk and its ore drops; walk over it to pick it up. Chunks that nothing holds up any more fall and break by themselves.
   An untouched vein is one instance; its chunks appear at the first blow.
 - **How.** `Earthworks.cs` keeps only the changes, half a metre apart, in squares of 16 m that exist where somebody dug. The terrain gets finer patches there,
   and the shaders read the same changes from a texture. The land as it was stays available as `Island.Wild`, and decides what grows where.
   A stroke depends on nothing but its place and kind, so it could be sent to other players.
 
-Nothing is saved yet: at the next start the island is whole again. There is no sound, and ore is good for nothing so far.
+There is no sound, and salt, silver and gold are good for nothing so far.
+
+## The blacksmith
+
+You begin with a worn pickaxe, axe and spade. The smith in the village makes better ones, from six in the morning to six in the evening:
+stand in front of the smith and press E, then 1, 2 or 3. The ore is paid at once. The smith goes to the anvil, and the tool is done when the hammer has
+come down on it often enough, after half a minute or so. You can go away and will hear when it is ready; E in front of the smith gives it to you.
+
+| | Ore for each tool | Swings take | Blows for a chunk of ore, or a trunk into logs | Blows to fell a tree | Earth per stroke |
+|---|---|---|---|---|---|
+| Worn | | 100% | 3 | 3 to 14 | 100% |
+| Bronze | 12 copper, 3 tin | 90% | 2 | 75% | 120% |
+| Iron | 16 iron | 80% | 2 | 55% | 135% |
+| Steel | 20 iron, 12 coal | 70% | 1 | 40% | 150% |
+
+The smith offers the best you have ore for, otherwise the next step up; nobody has to go through all of them. Copper and tin lie near the village,
+iron in the Lipowo mine, and more of it with the coal further out.
+
+`Gear.cs` holds the numbers, what one player owns and what is being made; it knows nothing of Godot. `Smithy.cs` is the talk with the smith and the looks:
+`tool.gdshader` recolours what is metal on the BadProps pickaxe, and shoes the blade of the wooden spade. The smith is the same person who works there all day.
+An order only makes the anvil the preferred place, and the blows that count are the ones that throw sparks.
 
 `-- --shots <folder> --dig all` digs, heaps up, levels and mines in several places and checks the limits. `-- --press N,O,Q` presses keys one after another.
 
@@ -380,6 +400,7 @@ Nothing is saved yet: at the next start the island is whole again. There is no s
 | `Waterways.cs`, `FreshWater.cs` | Where rivers and lakes are, their level and current, and the meshes of their surface. The first has no Godot types. |
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
+| `Gear.cs`, `Smithy.cs`, `tool.gdshader` | What the tools are made of, what that is worth and costs; the blacksmith. |
 | `Lodes.cs`, `Miner.cs` | Where ore lies; chunks, lumps and what falls down. |
 | `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |

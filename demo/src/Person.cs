@@ -30,6 +30,12 @@ public sealed class Person
     public bool Strikes { get; private set; }
     /// <summary>Where it lands: metres to the left of the feet, above and ahead of them, for somebody of scale 1. The movement begins and ends there.</summary>
     public static readonly Vector3 Blow = new(0.11f, 0.92f, 0.83f);
+    /// <summary>Somebody talks to them: where that one's eyes are. They stop what they do and turn there.</summary>
+    public Vector3? Attends { get; set; }
+    private bool _attended;
+    /// <summary>What they had better do now, if it is among what they do at this hour.</summary>
+    public Func<Spot, bool>? Prefers { get; set; }
+
     /// <summary>Could not get somewhere. For the tour.</summary>
     public string? Trouble { get; set; }
 
@@ -39,6 +45,8 @@ public sealed class Person
     private string _clip = "idle", _before = "idle";
     private float _time, _timeBefore, _shows = 1, _left, _settle, _greeted;
     private int _at, _next;
+    private const float Patience = 1.8f;
+    private float _patience = Patience;
     private List<Vector3>? _way;
     private Task<List<Vector3>?>? _search;
     private (Vector3 At, float Yaw) _from;
@@ -87,6 +95,21 @@ public sealed class Person
         _timeBefore += delta;
         _shows = Math.Min(_shows + delta / 0.35f, 1);
         _greeted -= delta;
+        if (Attends is { } guest)
+        {
+            _attended = true;
+            Play("idle_armscrossed");
+            float want = MathF.Atan2(guest.X - Position.X, guest.Z - Position.Z);
+            Yaw += Math.Clamp(Mathf.AngleDifference(Yaw, want), -4 * delta, 4 * delta);
+            return;
+        }
+        if (_attended)
+        {
+            // Back to it.
+            _attended = false;
+            if (_way == null) (_from, _settle) = ((Position, Yaw), 1);
+            Play(_way == null ? Spot.Doing.Clip : _gait);
+        }
         // A gesture is over at some point.
         if (!clip.Loops && _time > clip.Duration - 0.3f && _way == null) Play(Spot.Doing.Clip == _clip ? "idle" : Spot.Doing.Clip);
 
@@ -108,8 +131,11 @@ public sealed class Person
         {
             var block = Block(hour);
             if (block != _now) (_now, _next, _left) = (block, -1, Math.Min(_left, _dice.NextSingle() * 25)); // not everybody goes home in the same second
+            bool rather = Prefers != null && _now.Any(Prefers);
+            if (rather && !Prefers!(Spot)) _left = Math.Min(_left, 1.5f);
             if (_left > 0) return;
-            _next = (_next + 1) % _now.Length;
+            if (rather && Prefers!(Spot) && _now.Contains(Spot)) { _left = 5; return; }
+            do _next = (_next + 1) % _now.Length; while (rather && !Prefers!(_now[_next]));
             if (_now[_next] == Spot) { _left = Spot.Doing.Seconds; return; }
             var (from, to) = (Spot, _now[_next]);
             _search = Task.Run(() => paths.Find(from, to));
@@ -128,8 +154,10 @@ public sealed class Person
 
     private void Walk(float delta, Func<Vector3, float> floor, Vector3 viewer)
     {
-        // Not through whoever stands there.
+        // Not through whoever stands there, at least not at once. Later they squeeze past, and whoever it is gets pushed aside.
         bool blocked = new Vector2(viewer.X - Position.X, viewer.Z - Position.Z).Length() < 0.9f && Math.Abs(viewer.Y - Position.Y - 1.6f) < 1 && Ahead(viewer) > 0.3f;
+        _patience = blocked ? _patience - delta : Math.Min(_patience + delta, Patience);
+        blocked &= _patience > 0;
         if (blocked != (_clip == "idle")) Play(blocked ? "idle" : _gait);
         if (blocked) return;
         float left = Model.Movements.Clips[_clip].Speed * Model.Scale * delta;

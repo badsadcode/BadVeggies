@@ -8,7 +8,7 @@ namespace BadVeggies.World;
 /// </summary>
 public sealed partial class Lumber(Island island, Planting planting, Pickings pickings, IReadOnlyList<PlantField> fields, Explorer explorer, Texture2D heights) : Node3D
 {
-    private const float Reach = 3, SwingTime = 0.5f, HitsToSplit = 3, Gravity = 9.8f;
+    private const float Reach = 3, SwingTime = 0.5f, Gravity = 9.8f;
 
     private readonly List<Tree> _trees = [];
     private readonly List<Log> _rolling = [], _logs = [];
@@ -18,12 +18,20 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     private bool _swinging;
     private float _swing = 1, _look;
 
+    public Gear Gear { get; init; } = new();
+    /// <summary>Holds the axe up for a moment, to look at it.</summary>
+    public void Show() => _axe.Shown = 2.6f;
+    /// <summary>Blows that fell a tree with this axe.</summary>
+    private int Needed(Tree tree) => Gear.ToFell(tree.Needed);
+
     /// <summary>What the axe could do right now, for the screen.</summary>
     public string Hint { get; private set; } = "";
 
     public override void _Ready()
     {
         explorer.AddChild(_axe);
+        _axe.Dress(Gear[Craft.Axe]);
+        Gear.Changed += craft => { if (craft == Craft.Axe) _axe.Dress(Gear[craft]); };
         // Draw one of everything behind the loading screen, or the first hit would wait for its shaders.
         var ahead = new Transform3D(Basis.Identity, explorer.GlobalPosition - explorer.GlobalBasis.Z * 40);
         foreach (var species in planting.TreeSpecies.Where(s => s.Chopped != null).DistinctBy(s => ((BaseMaterial3D)s.Chopped!.Top.Mesh.SurfaceGetMaterial(0)).CullMode))
@@ -49,15 +57,15 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         if (busy && _swing >= 1) { (_target, Hint, _look) = (null, "", 0); _axe.Pose(false, 1, delta); return; }
         if ((_look -= delta) <= 0) { _target = Aim(); _look = 0.08f; }
         float before = _swing;
-        _swing = Math.Min(_swing + delta / SwingTime, 1);
+        _swing = Math.Min(_swing + delta / (SwingTime * Gear.Pace(Craft.Axe)), 1);
         if (_swinging && _swing >= 1 && _target != null) _swing = before = 0;
         if (before < Axe.HitAt && _swing >= Axe.HitAt && (_target = Aim()) != null) _target = Strike(_target, -explorer.GlobalBasis.Z);
         _axe.Pose(_target != null || _swing < 1, _swing, delta);
         Hint = _target switch
         {
             Standing s => $"{Name(s)}   click to chop",
-            Tree { State: State.Standing } t => $"{Name(t.Plant)}   {t.Hits} of {t.Needed}",
-            Tree t => $"{Name(t.Plant)}   chop into logs   {t.Hits} of {HitsToSplit}",
+            Tree { State: State.Standing } t => $"{Name(t.Plant)}   {t.Hits} of {Math.Max(Needed(t), t.Hits)}",
+            Tree t => $"{Name(t.Plant)}   chop into logs   {t.Hits} of {Math.Max(Gear.ToSplit, t.Hits)}",
             _ => "",
         };
 
@@ -104,15 +112,15 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         {
             if (tree.Hits == 1) tree.Direction = direction;
             Chips(tree.Middle - tree.Direction * tree.Radius, -tree.Direction);
-            float done = tree.Hits / (float)tree.Needed;
+            float done = Math.Min(tree.Hits / (float)Needed(tree), 1);
             tree.Notch(Notch(tree.Direction, tree.Radius, done));
             tree.Tremble = 1;
-            if (tree.Hits >= tree.Needed) (tree.State, tree.Hits, tree.Speed) = (State.Falling, 0, 0.1f);
+            if (tree.Hits >= Needed(tree)) (tree.State, tree.Hits, tree.Speed) = (State.Falling, 0, 0.1f);
         }
         else if (tree.State == State.Down)
         {
             Chips(explorer.GlobalPosition - explorer.GlobalBasis.Z * Reach * 0.8f, Vector3.Up);
-            if (tree.Hits >= HitsToSplit) Split(tree);
+            if (tree.Hits >= Gear.ToSplit) Split(tree);
         }
         return tree;
     }
@@ -260,7 +268,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
             if (planting.First((saved.I, saved.J)) is not { Species.Chopped: not null } plant) continue;
             var tree = Touch(plant);
             (tree.State, tree.Hits, tree.Direction, tree.Speed, tree.Landed) = (Enum.Parse<State>(saved.State), saved.Hits, new Vector3(saved.Falls[0], 0, saved.Falls[1]), saved.Speed, saved.Landed);
-            tree.Notch(Notch(tree.Direction, tree.Radius, tree.State == State.Standing ? tree.Hits / (float)tree.Needed : 1));
+            tree.Notch(Notch(tree.Direction, tree.Radius, tree.State == State.Standing ? Math.Min(tree.Hits / (float)Needed(tree), 1) : 1));
             tree.Tilt(tree.State == State.Standing ? 0 : saved.Angle);
             if (tree.State != State.Down) continue;
             Settle(tree, saved.Angle);
@@ -346,6 +354,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         /// <summary>The treetop, in the tree's own space.</summary>
         public Vector3 Tip { get; } = plant.Species.Chopped!.Cut with { Y = plant.Species.Height * 0.95f };
         public float Length => (Tip.Y - Parts.Cut.Y) * Scale;
+        /// <summary>Blows it takes with a worn axe.</summary>
         public int Needed => Math.Clamp((int)MathF.Round(2 + Math.Min(Radius, Trunk * 3) * 6), 3, 14);
         public Vector3 Direction { get; set; } = Vector3.Forward;
         public float Angle { get; private set; }
@@ -424,16 +433,20 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     {
         /// <summary>The moment in a swing, 0 to 1, when the blade lands.</summary>
         public const float HitAt = 0.55f;
+        private readonly StandardMaterial3D _head = new() { Metallic = 0.35f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
         private float _raised;
+        /// <summary>Seconds left that it is held up to be looked at.</summary>
+        public float Shown { get; set; }
+
+        public void Dress(Metal metal) => (_head.AlbedoColor, _head.Roughness) = Smithy.Look(metal);
 
         public override void _Ready()
         {
             Visible = false;
             var wood = new StandardMaterial3D { AlbedoColor = new Color(0.55f, 0.38f, 0.22f), Roughness = 0.7f };
-            var steel = new StandardMaterial3D { AlbedoColor = new Color(0.62f, 0.64f, 0.67f), Metallic = 0.7f, Roughness = 0.35f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
             Add(new CylinderMesh { TopRadius = 0.012f, BottomRadius = 0.016f, Height = 0.66f, RadialSegments = 8, Rings = 1 }, wood, Vector3.Zero);
-            Add(new BoxMesh { Size = new Vector3(0.06f, 0.07f, 0.036f) }, steel, new Vector3(0.01f, 0.28f, 0));
-            Add(Blade(), steel, new Vector3(-0.02f, 0.28f, 0));
+            Add(new BoxMesh { Size = new Vector3(0.06f, 0.07f, 0.036f) }, _head, new Vector3(0.01f, 0.28f, 0));
+            Add(Blade(), _head, new Vector3(-0.02f, 0.28f, 0));
 
             void Add(Mesh mesh, Material material, Vector3 at) => AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = at, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
@@ -452,7 +465,8 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
 
         public void Pose(bool ready, float swing, float delta)
         {
-            _raised = Mathf.MoveToward(_raised, ready ? 1 : 0, delta * 5);
+            Shown = Math.Max(Shown - delta, 0);
+            _raised = Mathf.MoveToward(_raised, ready || Shown > 0 ? 1 : 0, delta * 5);
             Visible = _raised > 0;
             // Back over the shoulder, then fast into the trunk, then home.
             float back = Mathf.SmoothStep(0, 0.35f, swing) - Mathf.SmoothStep(0.35f, HitAt, swing), through = Mathf.SmoothStep(0.35f, HitAt, swing) - Mathf.SmoothStep(HitAt + 0.05f, 1, swing);

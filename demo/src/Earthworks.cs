@@ -84,8 +84,9 @@ public sealed class Earthworks(Island wild)
     /// <summary>One stroke of the spade.</summary>
     /// <param name="level">For <see cref="Job.Flatten"/>: the height it should get.</param>
     /// <param name="room">For a place: how freely it may be worked, 0 to 1, and how low it may get.</param>
+    /// <param name="strength">How much earth a stroke moves, compared to a plain spade.</param>
     /// <returns>Null if nothing moved.</returns>
-    public Change? Work(Job job, float x, float z, float level, Func<float, float, (float Freely, float Lowest)> room)
+    public Change? Work(Job job, float x, float z, float level, Func<float, float, (float Freely, float Lowest)> room, float strength = 1)
     {
         float radius = Radius(job);
         int left = Math.Max((int)MathF.Floor((x - radius + Island.Width / 2) / Step), 1), top = Math.Max((int)MathF.Floor((z - radius + Island.Width / 2) / Step), 1);
@@ -107,9 +108,9 @@ public sealed class Earthworks(Island wild)
             float weight = share[p] = freely * (1 - Noise.Smooth(radius * 0.45f, radius, away));
             float wish = job switch
             {
-                Job.Dig => before[p] - 0.55f * weight,
-                Job.Raise => before[p] + 0.45f * weight,
-                _ => before[p] + Math.Clamp(level - before[p], -0.6f, 0.6f) * Math.Min(weight * 1.6f, 1),
+                Job.Dig => before[p] - 0.55f * strength * weight,
+                Job.Raise => before[p] + 0.45f * strength * weight,
+                _ => before[p] + Math.Clamp(level - before[p], -0.6f, 0.6f) * Math.Min(weight * 1.6f * strength, 1),
             };
             wish = Math.Min(Math.Max(wish, floor[p]), first[p] + Highest);
             // A limit stops a stroke, it does not undo what is already there.

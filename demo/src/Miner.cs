@@ -8,12 +8,14 @@ namespace BadVeggies.World;
 /// </summary>
 public sealed partial class Miner(Island island, Lodes lodes, PlantField field, Explorer explorer) : Node3D
 {
-    private const float Gravity = 9.8f, HitsToBreak = 3, Handy = 1.7f, Flight = 0.35f;
+    private const float Gravity = 9.8f, Handy = 1.7f, Flight = 0.35f;
     private readonly Dictionary<Lode, Quarry> _open = [];
     private readonly List<Lump> _lumps = [];
     private readonly List<Falling> _falling = [];
     private readonly Dictionary<string, int> _basket = [];
 
+    /// <summary>The pickaxe that does the work.</summary>
+    public Gear Gear { get; init; } = new();
     /// <summary>Lowers the ground where a chunk came out of it, down to a height.</summary>
     public Action<Vector3, float> Sink { get; set; } = (_, _) => { };
     /// <summary>Called when somebody could bump into something else than before.</summary>
@@ -78,7 +80,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         return best;
     }
 
-    public (int Hits, int Needed) Progress(Spot spot) => (QuarryOf(spot.Lode)?.Hits[spot.Chunk] ?? 0, (int)HitsToBreak);
+    public (int Hits, int Needed) Progress(Spot spot) => (QuarryOf(spot.Lode)?.Hits[spot.Chunk] ?? 0, Gear.ToBreak);
 
     /// <summary>One blow with the pickaxe.</summary>
     public void Strike(Spot spot)
@@ -87,7 +89,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         if (quarry.Gone[spot.Chunk]) return;
         explorer.Shake(0.025f);
         Bits.Burst(this, spot.At, 12, new Color(0.17f, 0.16f, 0.15f), 0.05f, 0.06f, (explorer.GlobalPosition - spot.At).Normalized() + Vector3.Up * 0.6f, 3.4f, 1, Gravity);
-        if (++quarry.Hits[spot.Chunk] < HitsToBreak) return;
+        if (++quarry.Hits[spot.Chunk] < Gear.ToBreak) return;
         quarry.Gone[spot.Chunk] = true;
         Shatter(spot.Lode, spot.Chunk, quarry.Nodes[spot.Chunk]);
         var chunk = quarry.Pieces.Chunks[spot.Chunk];
@@ -186,6 +188,15 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         var p = lump.Node.Position;
         lump.Node.Position = p with { Y = FloorAt(p) - 0.02f };
         (lump.Still, lump.Speed) = (true, Vector3.Zero);
+    }
+
+    /// <summary>Takes ore out of the basket, or nothing if there isn't enough of everything.</summary>
+    public bool Pay(IReadOnlyList<(string Mineral, int Count)> price)
+    {
+        if (price.Any(p => _basket.GetValueOrDefault(p.Mineral) < p.Count)) return false;
+        foreach (var (mineral, count) in price) if ((_basket[mineral] -= count) == 0) _basket.Remove(mineral);
+        List();
+        return true;
     }
 
     private void List() => Basket = string.Join("\n", _basket.Select(b => $"{char.ToUpperInvariant(b.Key[0])}{b.Key[1..]} ore  {b.Value}"));

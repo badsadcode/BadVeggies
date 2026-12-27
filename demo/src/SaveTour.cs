@@ -10,7 +10,7 @@ namespace BadVeggies.World;
 /// after that, reads the save, compares what it got with what is in the file, and takes the same pictures.
 /// "board" and "helm" read a save, get on a ship and save again.
 /// </summary>
-public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes)
+public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear)
 {
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
@@ -155,6 +155,9 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
             for (int k = 0; k < 9; k++) for (int h = 0; h < 4; h++) cave.Dig(start + cave.Basis.X * k * 0.45f + Vector3.Up * (0.4f + h * 0.5f), 0.62f);
         }
 
+        gear.Set(Craft.Axe, Metal.Bronze);
+        gear.Set(Craft.Spade, Metal.Steel);
+        gear.Begin(Craft.Pickaxe, Metal.Iron);
         homes.Restore([.. homes.All.Take(2).SelectMany(h => new[] { h.At.Origin.X, h.At.Origin.Z })]);
         fleet.Ships.First(s => s.Led == null && s.Model.Kind == "sloop").Put(new Vector2(480, 930), 1);
         // Somebody is on the open sea when it is saved.
