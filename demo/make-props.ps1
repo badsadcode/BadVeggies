@@ -58,14 +58,16 @@ foreach ($i in 1..3) { dotnet $tool make plank --name "fit_plank_$i" --size '2.2
 dotnet $tool make sawdust --name fit_sawdust --size '1,0.2,0.8' --wood raw --wear 0 --shared --levels no --collision no --out $props
 
 # What people build from planks. Models for data/furniture.json, whose sizes the game reads from them.
-# The bed is not rustic: its sheets would have stains.
+# Good work is neat, everything else rustic. The bed is always neat: its sheets would have stains.
 $furniture = [ordered]@{
     bench = 'bench --size 1.6,0.45,0.34 --style sawn'; stool = 'stool --style round'; table = 'table --size 1.6,0.75,0.8'; chest = 'chest --size 1,0.55,0.5 --lid flat'
     shelf = 'shelf --goods nothing'; bed = 'bed --style boards --cloth undyed'; cupboard = 'cupboard --style open --filled no'
 }
-foreach ($piece in $furniture.GetEnumerator()) {
-    dotnet $tool make @($piece.Value -split ' ') --name "fit_$($piece.Key)" --look $(if ($piece.Key -eq 'bed') { 'neat' } else { 'rustic' }) --wood raw --wear 0 --shared --levels no --collision no --out $props
+foreach ($piece in $furniture.GetEnumerator()) { foreach ($look in 'rustic', 'neat') {
+    if ($piece.Key -eq 'bed' -and $look -eq 'rustic') { continue }
+    $name = "fit_$($piece.Key)" + $(if ($piece.Key -ne 'bed' -and $look -eq 'neat') { '_neat' })
+    dotnet $tool make @($piece.Value -split ' ') --name $name --look $look --wood raw --wear 0 --shared --levels no --collision no --out $props
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-    Remove-Item (Join-Path $props "fit_$($piece.Key).prop.json")
-}
+    Remove-Item (Join-Path $props "$name.prop.json")
+} }
 Remove-Item (Join-Path $props 'fit_whipsaw.prop.json'), (Join-Path $props 'fit_plank_*.prop.json'), (Join-Path $props 'fit_sawdust.prop.json')

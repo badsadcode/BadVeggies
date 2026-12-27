@@ -6,16 +6,19 @@ namespace BadVeggies.World;
 /// What people built from planks: choosing a place for it, standing on the ground or the floor, being bumped into, holding things, and
 /// being taken apart again, which gives every plank back. Villagers and animals walk through it, they don't know about it.
 /// </summary>
-public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes, Settlement village, Island island, Planting planting) : Node3D
+public sealed partial class Furniture(Pack pack, Skills skills, Explorer explorer, Homes homes, Settlement village, Island island, Planting planting) : Node3D
 {
     private const float Reach = 3.2f, Farthest = 4.5f, Steepest = 0.35f, Step = MathF.PI / 12;
 
     /// <summary>One piece that stands somewhere.</summary>
-    public sealed class Piece(Design design, Wood wood, Node3D node, Node3D? lid, float yaw)
+    public sealed class Piece(Design design, Wood wood, Quality quality, Node3D node, Node3D? lid, float yaw)
     {
         public Design Design => design;
         public Wood Wood => wood;
-        public string Name => design.Of(wood);
+        public Quality Quality => quality;
+        public string Name => quality.Of(design.Of(wood));
+        /// <summary>Kilograms that go into it.</summary>
+        public float Holds => design.Room(quality);
         public Node3D Node => node;
         public Node3D? Lid => lid;
         public float Yaw => yaw;
@@ -30,7 +33,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
 
     private static readonly Dictionary<string, Shape> Shapes = [];
     private readonly List<Piece> _pieces = [];
-    private (Design Design, Wood Wood)? _plan;
+    private (Design Design, Wood Wood, Quality Quality)? _plan;
     private Node3D? _ghost;
     private float _turned, _light;
     private bool _pressed, _busy;
@@ -58,8 +61,9 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
     public void Plan(Design design, Wood wood)
     {
         Leave();
-        (_plan, _turned, _pressed) = ((design, wood), 0, false);
-        AddChild(_ghost = Make(design, wood).Node);
+        var quality = skills.Of(design, wood);
+        (_plan, _turned, _pressed) = ((design, wood, quality), 0, false);
+        AddChild(_ghost = Make(design, wood, quality).Node);
     }
 
     /// <summary>Forgets about it. No planks are gone.</summary>
@@ -93,7 +97,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
         if ((_light -= delta) < 0) { _light = 0.4f; foreach (var piece in _pieces) if (piece.Node.Position.DistanceSquaredTo(explorer.Position) < 900) Shade(piece.Node); }
         _seen = null;
         if (!able) Leave();
-        if (_plan is { } plan) { Place(plan.Design, plan.Wood); _busy = true; return; }
+        if (_plan is { } plan) { Place(plan.Design, plan.Wood, plan.Quality); _busy = true; return; }
         // The click that put it down is not one for the axe.
         if (_busy && (Input.IsMouseButtonPressed(MouseButton.Left) || Input.IsMouseButtonPressed(MouseButton.Right))) { Hint = ""; return; }
         _busy = false;
@@ -101,9 +105,9 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
         Hint = _seen is not { } seen ? "" : (Wanted ? $"E   open the {seen.Name}          " : "") + $"X   take {(Wanted ? "it" : "the " + seen.Name)} apart";
     }
 
-    private void Place(Design design, Wood wood)
+    private void Place(Design design, Wood wood, Quality quality)
     {
-        var box = ShapeOf(design).Box;
+        var box = ShapeOf(design, quality).Box;
         Vector3 look = -explorer.GlobalBasis.Z, ahead = (new Basis(Vector3.Up, explorer.Rotation.Y) * Vector3.Forward).Normalized();
         // Its front towards whoever builds it.
         float yaw = explorer.Rotation.Y + _turned;
@@ -122,14 +126,15 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
         _ghost!.Transform = at;
         Shade(_ghost);
         Tint(_trouble == "");
-        Hint = (_trouble != "" ? _trouble : $"click   put the {design.Of(wood)} here") + "\nwheel   turn it          right click   leave it";
+        Hint = (_trouble != "" ? _trouble : $"click   put the {quality.Of(design.Of(wood))} here") + "\nwheel   turn it          right click   leave it";
         if (!_pressed) return;
         _pressed = false;
         if (_trouble != "") return;
         if (!pack.Take(design.Price(wood))) { Leave(); Say($"You don't have {design.Planks} {wood.Name.ToLowerInvariant()} planks any more", 4); return; }
         Leave();
-        Put(design, wood, at.Origin, yaw);
+        Put(design, wood, quality, at.Origin, yaw);
         Sounds.Play(this, "plank_drop", at.Origin);
+        skills.Built(design, wood);
     }
 
     /// <summary>How far somebody could go straight ahead before a wall stops them, so that nothing ends up behind it.</summary>
@@ -188,7 +193,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
                 float trunk = (tree.Species.Chopped?.Radius ?? 0.05f) * tree.Transform.Basis.Column1.Length();
                 if (new Vector2(Math.Max(Math.Abs(local.X) - box.Size.X / 2, 0), Math.Max(Math.Abs(local.Z) - box.Size.Z / 2, 0)).Length() < trunk) return full;
             }
-        foreach (var other in _pieces) if (other.Node.Position.DistanceTo(middle) < 4 && Overlap(at, box, other.Node.Transform, ShapeOf(other.Design).Box)) return full;
+        foreach (var other in _pieces) if (other.Node.Position.DistanceTo(middle) < 4 && Overlap(at, box, other.Node.Transform, ShapeOf(other.Design, other.Quality).Box)) return full;
         return "";
     }
 
@@ -207,11 +212,11 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
 
     // ---------------------------------------------------------------- what stands there
 
-    private Piece Put(Design design, Wood wood, Vector3 at, float yaw)
+    private Piece Put(Design design, Wood wood, Quality quality, Vector3 at, float yaw)
     {
-        var (node, lid) = Make(design, wood);
+        var (node, lid) = Make(design, wood, quality);
         AddChild(node);
-        var piece = new Piece(design, wood, node, lid, yaw);
+        var piece = new Piece(design, wood, quality, node, lid, yaw);
         Stand(piece, at);
         Shade(node);
         _pieces.Add(piece);
@@ -220,7 +225,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
 
     private void Stand(Piece piece, Vector3 at)
     {
-        var box = ShapeOf(piece.Design).Box;
+        var box = ShapeOf(piece.Design, piece.Quality).Box;
         piece.Node.Transform = Settle(at, piece.Yaw, box).At;
         piece.Solids = new Solids(Solids.Box(box, piece.Node.Transform, true));
     }
@@ -256,6 +261,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
         if (_seen is not { } piece) return false;
         if (piece.Inside.Counts.Count > 0) { Say($"There is still something in the {piece.Name}", 4); return true; }
         foreach (var (plank, count) in piece.Design.Price(piece.Wood)) pack.Add(plank, count);
+        skills.TookApart(piece.Design, piece.Wood);
         Sounds.Play(this, "plank_drop", piece.Node.Position);
         piece.Node.QueueFree();
         _pieces.Remove(piece);
@@ -269,19 +275,21 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
 
     // ---------------------------------------------------------------- looks
 
-    private static Shape ShapeOf(Design design)
+    /// <summary>Good work has a neat model, if there is one: fit_table_neat beside fit_table.</summary>
+    private static Shape ShapeOf(Design design, Quality quality)
     {
-        if (Shapes.TryGetValue(design.Id, out var known)) return known;
         string name = "fit_" + design.Id;
+        if (quality.Neat && Prop.Exists(name + "_neat")) name += "_neat";
+        if (Shapes.TryGetValue(name, out var known)) return known;
         var whole = Prop.Load(name);
         var lid = Prop.Moving(name, "lid");
-        return Shapes[design.Id] = new Shape(Prop.Load(name, "body").ToMesh(true), whole.ToMesh().GetAabb(), lid == null ? null : Prop.Load(name, "lid").ToMesh(true), lid?.At ?? Transform3D.Identity, lid?.Axis ?? Vector3.Right, lid?.Most ?? 0, whole.Rustic);
+        return Shapes[name] = new Shape(Prop.Load(name, "body").ToMesh(true), whole.ToMesh().GetAabb(), lid == null ? null : Prop.Load(name, "lid").ToMesh(true), lid?.At ?? Transform3D.Identity, lid?.Axis ?? Vector3.Right, lid?.Most ?? 0, whole.Rustic);
     }
 
     /// <summary>One draw call, or two with a lid.</summary>
-    public static (Node3D Node, Node3D? Lid) Make(Design design, Wood wood)
+    public static (Node3D Node, Node3D? Lid) Make(Design design, Wood wood, Quality quality)
     {
-        var shape = ShapeOf(design);
+        var shape = ShapeOf(design, quality);
         var paint = Woodwork.Paint(wood, shape.Rustic);
         var node = new MeshInstance3D { Mesh = shape.Body, MaterialOverride = paint, VisibilityRangeEnd = 160, Layers = Cavern.Both };
         if (shape.Lid == null) return (node, null);
@@ -295,7 +303,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
         float goal = piece == InUse ? 1 : 0;
         if (piece.Open == goal) return;
         piece.Open = Mathf.MoveToward(piece.Open, goal, 2.2f * delta);
-        var shape = ShapeOf(piece.Design);
+        var shape = ShapeOf(piece.Design, piece.Quality);
         piece.Lid!.Transform = shape.Hinge * new Transform3D(new Basis(shape.Axis, shape.Most * piece.Open * piece.Open * (3 - 2 * piece.Open)), Vector3.Zero);
     }
 
@@ -331,7 +339,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
 
     // ---------------------------------------------------------------- saving
 
-    public List<SaveGame.Built> Store() => [.. _pieces.Select(p => new SaveGame.Built(p.Design.Id, p.Wood.Id, Numbers.Of(p.Node.Position), p.Yaw, p.Inside.Store([])))];
+    public List<SaveGame.Built> Store() => [.. _pieces.Select(p => new SaveGame.Built(p.Design.Id, p.Wood.Id, Numbers.Of(p.Node.Position), p.Yaw, p.Inside.Store([]), p.Quality.Id))];
 
     /// <summary>Once the ground and the caves are as they were.</summary>
     public void Restore(List<SaveGame.Built> all)
@@ -339,7 +347,7 @@ public sealed partial class Furniture(Pack pack, Explorer explorer, Homes homes,
         foreach (var saved in all)
         {
             if (Designs.Find(saved.What) is not { } design || Woods.All.FirstOrDefault(w => w.Id == saved.Wood) is not { } wood) { GD.PushWarning($"nobody knows how to build a {saved.Wood} {saved.What}"); continue; }
-            Put(design, wood, Numbers.Vector(saved.At), saved.Yaw).Inside.Fill(saved.Holds);
+            Put(design, wood, Qualities.Find(saved.Quality), Numbers.Vector(saved.At), saved.Yaw).Inside.Fill(saved.Holds);
         }
     }
 }

@@ -10,7 +10,7 @@ namespace BadVeggies.World;
 /// after that, reads the save, compares what it got with what is in the file, and takes the same pictures.
 /// "board" and "helm" read a save, get on a ship and save again.
 /// </summary>
-public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture)
+public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture, Skills skills)
 {
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
@@ -163,7 +163,11 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         GD.Print($"put down: {belongings.Drop(Items.Get("pumpkin"), 2) ?? "2 pumpkins"}");
 
         // A chest with something in it, and a bench.
-        furniture.Restore([new("chest", "oak", [Meadow.X + 9, island.HeightAt(Meadow.X + 9, Meadow.Z + 12), Meadow.Z + 12], 0.4f, [new("copper_ore", 5), new("apple", 3)]), new("bench", "birch", [Meadow.X + 6.5f, island.HeightAt(Meadow.X + 6.5f, Meadow.Z + 12), Meadow.Z + 12], -0.3f, [])]);
+        furniture.Restore([new("chest", "oak", [Meadow.X + 9, island.HeightAt(Meadow.X + 9, Meadow.Z + 12), Meadow.Z + 12], 0.4f, [new("copper_ore", 5), new("apple", 3)], "masterwork"), new("bench", "birch", [Meadow.X + 6.5f, island.HeightAt(Meadow.X + 6.5f, Meadow.Z + 12), Meadow.Z + 12], -0.3f, [])]);
+
+        var stool = Designs.Find("stool")!;
+        skills.Built(stool, Woods.All[0]);
+        skills.TookApart(stool, Woods.All[0]);
 
         // A log on the bench, half sawn.
         var oak = planting.Around(new Vector3(Settlement.X, 0, Settlement.Z), 400).First(t => t.Species.Name.StartsWith("oak"));

@@ -6,7 +6,8 @@ namespace BadVeggies.World;
 /// <param name="Plank">The item its planks are.</param>
 /// <param name="Trees">The plants it comes from.</param>
 /// <param name="Colour">Of fresh boards, and Grain of the lines in them.</param>
-public sealed record Wood(string Id, string Name, string Plank, string[] Trees, string Colour, string Grain);
+/// <param name="Hard">How many levels of skill it takes more to build equally well from it.</param>
+public sealed record Wood(string Id, string Name, string Plank, string[] Trees, string Colour, string Grain, int Hard = 0);
 
 public static class Woods
 {

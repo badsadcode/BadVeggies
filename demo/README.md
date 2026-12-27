@@ -50,7 +50,7 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
 
-- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, how good you are at woodworking, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
 - **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
 - **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
 - **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
@@ -378,15 +378,29 @@ M opens a window with everything that can be built from planks: stool, bench, ta
 the piece stands in front of you. Look where it should go, turn it with the wheel and click. It goes on level ground, on gentle slopes and on the floors of houses, and moves
 nearer when something is in the way. The planks are gone only once it stands. X takes it apart again and gives all of them back.
 
-E opens a chest. A click moves one thing between chest and pack, Shift and click all of its kind. It holds 150 kg, and no planks: they are longer than the chest.
+E opens a chest. A click moves one thing between chest and pack, Shift and click all of its kind. A common one holds 150 kg, and no planks: they are longer than the chest.
 A chest has to be empty before you can take it apart.
 
 `data/furniture.json` says what there is, how many planks it takes and how much goes into it. For another piece, add it there and export its model in raw wood as
-`props/fit_<id>.glb`, see the end of `make-props.ps1`; a part called `lid` opens with the chest. The pictures in the window are the models themselves.
-All but the bed are `--look rustic`: uneven boards, chips, cracks and wood that has gone grey in places. Rustic models have textures of their own, `badprops_rustic_crafted_*.png`.
+`props/fit_<id>.glb`, with `fit_<id>_neat.glb` for good work if you like, see the end of `make-props.ps1`; a part called `lid` opens with the chest. The pictures in the window are the models themselves.
+All but the bed are `--look rustic` up to fine quality: uneven boards, chips, cracks and wood that has gone grey in places. Rustic models have textures of their own, `badprops_rustic_crafted_*.png`.
 The game sees from the model which ones it needs, so neat and rustic pieces can be mixed.
 
 You bump into furniture, but villagers and animals walk through it. Nobody can sit or sleep on it, and nothing can be put on a table or a shelf.
+
+### Woodworking
+
+Sawing and building make you better at woodworking. The skill has 13 levels, and the build window shows the level and how far it is to the next. What you build is crude, common, fine,
+excellent or a masterwork, and the window says which before any planks are gone. There is no luck in it: it depends on the level, on the piece (a chest is more work than a stool) and on the
+wood (oak, beech, maple and fruitwood are harder than pine, acacia is the hardest). The tooltip of a piece says what counts and which level the next quality takes. Nothing is locked: a beginner
+can build a bed, just not a good one. A better chest holds more, from 120 to 195 kg. Excellent pieces and masterworks have straight boards without cracks; the others look rustic. The bed looks the
+same in every quality. Each level also makes the saw a little faster.
+
+Bigger and harder things teach more, and the same piece in the same wood teaches less every time, down to a quarter. What you took apart and only build again teaches nothing, so moving a chest is
+free, but one stack of planks makes no master. Furniture from older saves is common.
+
+`data/skills.json` says how much experience the levels take, `data/qualities.json` from which level work is how good and what that is worth. `"hard"` in `data/furniture.json` and `data/woods.json`
+is how many levels more something takes. What each thing teaches is in `Skills.cs`.
 
 ## Digging and mining
 
@@ -457,6 +471,7 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
 | `Items.cs`, `data/items.json` | Everything that can be carried, and what one player carries. |
 | `Furniture.cs`, `Designs.cs`, `Carpentry.cs`, `ChestWindow.cs`, `data/furniture.json` | What can be built from planks, putting it somewhere, and the windows to build and to fill a chest. |
+| `Skills.cs`, `data/skills.json`, `data/qualities.json` | What a player has learned, and how good their work is. No Godot types. |
 | `Sawmill.cs`, `Woods.cs`, `Woodwork.cs`, `raw_wood.gdshader`, `timber.gdshader`, `data/woods.json` | The saw bench, the kinds of wood, and what sawn wood looks like. |
 | `Inventory.cs`, `Look.cs`, `ui/` | The window with the pack; frames, buttons, fonts and pictures for any window. |
 | `Belongings.cs` | What somebody put down. |

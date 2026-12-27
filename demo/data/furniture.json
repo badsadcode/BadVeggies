@@ -1,9 +1,9 @@
 [
   {"id": "stool", "name": "Stool", "planks": 2, "about": "For one, or for a mug."},
   {"id": "bench", "name": "Bench", "planks": 4, "about": "Room for two, or three who like each other."},
-  {"id": "table", "name": "Table", "planks": 7, "about": "Everything ends up on it sooner or later."},
-  {"id": "chest", "name": "Chest", "planks": 6, "about": "Keeps up to 150 kg of your things.", "holds": 150},
-  {"id": "shelf", "name": "Shelf", "planks": 7, "about": "For a wall that looks too empty."},
-  {"id": "cupboard", "name": "Cupboard", "planks": 9, "about": "Open at the front, so keep it tidy."},
-  {"id": "bed", "name": "Bed", "planks": 10, "about": "Better than the hay."}
+  {"id": "table", "name": "Table", "planks": 7, "hard": 1, "about": "Everything ends up on it sooner or later."},
+  {"id": "chest", "name": "Chest", "planks": 6, "hard": 2, "about": "Keeps your things dry, up to {holds} kg of them.", "holds": 150},
+  {"id": "shelf", "name": "Shelf", "planks": 7, "hard": 1, "about": "For a wall that looks too empty."},
+  {"id": "cupboard", "name": "Cupboard", "planks": 9, "hard": 2, "about": "Open at the front, so keep it tidy."},
+  {"id": "bed", "name": "Bed", "planks": 10, "hard": 2, "about": "Better than the hay."}
 ]

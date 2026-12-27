@@ -25,6 +25,7 @@ public sealed partial class Sawmill : Node3D
 
     private readonly Lumber _lumber;
     private readonly Belongings _belongings;
+    private readonly Skills _skills;
     private readonly Explorer _explorer;
     private readonly MeshInstance3D _log = new() { Visible = false };
     private readonly Node3D _saw = new();
@@ -52,9 +53,9 @@ public sealed partial class Sawmill : Node3D
     /// <summary>A good place to stand.</summary>
     public Vector3 Stance => GlobalTransform * new Vector3(0.5f, 0, 1.9f);
 
-    public Sawmill(Island island, Homes homes, Lumber lumber, Belongings belongings, Explorer explorer)
+    public Sawmill(Island island, Homes homes, Lumber lumber, Belongings belongings, Skills skills, Explorer explorer)
     {
-        (_lumber, _belongings, _explorer) = (lumber, belongings, explorer);
+        (_lumber, _belongings, _skills, _explorer) = (lumber, belongings, skills, explorer);
         var place = Settlement.SawBench;
         // It stands on the higher of its two trestles; the legs go into the ground a little.
         Vector3 one = place * new Vector3(0.7f, 0, 0), other = place * new Vector3(-0.7f, 0, 0);
@@ -160,7 +161,7 @@ public sealed partial class Sawmill : Node3D
         if (_blank is not { } blank) return;
         float before = _phase;
         _phase += delta * Stroke;
-        _along += delta / CutTime / Math.Max(blank.Length / 2.5f, 0.6f);
+        _along += delta * _skills.SawSpeed / CutTime / Math.Max(blank.Length / 2.5f, 0.6f);
         Pose(blank);
         var wood = Woods.Of(blank.Plant.Species.Name)!;
         // Dust falls with every stroke down.
@@ -178,6 +179,7 @@ public sealed partial class Sawmill : Node3D
         {
             var from = GlobalTransform * new Transform3D(new Basis(Vector3.Right, MathF.PI / 2), new Vector3(0, Top + blank.Radius, (blank.At(_cuts - 2) + blank.At(_cuts - 1)) / 2));
             _belongings.Stack(Items.Get(wood.Plank), Beside(Items.Get(wood.Plank)), GlobalRotation.Y, from);
+            _skills.Sawn();
         }
         if (_cuts > blank.Planks) Clear(); else Shape();
     }

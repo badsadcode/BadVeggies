@@ -23,7 +23,7 @@ public sealed partial class ChestWindow(Pack pack, Furniture furniture) : Dialog
     {
         var inside = _chest!.Inside;
         var sides = Look.Lay(false, Look.Px(14),
-            Side(0, "In the chest", inside, Invariant($"{inside.Weight:0.0} of {_chest.Design.Holds:0} kg"), false, item => Move(inside, pack, item)),
+            Side(0, "In the chest", inside, Invariant($"{inside.Weight:0.0} of {_chest.Holds:0} kg"), false, item => Move(inside, pack, item)),
             Side(1, "Your pack", pack, Invariant($"{pack.Weight:0.0} of {Pack.Comfortable:0} kg") + (pack.TooHeavy ? "   too heavy to run" : ""), pack.TooHeavy, item => Move(pack, inside, item)));
         var words = Look.Say(_answer != "" ? _answer : "Click to move one, Shift and click to move all of a kind.", 19, _answer != "" ? Look.Warning : Look.Quiet);
         return Look.Window(char.ToUpperInvariant(_chest.Name[0]) + _chest.Name[1..], new Vector2(1000, 0), Look.Lay(true, Look.Px(12), sides, words), () => Show(false));
@@ -58,7 +58,7 @@ public sealed partial class ChestWindow(Pack pack, Furniture furniture) : Dialog
         int count = Input.IsPhysicalKeyPressed(Key.Shift) ? from[item.Id] : 1;
         if (to != pack)
         {
-            int fits = (int)((_chest!.Design.Holds - to.Weight) / item.Weight + 0.001f);
+            int fits = (int)((_chest!.Holds - to.Weight) / item.Weight + 0.001f);
             if (item.Stacked) (count, _answer) = (0, "Planks are too long for the chest.");
             else if (fits < count) (count, _answer) = (Math.Max(fits, 0), "The chest is full.");
         }

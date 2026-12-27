@@ -1,12 +1,12 @@
 [
-  {"id": "oak", "name": "Oak", "plank": "oak_plank", "trees": ["oak_a", "oak_b", "dead_oak"], "colour": "#B58A55", "grain": "#7E5730"},
+  {"id": "oak", "name": "Oak", "hard": 1, "plank": "oak_plank", "trees": ["oak_a", "oak_b", "dead_oak"], "colour": "#B58A55", "grain": "#7E5730"},
   {"id": "birch", "name": "Birch", "plank": "birch_plank", "trees": ["birch_a", "birch_gold", "aspen"], "colour": "#E6D3AC", "grain": "#C3A57A"},
   {"id": "pine", "name": "Pine", "plank": "pine_plank", "trees": ["pine_a", "pine_b", "pine_c", "scots_pine", "dead_pine", "snag"], "colour": "#DDB376", "grain": "#B06F36"},
   {"id": "spruce", "name": "Spruce", "plank": "spruce_plank", "trees": ["spruce", "douglas_fir", "japanese_cedar", "monkey_puzzle"], "colour": "#E3C795", "grain": "#BE9560"},
-  {"id": "beech", "name": "Beech", "plank": "beech_plank", "trees": ["beech"], "colour": "#CD9C70", "grain": "#A97048"},
-  {"id": "maple", "name": "Maple", "plank": "maple_plank", "trees": ["maple", "japanese_maple"], "colour": "#DCB98C", "grain": "#B98F62"},
+  {"id": "beech", "name": "Beech", "hard": 1, "plank": "beech_plank", "trees": ["beech"], "colour": "#CD9C70", "grain": "#A97048"},
+  {"id": "maple", "name": "Maple", "hard": 1, "plank": "maple_plank", "trees": ["maple", "japanese_maple"], "colour": "#DCB98C", "grain": "#B98F62"},
   {"id": "linden", "name": "Linden", "plank": "linden_plank", "trees": ["linden", "willow", "pollard", "ginkgo"], "colour": "#E2CDA4", "grain": "#C9AE80"},
-  {"id": "fruitwood", "name": "Fruitwood", "plank": "fruitwood_plank", "trees": ["apple_tree", "pear_tree", "plum_tree", "sour_cherry", "cherry_a", "cherry_b", "rowan", "hawthorn", "elderberry"], "colour": "#B5714B", "grain": "#7F4429"},
+  {"id": "fruitwood", "name": "Fruitwood", "hard": 1, "plank": "fruitwood_plank", "trees": ["apple_tree", "pear_tree", "plum_tree", "sour_cherry", "cherry_a", "cherry_b", "rowan", "hawthorn", "elderberry"], "colour": "#B5714B", "grain": "#7F4429"},
   {"id": "redwood", "name": "Redwood", "plank": "redwood_plank", "trees": ["redwood_a", "redwood_b", "sequoia", "cypress_a", "cypress_b", "red_gum"], "colour": "#A85C3C", "grain": "#74341F"},
-  {"id": "acacia", "name": "Acacia", "plank": "acacia_plank", "trees": ["acacia_a", "acacia_b", "wattle", "snow_gum", "jacaranda", "banyan", "kapok", "mangrove_a", "mangrove_b"], "colour": "#8E5C35", "grain": "#55331C"}
+  {"id": "acacia", "name": "Acacia", "hard": 2, "plank": "acacia_plank", "trees": ["acacia_a", "acacia_b", "wattle", "snow_gum", "jacaranda", "banyan", "kapok", "mangrove_a", "mangrove_b"], "colour": "#8E5C35", "grain": "#55331C"}
 ]

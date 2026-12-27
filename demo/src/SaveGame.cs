@@ -74,8 +74,8 @@ public sealed class SaveGame
 
     /// <summary>Something that somebody took out of their pack and put down.</summary>
     public sealed record Dropped(string What, int Count, float[] At, float Yaw);
-    /// <summary>A piece of furniture: what, of which wood, and what is in it.</summary>
-    public sealed record Built(string What, string Wood, float[] At, float Yaw, List<Amount> Holds);
+    /// <summary>A piece of furniture: what, of which wood, what is in it, and how well it is made.</summary>
+    public sealed record Built(string What, string Wood, float[] At, float Yaw, List<Amount> Holds, string Quality = "common");
     public sealed record Boat(string Kind, float X, float Z, float Yaw);
     /// <param name="Minutes">What has passed since the last step of the world.</param>
     public sealed record FactionPart(SaltAndTimber.SimState State, double Minutes);
@@ -95,9 +95,13 @@ public sealed class SaveGame
         public List<Amount> Food { get; set; } = [];
         /// <summary>The metal of every tool that isn't worn any more.</summary>
         public Dictionary<string, string> Tools { get; set; } = [];
+        public SkillPart? Skills { get; set; }
         /// <summary>What the smith is making for them.</summary>
         public Order? Smith { get; set; }
     }
+    /// <param name="Learned">Experience in every skill.</param>
+    /// <param name="Practice">For "oak chest" and so on: how many they built, and how many of these they took apart and haven't built again.</param>
+    public sealed record SkillPart(Dictionary<string, float> Learned, Dictionary<string, int[]> Practice);
     public sealed record Order(string Tool, string Metal, int Blows);
     public sealed record Amount(string What, int Count);
     /// <param name="Number">Which of the player's boats of this kind, or which ship of a group.</param>

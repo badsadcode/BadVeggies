@@ -30,6 +30,9 @@ public sealed class Look
         Theme.SetFontSize("font_size", "Button", Px(21));
         foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" }) Theme.SetColor(state, "Button", Text);
         Theme.SetColor("font_disabled_color", "Button", Faded);
+        Theme.SetStylebox("panel", "TooltipPanel", Box("tooltip", 48, 14, 10));
+        Theme.SetColor("font_color", "TooltipLabel", Text);
+        Theme.SetFontSize("font_size", "TooltipLabel", Px(18));
         var track = Box("scroll_track", 12, 0, 0);
         track.ContentMarginLeft = track.ContentMarginRight = Px(8);
         Theme.SetStylebox("scroll", "VScrollBar", track);
@@ -166,6 +169,14 @@ public abstract partial class Dialog : CanvasLayer
         if (open) { Refresh(); Input.MouseMode = Input.MouseModeEnum.Visible; return; }
         Clear();
         Input.MouseMode = Input.MouseModeEnum.Captured;
+    }
+
+    /// <summary>Before anything else gets the key: Godot would only hide a tooltip with it.</summary>
+    public override void _Input(InputEvent e)
+    {
+        if (!Open || e is not InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape }) return;
+        Show(false);
+        GetViewport().SetInputAsHandled();
     }
 
     /// <summary>Builds it anew, with what is true now.</summary>

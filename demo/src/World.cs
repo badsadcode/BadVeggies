@@ -37,6 +37,7 @@ public sealed partial class World : Node3D
 	private Picker _picker = null!;
 	private readonly Gear _gear = new();
 	private readonly Pack _pack = new();
+	private readonly Skills _skills = new();
 	private Inventory _inventory = null!;
 	private Belongings _belongings = null!;
 	private Sawmill _sawmill = null!;
@@ -85,6 +86,8 @@ public sealed partial class World : Node3D
 		Items.Load(Godot.FileAccess.GetFileAsString("res://data/items.json"));
 		Woods.Load(Godot.FileAccess.GetFileAsString("res://data/woods.json"));
 		Designs.Load(Godot.FileAccess.GetFileAsString("res://data/furniture.json"));
+		Skills.Load(Godot.FileAccess.GetFileAsString("res://data/skills.json"));
+		Qualities.Load(Godot.FileAccess.GetFileAsString("res://data/qualities.json"));
 		Gear.Load(Godot.FileAccess.GetFileAsString("res://data/tools.json"));
 		_capture = Capture.FromCommandLine();
 		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
@@ -133,7 +136,7 @@ public sealed partial class World : Node3D
 		AddChild(_village = new SettlementView(village, Quality * 2.5f));
 		AddChild(_homes = new Homes(village));
 		AddChild(_explorer = new Explorer(island, village, _homes));
-		if (saved != null) { _gear.Restore(saved.Player.Tools, saved.Player.Smith); _pack.Restore(saved.Player); }
+		if (saved != null) { _gear.Restore(saved.Player.Tools, saved.Player.Smith); _pack.Restore(saved.Player); _skills.Restore(saved.Player.Skills); }
 		var spot = Capture.Spots() is [var start, ..] ? start : Viewpoints.All[0];
 		_explorer.Place(spot.Resolve(island), spot.Yaw, spot.Pitch);
 		_explorer.Flying = spot.Above is > 3 or < 0;
@@ -241,10 +244,11 @@ public sealed partial class World : Node3D
 		foreach (var lode in lodes.All.DistinctBy(l => l.Mineral)) Belongings.Show(Items.OfMineral(lode.Mineral).Id, Rocks.Pieces(lode.Rock).Lumps[0], null, 1);
 		AddChild(_belongings = new Belongings(_pack, _explorer) { FloorAt = p => Math.Max(_miner.FloorAt(p), _homes.Floor(p + Vector3.Up * 0.3f)) });
 		_lumber.FloorAt = p => Math.Max(_caves.Under(p + Vector3.Up * 0.3f) != null ? _miner.FloorAt(p) : Lumber.Floor(island, p), _homes.Floor(p));
-		AddChild(_sawmill = new Sawmill(island, _homes, _lumber, _belongings, _explorer));
-		AddChild(_furniture = new Furniture(_pack, _explorer, _homes, village, island, planting) { FloorAt = _belongings.FloorAt, Say = Say });
+		AddChild(_sawmill = new Sawmill(island, _homes, _lumber, _belongings, _skills, _explorer));
+		AddChild(_furniture = new Furniture(_pack, _skills, _explorer, _homes, village, island, planting) { FloorAt = _belongings.FloorAt, Say = Say });
 		_explorer.Furniture = _furniture;
-		AddChild(_carpentry = new Carpentry(_pack, _furniture));
+		AddChild(_carpentry = new Carpentry(_pack, _skills, _furniture));
+		_skills.Raised += (skill, level) => Say($"{skill.Name} {level}{Skills.Better(level)}", 7);
 		AddChild(_chest = new ChestWindow(_pack, _furniture));
 		_furniture.Opened = _chest.Inspect;
 		if (saved != null)
@@ -291,7 +295,7 @@ public sealed partial class World : Node3D
 			Take(); // the first time takes longest, and here nobody notices
 			if (_saves.Problem != "") Say(_saves.Problem, 20);
 		}
-		if (Capture.Option("--remember") is { } remember && Capture.Option("--shots") is { } diary) _saveTour = new SaveTour(diary, remember, _saves!, Take, _voyages!, _homes, _gear, _pack, _belongings, _sawmill, _furniture);
+		if (Capture.Option("--remember") is { } remember && Capture.Option("--shots") is { } diary) _saveTour = new SaveTour(diary, remember, _saves!, Take, _voyages!, _homes, _gear, _pack, _belongings, _sawmill, _furniture, _skills);
 	}
 
 	// ---------------------------------------------------------------- saving
@@ -321,7 +325,7 @@ public sealed partial class World : Node3D
 			Player = new()
 			{
 				Feet = Numbers.Of(_explorer.Feet), Yaw = _explorer.RotationDegrees.Y, Pitch = _explorer.RotationDegrees.X, Flying = _explorer.Flying, On = on,
-				Items = _pack.Store(_miner.OnTheWay), Tools = _gear.Store(), Smith = _gear.StoreWork(),
+				Items = _pack.Store(_miner.OnTheWay), Tools = _gear.Store(), Smith = _gear.StoreWork(), Skills = _skills.Store(),
 			},
 		};
 	}
@@ -480,6 +484,7 @@ public sealed partial class World : Node3D
 				return;
 			}
 			if (parts[0] == "Give") { _pack.Add(parts[1], int.Parse(parts[2])); _press++; return; } // "Give:oak_plank:20"
+			if (parts[0] == "Learn") { _skills.Learn(parts[1], float.Parse(parts[2])); _press++; return; } // "Learn:woodworking:500"
 			if (parts[0] == "Wheel") // turns what is about to be put down
 			{
 				for (int k = 0; k < Math.Abs(int.Parse(parts[1])); k++) Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = int.Parse(parts[1]) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true });
@@ -497,6 +502,7 @@ public sealed partial class World : Node3D
 				_press++;
 				return;
 			}
+			if (parts[0] == "Point") { var spot = new Vector2(float.Parse(parts[1]), float.Parse(parts[2])); Input.ParseInputEvent(new InputEventMouseMotion { Position = spot, GlobalPosition = spot, Relative = Vector2.One }); _press++; return; } // the mouse goes there
 			if (parts[0] == "Click") // "Click:640:360" is the left button there, for windows
 			{
 				var where = new Vector2(float.Parse(parts[1]), float.Parse(parts[2]));
