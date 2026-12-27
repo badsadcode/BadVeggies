@@ -7,12 +7,13 @@ public enum Metal { Worn, Bronze, Iron, Steel }
 
 /// <summary>What a tool of some metal costs and can do, as data/tools.json says.</summary>
 /// <param name="Price">Items the smith takes for it, the same for every tool.</param>
+/// <param name="Coins">What the smith asks for the work.</param>
 /// <param name="Pace">How long a swing takes, compared to a worn tool.</param>
 /// <param name="ToBreak">Blows of a pickaxe that break a chunk of ore.</param>
 /// <param name="ToSplit">Blows of an axe that turn a trunk on the ground into logs.</param>
 /// <param name="Fell">The share of the blows a tree takes from a worn axe.</param>
 /// <param name="Scoop">How much earth one stroke of a spade moves, compared to a worn one.</param>
-public sealed record Make(string Metal, Dictionary<string, int> Price, float Pace, int ToBreak, int ToSplit, float Fell, float Scoop);
+public sealed record Make(string Metal, Dictionary<string, int> Price, int Coins, float Pace, int ToBreak, int ToSplit, float Fell, float Scoop);
 
 /// <summary>
 /// The tools one player owns, what each metal is worth, and what the smith takes for it. No Godot types: with more
@@ -60,12 +61,31 @@ public sealed class Gear
 
     public static IReadOnlyDictionary<string, int> Price(Metal metal) => Makes[metal].Price;
 
-    /// <summary>The best there is ore for, otherwise the next step up. Null if there is nothing better than what they have.</summary>
+    public static int Coins(Metal metal) => Makes[metal].Coins;
+    public static bool Affords(Pack pack, Metal metal) => pack.Coins >= Coins(metal) && pack.Has(Price(metal));
+
+    /// <summary>Takes ore and coins, or nothing if there isn't enough of something.</summary>
+    public static bool Pay(Pack pack, Metal metal)
+    {
+        if (!Affords(pack, metal)) return false;
+        pack.Take(Price(metal));
+        pack.Coins -= Coins(metal);
+        return true;
+    }
+
+    /// <summary>The best they have ore for, whatever it costs. Null if that is nothing better than what they have.</summary>
+    public Metal? Dream(Craft craft, Pack pack)
+    {
+        for (var metal = Best; metal > this[craft]; metal--) if (pack.Has(Price(metal))) return metal;
+        return null;
+    }
+
+    /// <summary>The best they can pay for, otherwise the best there is ore for, otherwise the next step up. Null if there is nothing better than what they have.</summary>
     public Metal? Offer(Craft craft, Pack pack)
     {
         if (this[craft] == Best) return null;
-        for (var metal = Best; metal > this[craft]; metal--) if (pack.Has(Price(metal))) return metal;
-        return this[craft] + 1;
+        for (var metal = Best; metal > this[craft]; metal--) if (Affords(pack, metal)) return metal;
+        return Dream(craft, pack) ?? this[craft] + 1;
     }
 
     public static string Name(Craft craft, Metal metal) => $"{metal.ToString().ToLowerInvariant()} {craft.ToString().ToLowerInvariant()}";

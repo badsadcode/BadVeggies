@@ -442,7 +442,7 @@ the SIL Open Font License, whose texts are beside them. `Items.cs` knows nothing
 
 The merchant stands on the green from eight in the morning to six in the evening, except for a stroll now and then. Press E in front of them to see what
 they would buy: planks, ore and food from your pack, and furniture. Nobody can carry a cupboard, so build it on the green, within 16 m of where the
-merchant usually stands, and sell it there. A chest has to be empty. The coins are at the bottom of the pack; there is nothing to spend them on yet.
+merchant usually stands, and sell it there. A chest has to be empty. The coins are at the bottom of the pack; the blacksmith wants some of them.
 
 A piece of furniture is worth more than its planks: 1.5 to 2 times as much, depending on how hard it is to make, times its quality, from 0.7 for crude to
 3.5 for a masterwork. The merchant pays less for every further one of a kind, half after four pieces of furniture or 40 coins' worth of
@@ -455,17 +455,17 @@ a player's `Pack`. `Trading.cs` is the window. The factions have an economy of t
 ## The blacksmith
 
 You begin with a worn pickaxe, axe and spade. The smith in the village makes better ones, from six in the morning to six in the evening:
-stand in front of the smith and press E, then click on one or press 1, 2 or 3. The ore is paid at once. The smith goes to the anvil, and the tool is done when the hammer has
+stand in front of the smith and press E, then click on one or press 1, 2 or 3. Ore and coins are paid at once. The smith goes to the anvil, and the tool is done when the hammer has
 come down on it often enough, after half a minute or so. You can go away and will hear when it is ready; E in front of the smith gives it to you.
 
-| | Ore for each tool | Swings take | Blows for a chunk of ore, or a trunk into logs | Blows to fell a tree | Earth per stroke |
-|---|---|---|---|---|---|
-| Worn | | 100% | 3 | 3 to 14 | 100% |
-| Bronze | 12 copper, 3 tin | 90% | 2 | 75% | 120% |
-| Iron | 16 iron | 80% | 2 | 55% | 135% |
-| Steel | 20 iron, 12 coal | 70% | 1 | 40% | 150% |
+| | Ore for each tool | Coins | Swings take | Blows for a chunk of ore, or a trunk into logs | Blows to fell a tree | Earth per stroke |
+|---|---|---|---|---|---|---|
+| Worn | | | 100% | 3 | 3 to 14 | 100% |
+| Bronze | 12 copper, 3 tin | 10 | 90% | 2 | 75% | 120% |
+| Iron | 16 iron | 25 | 80% | 2 | 55% | 135% |
+| Steel | 20 iron, 12 coal | 60 | 70% | 1 | 40% | 150% |
 
-The smith offers the best you have ore for, otherwise the next step up; nobody has to go through all of them. Copper and tin lie near the village,
+The smith offers the best you can pay for. If that is nothing, it is the best you have ore for, otherwise the next step up; nobody has to go through all of them. Copper and tin lie near the village,
 iron in the Lipowo mine, and more of it with the coal further out.
 
 `data/tools.json` holds the prices and what each metal is worth, `Gear.cs` what one player owns and what is being made; it knows nothing of Godot. `Smithy.cs` is the talk with the smith and the looks:

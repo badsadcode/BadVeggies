@@ -3,7 +3,7 @@ using Godot;
 namespace BadVeggies.World;
 
 /// <summary>
-/// The blacksmith: E in front of the smith opens a window with better tools. The ore is paid at once, then the smith goes to the
+/// The blacksmith: E in front of the smith opens a window with better tools. Ore and coins are paid at once, then the smith goes to the
 /// anvil and the tool is done after so many blows of the hammer that everybody can see and hear land. It waits there until
 /// somebody takes it.
 /// </summary>
@@ -43,7 +43,9 @@ public sealed partial class Smithy(Villagers people, Homes homes, Pack pack, Gea
     protected override Control Build()
     {
         var rows = Look.Lay(true, Look.Px(10));
-        rows.AddChild(Look.Say(_answer != "" ? _answer : "\"Bronze is copper and tin, steel is iron and coal. Bring me ore, and I'll make you something better.\"", 20, _answer != "" ? Look.Warning : Look.Quiet));
+        var words = Look.Say(_answer != "" ? _answer : "\"Bronze is copper and tin, steel is iron and coal. Bring me ore, and coins for the work.\"", 20, _answer != "" ? Look.Warning : Look.Quiet);
+        words.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        rows.AddChild(Look.Lay(false, Look.Px(8), words, Look.Coins(pack.Coins, 24)));
         foreach (var craft in Enum.GetValues<Craft>()) rows.AddChild(Row(craft));
         return Look.Window("The smith", new Vector2(940, 0), rows, () => Show(false));
     }
@@ -71,10 +73,12 @@ public sealed partial class Smithy(Villagers people, Homes homes, Pack pack, Gea
             var item = Items.Get(id);
             price.AddChild(Look.Say($"{pack[id]} / {count}  {item.Named(count)}   ", 19, pack[id] >= count ? Look.Text : Look.Warning));
         }
+        if (Gear.Coins(metal) is > 0 and var coins) price.AddChild(Look.Coins(coins, 19, pack.Coins >= coins ? Look.Text : Look.Warning));
         words.AddChild(price);
-        words.AddChild(Look.Say($"instead of your {Gear.Name(craft, gear[craft])}", 18, Look.Quiet));
+        words.AddChild(Look.Say(gear.Dream(craft, pack) is { } dream && dream > metal ? $"Your ore would do for {dream.ToString().ToLowerInvariant()}, if you had {Gear.Coins(dream)} coins"
+            : $"instead of your {Gear.Name(craft, gear[craft])}", 18, Look.Quiet));
         var order = Look.Push($"{(int)craft + 1}   Order", () => Choose((int)craft + 1));
-        order.Disabled = !pack.Has(Gear.Price(metal));
+        order.Disabled = !Gear.Affords(pack, metal);
         order.CustomMinimumSize = new Vector2(Look.Px(150), Look.Px(48));
         order.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         row.AddChild(order);
@@ -102,7 +106,7 @@ public sealed partial class Smithy(Villagers people, Homes homes, Pack pack, Gea
         if (!Open || number < 1 || number > Enum.GetValues<Craft>().Length) return;
         var craft = (Craft)(number - 1);
         if (gear.Offer(craft, pack) is not { } metal) { _answer = "\"I can't make a better one than that.\""; Refresh(); return; }
-        if (!pack.Take(Gear.Price(metal))) { _answer = $"\"Not enough ore for {Gear.A(Gear.Name(craft, metal))}. Come back with more.\""; Refresh(); return; }
+        if (!Gear.Pay(pack, metal)) { _answer = $"\"Not enough {(pack.Has(Gear.Price(metal)) ? "coins" : "ore")} for {Gear.A(Gear.Name(craft, metal))}. Come back with more.\""; Refresh(); return; }
         gear.Begin(craft, metal);
         Show(false);
         Say($"The smith gets to work on your {Gear.Name(craft, metal)}", 5);

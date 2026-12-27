@@ -57,7 +57,7 @@ public sealed partial class Trading(Villagers people, Homes homes, Pack pack, Ma
 
         var words = Look.Say(_answer != "" ? _answer : "\"Planks, ore, whatever you grow, I take it all. Furniture I want to see: build it here on the green.\"", 20, _answer != "" ? Look.Text : Look.Quiet);
         words.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        return Look.Window("The merchant", new Vector2(960, 0), Look.Lay(true, Look.Px(12), Look.Lay(false, Look.Px(8), words, Coins(pack.Coins, 24)), list), () => Show(false));
+        return Look.Window("The merchant", new Vector2(960, 0), Look.Lay(true, Look.Px(12), Look.Lay(false, Look.Px(8), words, Look.Coins(pack.Coins, 24)), list), () => Show(false));
     }
 
     private Control Row(Furniture.Piece piece)
@@ -109,16 +109,9 @@ public sealed partial class Trading(Villagers people, Homes homes, Pack pack, Ma
         var button = Look.Push(text, () => { sold(); Refresh(); });
         (button.Disabled, button.CustomMinimumSize) = (!can, new Vector2(Look.Px(120), Look.Px(42)));
         button.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
-        var price = Coins(coins, 20);
+        var price = Look.Coins(coins, 20);
         price.CustomMinimumSize = new Vector2(Look.Px(76), 0);
         return Look.Lay(false, Look.Px(6), price, button);
-    }
-
-    private Control Coins(int many, float size)
-    {
-        var count = Look.Say($"{many}", size);
-        (count.SizeFlagsHorizontal, count.HorizontalAlignment, count.SizeFlagsVertical) = (Control.SizeFlags.ExpandFill, HorizontalAlignment.Right, Control.SizeFlags.ShrinkCenter);
-        return Look.Lay(false, Look.Px(6), count, Look.Icon("coin", size * 1.2f, Look.Condition));
     }
 
     /// <summary>Why it is as much as it is.</summary>

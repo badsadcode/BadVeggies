@@ -91,6 +91,14 @@ public sealed class Look
         Modulate = colour ?? Colors.White, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
     };
 
+    /// <summary>So many coins.</summary>
+    public Control Coins(int many, float size, Color? colour = null)
+    {
+        var count = Say($"{many}", size, colour);
+        (count.SizeFlagsHorizontal, count.HorizontalAlignment, count.SizeFlagsVertical) = (Control.SizeFlags.ExpandFill, HorizontalAlignment.Right, Control.SizeFlags.ShrinkCenter);
+        return Lay(false, Px(6), count, Icon("coin", size * 1.2f, Condition));
+    }
+
     /// <summary>A slot with something in it, and how many if there are more than one.</summary>
     public TextureButton Slot(string picture, int many, bool chosen, Action pressed)
     {
