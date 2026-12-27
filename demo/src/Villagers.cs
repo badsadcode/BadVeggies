@@ -118,6 +118,7 @@ public sealed partial class Villagers : Node3D
             {
                 who.Step(delta, hour, carried == null ? _paths : null, away < 200 ? Floor : p => _island.HeightAt(p.X, p.Z), viewer);
                 if (who.Walks) _homes.LetThrough(who.Position);
+                if (who.Grasp is { } height && away < Homes.Range + 12) _homes.Pump(who.Position, height);
                 if (who.Strikes && away < 60)
                 {
                     var ahead = new Vector3(MathF.Sin(who.Yaw), 0, MathF.Cos(who.Yaw));

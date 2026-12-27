@@ -54,7 +54,9 @@ public sealed partial class Belongings(Pack pack, Explorer explorer) : Node3D
         var node = pile.Node.GetChild<Node3D>(pile.Count - 1);
         var rest = node.Transform;
         node.GlobalTransform = from;
-        CreateTween().TweenProperty(node, "transform", rest, 0.55f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        var slide = node.CreateTween();
+        slide.TweenProperty(node, "transform", rest, 0.55f).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+        slide.TweenCallback(Callable.From(() => Sounds.Play(this, "plank_drop", node.GlobalPosition, -3)));
     }
 
     /// <summary>What lies stacked at a place, if anything.</summary>

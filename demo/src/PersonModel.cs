@@ -12,6 +12,8 @@ public sealed class Movements
 {
     public IReadOnlyDictionary<string, PersonClip> Clips { get; }
     public Texture2D Poses { get; private set; } = null!;
+    /// <summary>What moves along with the hands: for each row of the clip, how high they are above the feet, for somebody of scale 1.</summary>
+    public IReadOnlyDictionary<string, float[]> Hands { get; }
     /// <summary>One more bone than people have, for what lies in both hands: a lute.</summary>
     public int Lute { get; }
     private Action? _finish;
@@ -37,6 +39,11 @@ public sealed class Movements
         Clips = clips;
         Lute = skeleton.Bones;
         int left = skeleton.Find("hand_l_socket"), right = skeleton.Find("hand_r_socket"), leftArm = skeleton.Find("LeftUpperArm"), rightArm = skeleton.Find("RightUpperArm");
+        Hands = new[] { "bellows_pump" }.Where(clips.ContainsKey).ToDictionary(n => n, n => Enumerable.Range(clips[n].Row, clips[n].Rows).Select(r =>
+        {
+            float[] row = skeleton.Pose(work[r].Tracks, work[r].Time);
+            return (skeleton.Place(row, left).Y + skeleton.Place(row, right).Y) / 2;
+        }).ToArray());
         int width = (skeleton.Bones + 1) * 3, stride = width * 8;
         var pixels = new byte[work.Count * stride];
         Parallel.For(0, work.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, r =>

@@ -175,6 +175,11 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
             tree.Swing(tree.State == State.Falling, (float)delta);
         }
         for (int i = _rolling.Count - 1; i >= 0; i--) if (_rolling[i].Drop(FloorAt, (float)delta)) _rolling.RemoveAt(i);
+        if (_put is { Landed: true })
+        {
+            Sounds.Play(this, "log_thud", _put.Node.Position, -2);
+            _put = null;
+        }
     }
 
     private void Fall(Tree tree, float delta)
@@ -271,6 +276,8 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     /// <summary>Cubic metres that one person can get onto a shoulder. This is a game: a real one would stop at a tenth of that.</summary>
     private const float MostCarried = 2.2f, Handy = 2.8f;
     private Log? _aimed;
+    /// <summary>Somebody let go of it, and it is still in the air.</summary>
+    private Log? _put;
 
     /// <summary>The log on somebody's shoulder.</summary>
     public Log? Carried { get; private set; }
@@ -307,7 +314,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
                 var (a, b) = one.Ends;
                 float away = eye.DistanceTo(Geometry3D.GetClosestPointToSegment(eye, a, b)) - one.Radius;
                 var on = Geometry3D.GetClosestPointsBetweenSegments(a, b, eye, eye + look * (Handy + one.Radius));
-                if (away < Handy && away < nearest && on[0].DistanceTo(on[1]) < one.Radius + 0.15f) (nearest, _aimed) = (away, one);
+                if (away < Handy && away < nearest && on[0].DistanceTo(on[1]) < one.Radius + 0.35f) (nearest, _aimed) = (away, one);
             }
         LogHint = _aimed == null ? "" : _aimed.Volume > MostCarried ? $"{NameOf(_aimed.Plant)}   too thick for one person to lift" : $"{NameOf(_aimed.Plant)}   E   lift it onto your shoulder";
     }
@@ -342,10 +349,10 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         if (Carried is not { } log) return;
         // Across the way, a step ahead: nobody drops it on their own feet.
         var ahead = new Basis(Vector3.Up, explorer.Rotation.Y);
-        var at = new Transform3D(ahead * new Basis(Vector3.Back, MathF.PI / 2) * Basis.FromScale(log.Node.Transform.Basis.Scale), explorer.GlobalPosition + ahead * new Vector3(0, -0.6f, -0.8f - log.Radius));
+        var at = new Transform3D(ahead * new Basis(Vector3.Back, MathF.PI / 2) * Basis.FromScale(log.Node.Transform.Basis.Scale), explorer.GlobalPosition + ahead * new Vector3(0, -0.6f, -1.3f - log.Radius));
         var (plant, number) = (log.Plant, log.Number);
         GiveUp();
-        _rolling.Add(Lay(plant, number, at));
+        _rolling.Add(_put = Lay(plant, number, at));
     }
 
     /// <summary>The log on the shoulder goes somewhere else.</summary>
@@ -524,6 +531,9 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         public (Vector3 A, Vector3 B) Ends => (_a, _b);
 
         /// <returns>True once it lies still.</returns>
+        /// <summary>One of its ends has touched something.</summary>
+        public bool Landed { get; private set; }
+
         public bool Drop(Func<Vector3, float> floorAt, float delta)
         {
             bool still = Fall(ref _a, ref _speedA) & Fall(ref _b, ref _speedB);
@@ -538,6 +548,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
                 if (end.Y - speed * delta > rest) { end.Y -= speed * delta; return false; }
                 end.Y = Mathf.Lerp(end.Y, rest, 0.4f); // the crown may have held it below its resting height
                 speed = 0;
+                Landed = true;
                 return Math.Abs(end.Y - rest) < 0.005f;
             }
         }

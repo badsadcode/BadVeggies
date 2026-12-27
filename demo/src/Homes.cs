@@ -24,6 +24,9 @@ public sealed partial class Homes : Node3D
         /// <summary>Seconds a villager still needs the door for. They close what they opened.</summary>
         public float Needed;
         public bool Borrowed;
+        /// <summary>Metres that the handle of the bellows is pressed down, and whether somebody holds it.</summary>
+        public float Pressed;
+        public bool Pumped;
     }
 
     private readonly List<Home> _homes = [];
@@ -99,6 +102,8 @@ public sealed partial class Homes : Node3D
         {
             bool near = home.At.Origin.DistanceTo(viewer) < Range;
             if (home.House.Visible != near) { home.House.Visible = near; foreach (var (node, _) in home.Leaves) node.Visible = near; }
+            if (!home.Pumped && home.Pressed != 0) Press(home, Mathf.MoveToward(home.Pressed, 0, 0.35f * delta));
+            home.Pumped = false;
             if (home.Needed > 0)
             {
                 home.Needed -= delta;
@@ -111,6 +116,19 @@ public sealed partial class Homes : Node3D
             Turn(home);
         }
     }
+
+    /// <summary>Somebody works the bellows of the house they are in.</summary>
+    /// <param name="hands">Metres above their feet.</param>
+    public void Pump(Vector3 feet, float hands)
+    {
+        if (Around(feet).FirstOrDefault(h => h.Inside.Bellows != null) is not { } home) return;
+        home.Pumped = true;
+        // The leather only gives so much, and nobody's hands are exactly as high as the handle when they let go of it.
+        float goal = Math.Clamp(home.Inside.Bellows!.Value - (home.Back * feet).Y - hands, -0.24f, 0.28f);
+        Press(home, Mathf.Lerp(home.Pressed, goal, 0.6f));
+    }
+
+    private static void Press(Home home, float much) => home.House.SetInstanceShaderParameter("pressed", home.Pressed = much);
 
     private static void Turn(Home home)
     {

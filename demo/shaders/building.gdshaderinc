@@ -26,6 +26,9 @@ uniform sampler3D fire : filter_linear, repeat_disable, hint_default_black;
 uniform float fire_energy = 1.0;
 instance uniform vec4 house;   // where it stands, and its turn around +Y
 instance uniform float opened; // doors, 0 to 1
+#ifdef PROPS
+instance uniform float pressed; // metres that the handle of the bellows is down
+#endif
 varying vec3 room;             // in the house's own coordinates
 
 // What a surface gets of the light around it. Never less than a part, as the other walls shine on it too.
@@ -48,6 +51,9 @@ void vertex() {
 		VERTEX += vec3(sin(t), 0.0, cos(t * 0.83)) * UV2.y * 0.13;
 		VERTEX.y += UV2.y * 0.22 * sin(t * 1.37 + VERTEX.z * 11.0);
 	}
+#ifdef PROPS
+	if (UV2.y < 0.0) VERTEX.y += UV2.y * pressed;
+#endif
 	room = back * (VERTEX - middle);
 #else
 	vec3 middle = MODEL_MATRIX[3].xyz;

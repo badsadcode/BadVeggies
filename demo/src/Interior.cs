@@ -41,6 +41,9 @@ public sealed class Interior
     /// <summary>Daylight with the doors shut, with them open, and firelight. The colour is the direction it comes from, alpha how much.</summary>
     public (Texture3D Shut, Texture3D Open, Texture3D Fire) Light { get; private set; }
 
+    /// <summary>How high the handle of the bellows is, if there are any.</summary>
+    public float? Bellows { get; }
+
     private readonly Godot.Collections.Array _arrays = [];
 
     public static bool Exists(string model) => ResourceLoader.Exists($"res://village/{model}_inside.glb");
@@ -98,9 +101,15 @@ public sealed class Interior
         root.Free();
         _props = corners.Count;
         var burning = new List<(int From, int Count)>();
+        var pressed = new List<(int From, float[] Much)>();
         foreach (var (piece, at) in pieces)
         {
             burning.AddRange(piece.Flames.Select(f => (f.From + corners.Count, f.Count)));
+            if (piece.What.Type == "bellows")
+            {
+                pressed.Add((corners.Count, Gives(piece)));
+                Bellows = (at * new Vector3(0, piece.What.Size.Y - 0.02f, 0)).Y;
+            }
             corners.AddRange(piece.Corners.Select(p => at * p));
             normals.AddRange(piece.Normals.Select(n => (at.Basis * n).Normalized()));
             uvs.AddRange(piece.UVs);
@@ -112,7 +121,7 @@ public sealed class Interior
         _corners = [.. corners];
         _indoors = new float[_corners.Length / 3];
 
-        var second = new Vector2[_corners.Length]; // x: how much of a room's wall it is, y: metres above the foot of a flame
+        var second = new Vector2[_corners.Length]; // x: how much of a room's wall it is, y: metres above the foot of a flame, or below 0 how much it goes down with the handle of the bellows
         for (int i = 0; i < _corners.Length; i += 3)
             if (i < _props ? !IsFlame(uvs, i) : !burning.Any(f => i >= f.From && i < f.From + f.Count)) _still.Add((_corners[i], _corners[i + 1], _corners[i + 2]));
         FindFlames(uvs, second);
@@ -124,12 +133,28 @@ public sealed class Interior
             for (int k = from; k < from + count; k++) second[k].Y = _corners[k].Y - foot + 0.001f;
             _flames.Add((middle with { Y = (top + foot) / 2 }, Math.Max(top - foot, fire.Max(p => new Vector2(p.X - middle.X, p.Z - middle.Z).Length()) * 1.6f) * (count > 45 ? 1.5f : 1))); // a hearth lights the room, a candle its table
         }
+        foreach (var (from, much) in pressed) for (int k = 0; k < much.Length; k++) second[from + k].Y = -much[k];
         _arrays.Resize((int)Mesh.ArrayType.Max);
         _arrays[(int)Mesh.ArrayType.Vertex] = _corners;
         _arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
         _arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
         _arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
         _arrays[(int)Mesh.ArrayType.TexUV2] = second;
+    }
+
+    /// <summary>
+    /// How much each corner of the bellows goes down when the handle does, 0 to 1: the upper board turns around its front end, the
+    /// leather folds up under it, and the rest stays. The measures are those of Hearths.Bellows in BadProps.
+    /// </summary>
+    private static float[] Gives(Prop piece)
+    {
+        var size = piece.What.Size;
+        float length = size.Z - 0.05f, back = size.Z / 2, tail = back - length * 0.06f, nose = back - length * 0.7f, gape = Math.Min(0.3f, length * 0.6f), low = size.Y - gape - 0.054f;
+        return [.. piece.Corners.Select(p =>
+        {
+            float along = Math.Max(p.Z - nose, 0), open = gape * Mathf.Lerp(0.16f, 1, Math.Min(along / (tail - nose), 1));
+            return along / (back - nose) * Math.Clamp((p.Y - low) / open, 0, 1);
+        })];
     }
 
     /// <summary>A door's mesh, told which of its sides look into the room.</summary>

@@ -184,6 +184,9 @@ new("miller", [
 
 A place is a piece of furniture in a house, a seat at it, a door, or a spot in the open; `Places.cs` explains how to write each.
 
+The bellows in the smithy have no animation of their own: `Person.Grasp` says how high the smith's hands are, `Homes.Pump` passes it on, and the shader moves the
+upper board and the leather with them. Another thing that moves with somebody's hands needs its clip in `Movements.Hands` and a rule like `Interior.Gives`.
+
 ## The living world
 
 The island has four factions, and they get on with their lives whether anybody is watching or not. You can see their
@@ -363,6 +366,9 @@ E takes as many as you can carry and still run, but at least one. You can stop i
 can't be sawn. For another wood, add it there and add its plank to `data/items.json` with `"stacked": true`. The grain has no texture: `timber.gdshader` works it out.
 The bench, saw and planks are simple shapes built in `Sawmill.cs`.
 
+Sawing, planks and logs put down can be heard if `sounds/` holds `saw_stroke_01.ogg`, `plank_drop_01.ogg`, `log_thud_01.ogg` and so on, mono, as many of each as you
+like. The ones made for this game aren't in the repository, because their licence forbids sharing them as files. Without them the game is just quieter.
+
 ## Digging and mining
 
 ![A copper vein as it lies, the same one dug free, a hole dug with the spade, and iron half mined](../docs/images/world-digging.jpg)
@@ -434,6 +440,7 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Sawmill.cs`, `Woods.cs`, `timber.gdshader`, `data/woods.json` | The saw bench, the kinds of wood, and what sawn wood looks like. |
 | `Inventory.cs`, `Look.cs`, `ui/` | The window with the pack; frames, buttons, fonts and pictures for any window. |
 | `Belongings.cs` | What somebody put down. |
+| `Sounds.cs`, `sounds/` | Short sounds where they happen. |
 | `Lodes.cs`, `Miner.cs` | Where ore lies; chunks, lumps and what falls down. |
 | `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |

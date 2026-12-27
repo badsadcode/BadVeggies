@@ -28,6 +28,16 @@ public sealed class Person
     public string Clip => _clip;
     /// <summary>The hammer has landed since the last step.</summary>
     public bool Strikes { get; private set; }
+    /// <summary>Metres above the floor at which their hands hold the thing they work, if it moves with them.</summary>
+    public float? Grasp
+    {
+        get
+        {
+            if (_way != null || _settle > 0 || _shows < 0.7f || !Model.Movements.Hands.TryGetValue(_clip, out var hands)) return null;
+            float row = Row(_clip, _time) - Model.Movements.Clips[_clip].Row;
+            return Mathf.Lerp(hands[(int)row], hands[Math.Min((int)row + 1, hands.Length - 1)], row % 1) * Model.Scale + Model.Lift;
+        }
+    }
     /// <summary>Where it lands: metres to the left of the feet, above and ahead of them, for somebody of scale 1. The movement begins and ends there.</summary>
     public static readonly Vector3 Blow = new(0.11f, 0.92f, 0.83f);
     /// <summary>Somebody talks to them: where that one's eyes are. They stop what they do and turn there.</summary>

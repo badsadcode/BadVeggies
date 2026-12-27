@@ -1,3 +1,6 @@
 .godot/
 override.cfg
 screenshot_*.png*
+
+# The licence of the sound effects forbids sharing them as files.
+sounds/

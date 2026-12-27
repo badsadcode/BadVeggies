@@ -190,6 +190,7 @@ public sealed partial class Sawmill : Node3D
         {
             Bits.Burst(this, _saw.Position with { Y = Top - 0.05f }, 14, new Color(wood.Colour), 0.022f, 0.05f, Vector3.Down, 0.7f, 0.8f, 6);
             _explorer.Shake(0.006f);
+            Sounds.Play(this, "saw_stroke", ToGlobal(_saw.Position), -4);
         }
         if (_along < 1) return;
         _along = 0;
