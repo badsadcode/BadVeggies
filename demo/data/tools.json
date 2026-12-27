@@ -1,0 +1,6 @@
+[
+  {"metal": "Worn", "price": {}, "pace": 1, "toBreak": 3, "toSplit": 3, "fell": 1, "scoop": 1},
+  {"metal": "Bronze", "price": {"copper_ore": 12, "tin_ore": 3}, "pace": 0.9, "toBreak": 2, "toSplit": 2, "fell": 0.75, "scoop": 1.2},
+  {"metal": "Iron", "price": {"iron_ore": 16}, "pace": 0.8, "toBreak": 2, "toSplit": 2, "fell": 0.55, "scoop": 1.35},
+  {"metal": "Steel", "price": {"iron_ore": 20, "coal": 12}, "pace": 0.7, "toBreak": 1, "toSplit": 1, "fell": 0.4, "scoop": 1.5}
+]

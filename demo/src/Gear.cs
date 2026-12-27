@@ -5,6 +5,15 @@ public enum Craft { Pickaxe, Axe, Spade }
 /// <summary>What the business end of a tool is made of. Worn is what everybody starts with; later ones are better.</summary>
 public enum Metal { Worn, Bronze, Iron, Steel }
 
+/// <summary>What a tool of some metal costs and can do, as data/tools.json says.</summary>
+/// <param name="Price">Items the smith takes for it, the same for every tool.</param>
+/// <param name="Pace">How long a swing takes, compared to a worn tool.</param>
+/// <param name="ToBreak">Blows of a pickaxe that break a chunk of ore.</param>
+/// <param name="ToSplit">Blows of an axe that turn a trunk on the ground into logs.</param>
+/// <param name="Fell">The share of the blows a tree takes from a worn axe.</param>
+/// <param name="Scoop">How much earth one stroke of a spade moves, compared to a worn one.</param>
+public sealed record Make(string Metal, Dictionary<string, int> Price, float Pace, int ToBreak, int ToSplit, float Fell, float Scoop);
+
 /// <summary>
 /// The tools one player owns, what each metal is worth, and what the smith takes for it. No Godot types: with more
 /// players, a server would keep one of these for each.
@@ -21,7 +30,16 @@ public sealed class Gear
     }
 
     public static readonly Metal Best = Enum.GetValues<Metal>().Max();
+    private static readonly Dictionary<Metal, Make> Makes = [];
     private readonly Metal[] _metals = new Metal[3];
+
+    /// <summary>After the items, because prices are items.</summary>
+    public static void Load(string json)
+    {
+        Makes.Clear();
+        foreach (var make in System.Text.Json.JsonSerializer.Deserialize<List<Make>>(json, SaltAndTimber.Json.Options)!) Makes[Enum.Parse<Metal>(make.Metal)] = make;
+        foreach (var metal in Enum.GetValues<Metal>()) foreach (string id in Price(metal).Keys) Items.Get(id);
+    }
 
     public Metal this[Craft craft] => _metals[(int)craft];
     public Order? Work { get; private set; }
@@ -30,37 +48,23 @@ public sealed class Gear
 
     // ---------------------------------------------------------------- what they are worth
 
-    /// <summary>How long a swing takes, compared to a worn tool.</summary>
-    public float Pace(Craft craft) => this[craft] switch { Metal.Worn => 1, Metal.Bronze => 0.9f, Metal.Iron => 0.8f, _ => 0.7f };
-    /// <summary>Blows that break a chunk of ore.</summary>
-    public int ToBreak => Split(this[Craft.Pickaxe]);
-    /// <summary>Blows that turn a trunk on the ground into logs.</summary>
-    public int ToSplit => Split(this[Craft.Axe]);
+    public Make Of(Craft craft) => Makes[this[craft]];
+    public float Pace(Craft craft) => Of(craft).Pace;
+    public int ToBreak => Of(Craft.Pickaxe).ToBreak;
+    public int ToSplit => Of(Craft.Axe).ToSplit;
     /// <summary>Blows that fell a tree which takes a worn axe so many.</summary>
-    public int ToFell(int worn) => Math.Max((int)MathF.Round(worn * (this[Craft.Axe] switch { Metal.Worn => 1, Metal.Bronze => 0.75f, Metal.Iron => 0.55f, _ => 0.4f })), 1);
-    /// <summary>How much earth one stroke moves, compared to a worn spade.</summary>
-    public float Scoop => this[Craft.Spade] switch { Metal.Worn => 1, Metal.Bronze => 1.2f, Metal.Iron => 1.35f, _ => 1.5f };
-
-    private static int Split(Metal metal) => metal switch { Metal.Worn => 3, Metal.Bronze or Metal.Iron => 2, _ => 1 };
+    public int ToFell(int worn) => Math.Max((int)MathF.Round(worn * Of(Craft.Axe).Fell), 1);
+    public float Scoop => Of(Craft.Spade).Scoop;
 
     // ---------------------------------------------------------------- what they cost
 
-    /// <summary>The same for every tool: bronze is copper with a little tin, steel is iron with coal.</summary>
-    public static IReadOnlyList<(string Mineral, int Count)> Price(Metal metal) => metal switch
-    {
-        Metal.Bronze => [("copper", 12), ("tin", 3)],
-        Metal.Iron => [("iron", 16)],
-        Metal.Steel => [("iron", 20), ("coal", 12)],
-        _ => [],
-    };
-
-    public static bool Enough(Metal metal, IReadOnlyDictionary<string, int> ore) => Price(metal).All(p => ore.GetValueOrDefault(p.Mineral) >= p.Count);
+    public static IReadOnlyDictionary<string, int> Price(Metal metal) => Makes[metal].Price;
 
     /// <summary>The best there is ore for, otherwise the next step up. Null if there is nothing better than what they have.</summary>
-    public Metal? Offer(Craft craft, IReadOnlyDictionary<string, int> ore)
+    public Metal? Offer(Craft craft, Pack pack)
     {
         if (this[craft] == Best) return null;
-        for (var metal = Best; metal > this[craft]; metal--) if (Enough(metal, ore)) return metal;
+        for (var metal = Best; metal > this[craft]; metal--) if (pack.Has(Price(metal))) return metal;
         return this[craft] + 1;
     }
 

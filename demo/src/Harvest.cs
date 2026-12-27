@@ -4,10 +4,10 @@ using System.Collections.Concurrent;
 namespace BadVeggies.World;
 
 /// <summary>What a plant gives when it is picked, and what is left of it.</summary>
-/// <param name="What">In the basket.</param>
+/// <param name="What">The item it becomes, see data/items.json.</param>
 /// <param name="Cut">Below 0: only the fruit goes. 0: the whole plant. Above: a stubble of this share of its height stays.</param>
 /// <param name="Spots">Where the fruits hang, from the lowest up. One in the middle for plants that are taken whole.</param>
-/// <param name="Item">What flies into the basket.</param>
+/// <param name="Item">What flies into the pack.</param>
 /// <param name="ItemScale">Relative to the plant.</param>
 /// <param name="Yield">How many one spot gives.</param>
 public sealed record Harvest(string What, float Cut, IReadOnlyList<Vector3> Spots, Mesh Item, Material? ItemMaterial, float ItemScale, int Yield)
@@ -19,14 +19,14 @@ public sealed record Harvest(string What, float Cut, IReadOnlyList<Vector3> Spot
 
     private static readonly Dictionary<string, (string What, float Cut)> Known = new()
     {
-        ["apple_tree"] = ("apples", -1), ["pear_tree"] = ("pears", -1), ["plum_tree"] = ("plums", -1), ["sour_cherry"] = ("cherries", -1),
-        ["raspberry"] = ("raspberries", -1), ["blackberry"] = ("blackberries", -1), ["red_currant"] = ("bunches of currants", -1), ["gooseberry"] = ("gooseberries", -1),
-        ["blueberry"] = ("blueberries", -1), ["elderberry"] = ("bunches of elderberries", -1), ["hawthorn"] = ("hawthorn berries", -1), ["dog_rose"] = ("rose hips", -1),
-        ["grapevine"] = ("bunches of grapes", -1), ["hops"] = ("hop cones", -1), ["tomato"] = ("tomatoes", -1), ["peas"] = ("pea pods", -1), ["strawberry"] = ("strawberries", -1),
-        ["pumpkin"] = ("pumpkins", -1), ["corn"] = ("corn cobs", -1),
-        ["wheat"] = ("handfuls of wheat", 0.17f), ["rye"] = ("handfuls of rye", 0.14f), ["barley"] = ("handfuls of barley", 0.17f), ["sunflower"] = ("sunflowers", 0.72f),
-        ["carrot"] = ("carrots", 0), ["onion"] = ("onions", 0), ["beetroot"] = ("beetroots", 0), ["sugar_beet"] = ("sugar beets", 0), ["potato"] = ("potatoes", 0),
-        ["leek"] = ("leeks", 0), ["cabbage"] = ("cabbages", 0), ["red_cabbage"] = ("red cabbages", 0), ["lettuce"] = ("lettuces", 0),
+        ["apple_tree"] = ("apple", -1), ["pear_tree"] = ("pear", -1), ["plum_tree"] = ("plum", -1), ["sour_cherry"] = ("cherry", -1),
+        ["raspberry"] = ("raspberry", -1), ["blackberry"] = ("blackberry", -1), ["red_currant"] = ("currant", -1), ["gooseberry"] = ("gooseberry", -1),
+        ["blueberry"] = ("blueberry", -1), ["elderberry"] = ("elderberry", -1), ["hawthorn"] = ("hawthorn_berry", -1), ["dog_rose"] = ("rose_hip", -1),
+        ["grapevine"] = ("grape", -1), ["hops"] = ("hop", -1), ["tomato"] = ("tomato", -1), ["peas"] = ("pea_pod", -1), ["strawberry"] = ("strawberry", -1),
+        ["pumpkin"] = ("pumpkin", -1), ["corn"] = ("corn", -1),
+        ["wheat"] = ("wheat", 0.17f), ["rye"] = ("rye", 0.14f), ["barley"] = ("barley", 0.17f), ["sunflower"] = ("sunflower", 0.72f),
+        ["carrot"] = ("carrot", 0), ["onion"] = ("onion", 0), ["beetroot"] = ("beetroot", 0), ["sugar_beet"] = ("sugar_beet", 0), ["potato"] = ("potato", 0),
+        ["leek"] = ("leek", 0), ["cabbage"] = ("cabbage", 0), ["red_cabbage"] = ("red_cabbage", 0), ["lettuce"] = ("lettuce", 0),
     };
 
     public static IEnumerable<string> Plants => Known.Keys;

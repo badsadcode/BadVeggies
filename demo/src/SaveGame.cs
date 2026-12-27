@@ -10,7 +10,7 @@ public sealed class SaveGame
 {
     public const string Kind = "badveggies-world";
     /// <summary>Goes up when older versions of the game would misread the file.</summary>
-    public const int Newest = 1;
+    public const int Newest = 2;
 
     public string Format { get; set; } = "";
     public int Version { get; set; }
@@ -34,6 +34,7 @@ public sealed class SaveGame
         /// <summary>x and z of the houses whose doors stand open.</summary>
         public List<float> Doors { get; set; } = [];
         public List<Boat> Boats { get; set; } = [];
+        public List<Dropped> Dropped { get; set; } = [];
         public FactionPart? Factions { get; set; }
     }
 
@@ -63,6 +64,8 @@ public sealed class SaveGame
     public sealed record Quarry(float X, float Z, int[] Hits);
     public sealed record Lump(string Mineral, int Shape, float[] At);
 
+    /// <summary>Something that somebody took out of their pack and put down.</summary>
+    public sealed record Dropped(string What, int Count, float[] At, float Yaw);
     public sealed record Boat(string Kind, float X, float Z, float Yaw);
     /// <param name="Minutes">What has passed since the last step of the world.</param>
     public sealed record FactionPart(SaltAndTimber.SimState State, double Minutes);
@@ -75,6 +78,9 @@ public sealed class SaveGame
         public bool Flying { get; set; }
         /// <summary>The boat they are on, if any.</summary>
         public Aboard? On { get; set; }
+        /// <summary>What is in the pack. What was new last comes last.</summary>
+        public List<Amount> Items { get; set; } = [];
+        /// <summary>Only in version 1: ore by its mineral, and food by the name on the screen. <see cref="Pack.Restore"/> still reads them.</summary>
         public Dictionary<string, int> Ore { get; set; } = [];
         public List<Amount> Food { get; set; } = [];
         /// <summary>The metal of every tool that isn't worn any more.</summary>
@@ -83,7 +89,6 @@ public sealed class SaveGame
         public Order? Smith { get; set; }
     }
     public sealed record Order(string Tool, string Metal, int Blows);
-    /// <summary>What was picked last comes last.</summary>
     public sealed record Amount(string What, int Count);
     /// <param name="Number">Which of the player's boats of this kind, or which ship of a group.</param>
     /// <param name="Group">Who sails her, if she belongs to the living world and is under way.</param>

@@ -79,23 +79,28 @@ public sealed partial class Explorer : Camera3D
     /// <param name="strength">Metres.</param>
     public void Shake(float strength) => _shake = Math.Max(_shake, strength);
 
+    /// <summary>Busy with a window: the keys don't move anybody.</summary>
+    public bool Held { get; set; }
+    /// <summary>Carries too much to run.</summary>
+    public bool Laden { get; set; }
+
     public void Move(float delta)
     {
         _shake *= MathF.Exp(-6 * delta);
         HOffset = MathF.Sin(Time.GetTicksMsec() * 0.047f) * _shake;
         if (Gliding) { Glide(delta); return; }
-        var wish = new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W));
-        bool fast = Input.IsPhysicalKeyPressed(Key.Shift);
+        var wish = Held ? Vector3.Zero : new Vector3(Axis(Key.D, Key.A), 0, Axis(Key.S, Key.W));
+        bool fast = Input.IsPhysicalKeyPressed(Key.Shift) && (Flying || !Laden);
         if (Flying)
         {
-            var direction = Basis * wish + Vector3.Up * Axis(Key.E, Key.Q);
+            var direction = Basis * wish + Vector3.Up * (Held ? 0 : Axis(Key.E, Key.Q));
             _velocity = _velocity.Lerp(direction.LimitLength() * _flySpeed * (fast ? 4 : 1) * (Position.Y < _island.WaterAt(Position.X, Position.Z) ? 0.15f : 1), 1 - MathF.Exp(-6 * delta));
             Position += _velocity * delta;
             if (Caves?.Under(Position) == null) Position = Position with { Y = Math.Max(Position.Y, _island.HeightAt(Position.X, Position.Z) + 0.5f) };
             _lag = 0;
             return;
         }
-        Walk((new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1) * (Swimming ? 0.45f : 1), Input.IsPhysicalKeyPressed(Key.Space), delta);
+        Walk((new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1) * (Swimming ? 0.45f : 1), !Held && Input.IsPhysicalKeyPressed(Key.Space), delta);
     }
 
     /// <summary>Whether the feet are on something.</summary>

@@ -3,17 +3,14 @@ using Godot;
 namespace BadVeggies.World;
 
 /// <summary>
-/// Picking: finds the ripe plant you look at, takes a handful off it and lets that fly into the basket. The plant stays an
+/// Picking: finds the ripe plant you look at, takes a handful off it and lets that fly into the pack. The plant stays an
 /// instance in its <see cref="PlantField"/>; one number per plant tells the shader how much of its fruit to leave out.
 /// </summary>
-public sealed partial class Picker(Planting planting, Farm farm, Pickings pickings, IReadOnlyList<PlantField> fields, Explorer explorer) : Node3D
+public sealed partial class Picker(Planting planting, Farm farm, Pickings pickings, IReadOnlyList<PlantField> fields, Explorer explorer, Pack pack) : Node3D
 {
     private const float Reach = 2.6f, Pause = 0.3f, Flight = 0.5f, Swath = 0.75f;
     private const int MostFlying = 40;
-    private const int MostLines = 8;
 
-    private readonly Dictionary<string, int> _basket = [];
-    private readonly List<string> _latest = []; // newest last
     private readonly List<Flying> _flying = [];
     private Ripe? _target;
     private bool _picking;
@@ -26,8 +23,6 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
 
     /// <summary>What a hand could do right now, for the screen.</summary>
     public string Hint { get; private set; } = "";
-    public string Basket { get; private set; } = "";
-    public IReadOnlyDictionary<string, int> Picked => _basket;
 
     public override void _Ready()
     {
@@ -54,7 +49,7 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
             _rest = Pause;
             _look = 0;
         }
-        Hint = _target is { } t ? $"right click to pick {t.Species.Harvest!.What}" : "";
+        Hint = _target is { } t ? $"right click to pick {Items.Get(t.Species.Harvest!.What).Named(2)}" : "";
     }
 
     /// <summary>The plant closest to the middle of the view, if a hand could reach it.</summary>
@@ -94,10 +89,7 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
         int all = harvest.Spots.Count, done = Mathf.RoundToInt(pickings[root] * all), count = Math.Min(harvest.Handful, all - done);
         pickings[root] = (done + count) / (float)all;
         foreach (var field in fields) field.Pick(root, pickings[root]);
-        _basket[harvest.What] = _basket.GetValueOrDefault(harvest.What) + count * harvest.Yield;
-        _latest.Remove(harvest.What);
-        _latest.Add(harvest.What);
-        List();
+        pack.Add(harvest.What, count * harvest.Yield);
         for (int i = 0; i < count * harvest.Yield && _flying.Count < MostFlying; i++)
         {
             float scale = plant.Transform.Basis.Scale.Y * harvest.ItemScale, random = GD.Randf();
@@ -106,19 +98,6 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
             AddChild(node);
             _flying.Add(new Flying(node, from, new Vector3(random * 5 - 2.5f, 4, 2 - random * 4), scale, _clock + i * 0.025f));
         }
-    }
-
-    public List<SaveGame.Amount> Store() => [.. _latest.Select(w => new SaveGame.Amount(w, _basket[w]))];
-    public void Restore(List<SaveGame.Amount> amounts)
-    {
-        foreach (var a in amounts) { _basket[a.What] = a.Count; _latest.Add(a.What); }
-        if (amounts.Count > 0) List();
-    }
-
-    private void List()
-    {
-        var lines = _latest.TakeLast(MostLines).Select(w => $"{char.ToUpperInvariant(w[0])}{w[1..]}  {_basket[w]}");
-        Basket = string.Join("\n", _latest.Count > MostLines ? lines.Prepend($"and {_latest.Count - MostLines} more") : lines);
     }
 
     public override void _Process(double delta)

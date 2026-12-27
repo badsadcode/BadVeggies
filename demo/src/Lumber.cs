@@ -51,6 +51,18 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     }
 
     /// <summary>Aims and swings. Not needed for trees that are already on their way down.</summary>
+    /// <summary>The button is up again, even if nobody told us.</summary>
+    public void LetGo() => _swinging = false;
+
+    /// <summary>An axe to look at, along Y.</summary>
+    public static Node3D Model(Metal metal)
+    {
+        var axe = new Axe();
+        axe.Dress(metal);
+        axe.Ready += axe.Show;
+        return axe;
+    }
+
     /// <param name="busy">The hands hold something else.</param>
     public void Work(float delta, bool busy = false)
     {
@@ -438,7 +450,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         /// <summary>Seconds left that it is held up to be looked at.</summary>
         public float Shown { get; set; }
 
-        public void Dress(Metal metal) => (_head.AlbedoColor, _head.Roughness) = Smithy.Look(metal);
+        public void Dress(Metal metal) => (_head.AlbedoColor, _head.Roughness) = Smithy.Shine(metal);
 
         public override void _Ready()
         {

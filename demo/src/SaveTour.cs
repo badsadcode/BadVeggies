@@ -10,7 +10,7 @@ namespace BadVeggies.World;
 /// after that, reads the save, compares what it got with what is in the file, and takes the same pictures.
 /// "board" and "helm" read a save, get on a ship and save again.
 /// </summary>
-public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear)
+public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings)
 {
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
@@ -138,7 +138,7 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         GD.Print($"the pit is {-island.Works!.At(Meadow.X, Meadow.Z):0.0} m deep");
 
         foreach (var ripe in farm.Around(new Vector3(571, 0, 637), 9).Take(30).ToList()) picker.Pick(ripe);
-        GD.Print($"picked {string.Join(", ", picker.Picked.Select(p => $"{p.Value} {p.Key}"))}");
+        GD.Print($"picked {pack}");
 
         // The first vein loses some of its chunks, the hidden one is dug free.
         var lode = lodes.All[0];
@@ -154,6 +154,13 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
             var start = path[path.Length * 2 / 3];
             for (int k = 0; k < 9; k++) for (int h = 0; h < 4; h++) cave.Dig(start + cave.Basis.X * k * 0.45f + Vector3.Up * (0.4f + h * 0.5f), 0.62f);
         }
+
+        // Something is put down in the meadow.
+        pack.Add("pumpkin", 3);
+        pack.Add("copper_ore", 7);
+        camera.Flying = false;
+        camera.Stand(new Vector3(Meadow.X + 6, island.HeightAt(Meadow.X + 6, Meadow.Z + 8), Meadow.Z + 8));
+        GD.Print($"put down: {belongings.Drop(Items.Get("pumpkin"), 2) ?? "2 pumpkins"}");
 
         gear.Set(Craft.Axe, Metal.Bronze);
         gear.Set(Craft.Spade, Metal.Steel);

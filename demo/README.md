@@ -12,6 +12,7 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
 | E | open or close the door in front of you; talk to the blacksmith |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
+| I or Tab | open or close your pack |
 | right click, or hold | pick fruit, vegetables and grain |
 | Q | on foot: take the spade or put it away. Left digs, right heaps up, middle levels the ground to your feet |
 | click, or hold | mine the ore in front of you |
@@ -47,7 +48,7 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
 
-- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
 - **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
 - **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
 - **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
@@ -331,11 +332,11 @@ Ivy, lianas and moss vanish at the first blow against their tree.
 
 Right click takes a handful from whatever you look at; hold it to go on. Fruit leaves the plant bare, vegetables come out whole,
 sunflowers lose their heads and grain is cut to stubble a swath at a time. Holly is left alone, it is poisonous.
-The basket is counted in the lower right corner.
+It all goes into your [pack](#the-pack).
 
 A picked plant stays the instance it was. BadVeggies numbers the fruit in `TEXCOORD_2` (`--pickable yes`), one number per plant
 says how much is gone, and the shader folds that fruit into a point. No second model, no extra draw call.
-What flies into the basket is the plant's `_Fruit.glb`. From far away, where the plant is only a picture, fruit is painted over with leaf colour.
+What flies into the pack is the plant's `_Fruit.glb`. From far away, where the plant is only a picture, fruit is painted over with leaf colour.
 
 You still walk through crops, and there is no sound. What you picked stays picked, see [Saving](#saving).
 
@@ -370,10 +371,25 @@ Falling trees pass through their neighbours and through houses, there is no soun
 
 There is no sound, and salt, silver and gold are good for nothing so far.
 
+## The pack
+
+I or Tab shows what you carry: ore, food and your three tools, with a picture, a weight and a few words about each. New things are
+also told in the lower right corner as they come in. You can carry as much as you like, but with more than 60 kg you can't run.
+"Drop" puts something on the ground in front of you. It stays there, also in a save, until you step away and walk over it again.
+
+What can be carried is in `data/items.json`: a name, a weight, the tab it is under, a few words. To add something, add a line there, let
+something give it (`pack.Add("apple", 3)`) and put a picture into `ui/items`. Never change an `id` once worlds were saved with it. The pictures are
+taken from the game's own models:
+
+    godot --path . -- --shots C:/some/folder --icons make
+
+The frames, buttons and icons in `ui/` were made for this game; `ui/README.md` describes them. The fonts, Alegreya SC and Source Sans 3, are under
+the SIL Open Font License, whose texts are beside them. `Items.cs` knows nothing of Godot: with more players, a server would keep one `Pack` for each.
+
 ## The blacksmith
 
 You begin with a worn pickaxe, axe and spade. The smith in the village makes better ones, from six in the morning to six in the evening:
-stand in front of the smith and press E, then 1, 2 or 3. The ore is paid at once. The smith goes to the anvil, and the tool is done when the hammer has
+stand in front of the smith and press E, then click on one or press 1, 2 or 3. The ore is paid at once. The smith goes to the anvil, and the tool is done when the hammer has
 come down on it often enough, after half a minute or so. You can go away and will hear when it is ready; E in front of the smith gives it to you.
 
 | | Ore for each tool | Swings take | Blows for a chunk of ore, or a trunk into logs | Blows to fell a tree | Earth per stroke |
@@ -386,7 +402,7 @@ come down on it often enough, after half a minute or so. You can go away and wil
 The smith offers the best you have ore for, otherwise the next step up; nobody has to go through all of them. Copper and tin lie near the village,
 iron in the Lipowo mine, and more of it with the coal further out.
 
-`Gear.cs` holds the numbers, what one player owns and what is being made; it knows nothing of Godot. `Smithy.cs` is the talk with the smith and the looks:
+`data/tools.json` holds the prices and what each metal is worth, `Gear.cs` what one player owns and what is being made; it knows nothing of Godot. `Smithy.cs` is the talk with the smith and the looks:
 `tool.gdshader` recolours what is metal on the BadProps pickaxe, and shoes the blade of the wooden spade. The smith is the same person who works there all day.
 An order only makes the anvil the preferred place, and the blows that count are the ones that throw sparks.
 
@@ -400,7 +416,10 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Waterways.cs`, `FreshWater.cs` | Where rivers and lakes are, their level and current, and the meshes of their surface. The first has no Godot types. |
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
-| `Gear.cs`, `Smithy.cs`, `tool.gdshader` | What the tools are made of, what that is worth and costs; the blacksmith. |
+| `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
+| `Items.cs`, `data/items.json` | Everything that can be carried, and what one player carries. |
+| `Inventory.cs`, `Look.cs`, `ui/` | The window with the pack; frames, buttons, fonts and pictures for any window. |
+| `Belongings.cs` | What somebody put down. |
 | `Lodes.cs`, `Miner.cs` | Where ore lies; chunks, lumps and what falls down. |
 | `Biomes.cs`, `Flora.cs` | Which part of the world each place borrows from, and what grows there. |
 | `Planting.cs` | Where each single plant stands, computed from position alone. No tree is ever stored. |
@@ -416,7 +435,7 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Homes.cs`, `Interior.cs`, `Rays.cs` | Rooms: the near models, doors, and the light in them. |
 | `Solids.cs`, `Explorer.cs` | Walking: floors, steps, walls, ceilings and jumping. |
 | `Lumber.cs` | Aiming, hits, the fall, logs. The crown is not a soft body: `plant.gdshaderinc` bends it on a spring and presses it onto the height map. |
-| `Harvest.cs`, `Picker.cs` | What each plant gives and what is left of it; aiming, grabbing and the basket. |
+| `Harvest.cs`, `Picker.cs` | What each plant gives and what is left of it; aiming and grabbing. |
 | `Spray.cs`, `drops.gdshader`, `splash.gdshaderinc` | Splashes, breath and the rings they leave on the water. |
 | `Shafts.cs`, `shafts.gdshader` | Shafts of sunlight under water. The bright net on the sea floor is `caustics` in `common.gdshaderinc`. |
 | `Atmosphere.cs`, `sky.gdshader`, `mist.gdshader` | Sun, scattering, volumetric clouds and their shadows, fog and exposure, all from the hour of the day. Under water the fog turns blue-green. |

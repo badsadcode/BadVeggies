@@ -220,7 +220,7 @@ public sealed class DigTour(string folder)
             scenes.Add(new($"{cave.Name}1vein", () => { }, eye, at, 260));
             scenes.Add(new($"{cave.Name}2hand", () => digger.Press(null), eye, at, 60, true));
             scenes.Add(new($"{cave.Name}3mined", () => digger.Press(Job.Dig), eye, at, 200, true));
-            scenes.Add(new($"{cave.Name}4lumps", () => GD.Print($"{cave.Name}: the {vein.Mineral} is {(vein.Gone ? "out" : "still in the wall, PROBLEM")}, {miner.Lying} lumps lying about, basket: {miner.Basket}"), eye, at with { Y = eye.Y - 1.6f }, 60));
+            scenes.Add(new($"{cave.Name}4lumps", () => GD.Print($"{cave.Name}: the {vein.Mineral} is {(vein.Gone ? "out" : "still in the wall, PROBLEM")}, {miner.Lying} lumps lying about, pack: {miner.Pack}"), eye, at with { Y = eye.Y - 1.6f }, 60));
             scenes.Add(new($"{cave.Name}5tunnel", () => { digger.Out = true; digger.Press(Job.Dig); }, eye, at, 500, true));
             var gate = cave.Mouth + cave.Basis.Z * 3.4f;
             scenes.Add(new($"{cave.Name}6gate", () => { digger.Out = true; digger.Press(Job.Dig); }, gate with { Y = island.HeightAt(gate.X, gate.Z) + 1.75f }, cave.Mouth + cave.Basis.Z * 1.5f + Vector3.Down * 0.3f, 100, true));

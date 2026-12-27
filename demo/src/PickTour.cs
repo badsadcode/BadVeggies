@@ -12,7 +12,7 @@ public sealed class PickTour(string folder, IReadOnlyList<string> species, bool 
     private int _plant = -1, _stage, _frames, _grabs;
     private bool _aimed;
 
-    public void Step(Viewport view, Explorer camera, Atmosphere atmosphere, Island island, Planting planting, Farm farm, Picker picker, Lumber lumber, Pickings pickings, bool settled)
+    public void Step(Viewport view, Explorer camera, Atmosphere atmosphere, Island island, Planting planting, Farm farm, Picker picker, Lumber lumber, Pickings pickings, Pack pack, bool settled)
     {
         _found ??= Find(planting, farm);
         if (_plant < 0) { Next(); return; }
@@ -52,7 +52,7 @@ public sealed class PickTour(string folder, IReadOnlyList<string> species, bool 
         view.GetTexture().GetImage().SavePng(Path.Combine(folder, $"{name}_{_stages[_stage]}.png"));
         _frames = 0;
         if (++_stage < (chop && ripe.Species.Chopped != null ? 5 : 4)) return;
-        GD.Print($"{name,-12} at {root.X:0},{root.Z:0}  aim {(_aimed ? "ok" : "MISSED")}  {harvest.Spots.Count,2} spots  {_grabs} grabs  basket {picker.Picked.GetValueOrDefault(harvest.What)} {harvest.What}  frame average {_times.Average():0.0} ms, worst {_times.Max():0.0}");
+        GD.Print($"{name,-12} at {root.X:0},{root.Z:0}  aim {(_aimed ? "ok" : "MISSED")}  {harvest.Spots.Count,2} spots  {_grabs} grabs  pack {pack[harvest.What]} {harvest.What}  frame average {_times.Average():0.0} ms, worst {_times.Max():0.0}");
         Next();
 
         void Next()

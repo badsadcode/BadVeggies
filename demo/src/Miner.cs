@@ -12,16 +12,15 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
     private readonly Dictionary<Lode, Quarry> _open = [];
     private readonly List<Lump> _lumps = [];
     private readonly List<Falling> _falling = [];
-    private readonly Dictionary<string, int> _basket = [];
 
+    /// <summary>Where the ore goes.</summary>
+    public Pack Pack { get; init; } = new();
     /// <summary>The pickaxe that does the work.</summary>
     public Gear Gear { get; init; } = new();
     /// <summary>Lowers the ground where a chunk came out of it, down to a height.</summary>
     public Action<Vector3, float> Sink { get; set; } = (_, _) => { };
     /// <summary>Called when somebody could bump into something else than before.</summary>
     public Action Changed { get; set; } = () => { };
-    public IReadOnlyDictionary<string, int> Mined => _basket;
-    public string Basket { get; private set; } = "";
     /// <summary>What a loose piece lies on: the ground, or the floor of a cave.</summary>
     public Func<Vector3, float> FloorAt { get; set; } = p => island.HeightAt(p.X, p.Z);
     /// <summary>Chunks that are on their way down.</summary>
@@ -190,17 +189,6 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         (lump.Still, lump.Speed) = (true, Vector3.Zero);
     }
 
-    /// <summary>Takes ore out of the basket, or nothing if there isn't enough of everything.</summary>
-    public bool Pay(IReadOnlyList<(string Mineral, int Count)> price)
-    {
-        if (price.Any(p => _basket.GetValueOrDefault(p.Mineral) < p.Count)) return false;
-        foreach (var (mineral, count) in price) if ((_basket[mineral] -= count) == 0) _basket.Remove(mineral);
-        List();
-        return true;
-    }
-
-    private void List() => Basket = string.Join("\n", _basket.Select(b => $"{char.ToUpperInvariant(b.Key[0])}{b.Key[1..]} ore  {b.Value}"));
-
     // ---------------------------------------------------------------- saving
 
     /// <summary>Chunks that are falling count as if they still hung there. They let go again when the save is read.</summary>
@@ -210,19 +198,12 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         Lumps = [.. _lumps.Where(l => l.Taken < 0).Select(l => new SaveGame.Lump(l.Mineral, l.Shape, Numbers.Of(l.Node.Transform)))],
     };
 
-    /// <summary>What is on its way into the basket is as good as in it.</summary>
-    public Dictionary<string, int> Carried()
-    {
-        var all = new Dictionary<string, int>(_basket);
-        foreach (var lump in _lumps.Where(l => l.Taken >= 0)) all[lump.Mineral] = all.GetValueOrDefault(lump.Mineral) + 1;
-        return all;
-    }
+    /// <summary>The items that are flying towards the pack right now.</summary>
+    public IEnumerable<string> OnTheWay => _lumps.Where(l => l.Taken >= 0).Select(l => Items.OfMineral(l.Mineral).Id);
 
     /// <summary>Once the ground and the caves are as they were.</summary>
-    public void Restore(SaveGame.OrePart ore, Dictionary<string, int> carried)
+    public void Restore(SaveGame.OrePart ore)
     {
-        foreach (var (mineral, count) in carried) _basket[mineral] = count;
-        List();
         foreach (var saved in ore.Quarries)
         {
             var lode = lodes.All.FirstOrDefault(l => l.At.Origin.X == saved.X && l.At.Origin.Z == saved.Z);
@@ -273,8 +254,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
                 lump.Node.Position = lump.From.Lerp(hand, Math.Min(lump.Taken, 1));
                 if (lump.Node.Scale.X > 0.4f) lump.Node.Scale *= 1 - 3 * step;
                 if (lump.Taken < 1) continue;
-                _basket[lump.Mineral] = _basket.GetValueOrDefault(lump.Mineral) + 1;
-                List();
+                Pack.Add(Items.OfMineral(lump.Mineral).Id, 1);
                 lump.Node.QueueFree();
                 _lumps.RemoveAt(i);
                 continue;

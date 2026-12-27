@@ -1,0 +1,409 @@
+{
+  "window": {
+    "file": "UI/window.png",
+    "size": [
+      512,
+      512
+    ],
+    "slice": [
+      64,
+      64,
+      64,
+      64
+    ],
+    "group": "frame"
+  },
+  "inner_panel": {
+    "file": "UI/inner_panel.png",
+    "size": [
+      256,
+      256
+    ],
+    "slice": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "group": "frame"
+  },
+  "tooltip": {
+    "file": "UI/tooltip.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "group": "frame"
+  },
+  "title_banner": {
+    "file": "UI/title_banner.png",
+    "size": [
+      512,
+      96
+    ],
+    "slice": [
+      64,
+      0,
+      64,
+      0
+    ],
+    "group": "frame"
+  },
+  "button": {
+    "file": "UI/button.png",
+    "size": [
+      256,
+      96
+    ],
+    "slice": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "group": "button"
+  },
+  "button_hover": {
+    "file": "UI/button_hover.png",
+    "size": [
+      256,
+      96
+    ],
+    "slice": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "group": "button"
+  },
+  "button_pressed": {
+    "file": "UI/button_pressed.png",
+    "size": [
+      256,
+      96
+    ],
+    "slice": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "group": "button"
+  },
+  "button_disabled": {
+    "file": "UI/button_disabled.png",
+    "size": [
+      256,
+      96
+    ],
+    "slice": [
+      32,
+      32,
+      32,
+      32
+    ],
+    "group": "button"
+  },
+  "button_close": {
+    "file": "UI/button_close.png",
+    "size": [
+      96,
+      96
+    ],
+    "slice": null,
+    "group": "button"
+  },
+  "button_close_hover": {
+    "file": "UI/button_close_hover.png",
+    "size": [
+      96,
+      96
+    ],
+    "slice": null,
+    "group": "button"
+  },
+  "button_close_pressed": {
+    "file": "UI/button_close_pressed.png",
+    "size": [
+      96,
+      96
+    ],
+    "slice": null,
+    "group": "button"
+  },
+  "tab": {
+    "file": "UI/tab.png",
+    "size": [
+      192,
+      80
+    ],
+    "slice": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "group": "button"
+  },
+  "tab_selected": {
+    "file": "UI/tab_selected.png",
+    "size": [
+      192,
+      80
+    ],
+    "slice": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "group": "button"
+  },
+  "slot": {
+    "file": "UI/slot.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "slot"
+  },
+  "slot_hover": {
+    "file": "UI/slot_hover.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "slot"
+  },
+  "slot_selected": {
+    "file": "UI/slot_selected.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "slot"
+  },
+  "slot_blocked": {
+    "file": "UI/slot_blocked.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "slot"
+  },
+  "slot_quality": {
+    "file": "UI/slot_quality.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "slot"
+  },
+  "bar_frame": {
+    "file": "UI/bar_frame.png",
+    "size": [
+      512,
+      48
+    ],
+    "slice": [
+      24,
+      12,
+      24,
+      12
+    ],
+    "group": "bar"
+  },
+  "bar_fill": {
+    "file": "UI/bar_fill.png",
+    "size": [
+      512,
+      48
+    ],
+    "slice": null,
+    "group": "bar"
+  },
+  "scroll_track": {
+    "file": "UI/scroll_track.png",
+    "size": [
+      32,
+      256
+    ],
+    "slice": [
+      12,
+      12,
+      12,
+      12
+    ],
+    "group": "bar"
+  },
+  "scroll_handle": {
+    "file": "UI/scroll_handle.png",
+    "size": [
+      32,
+      96
+    ],
+    "slice": [
+      12,
+      12,
+      12,
+      12
+    ],
+    "group": "bar"
+  },
+  "divider": {
+    "file": "UI/divider.png",
+    "size": [
+      512,
+      16
+    ],
+    "slice": null,
+    "group": "bar"
+  },
+  "checkbox_empty": {
+    "file": "UI/checkbox_empty.png",
+    "size": [
+      64,
+      64
+    ],
+    "slice": null,
+    "group": "bar"
+  },
+  "checkbox_ticked": {
+    "file": "UI/checkbox_ticked.png",
+    "size": [
+      64,
+      64
+    ],
+    "slice": null,
+    "group": "bar"
+  },
+  "all": {
+    "file": "UI/all.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "tools": {
+    "file": "UI/tools.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "materials": {
+    "file": "UI/materials.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "food": {
+    "file": "UI/food.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "furs": {
+    "file": "UI/furs.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "fish": {
+    "file": "UI/fish.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "furniture": {
+    "file": "UI/furniture.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "weight": {
+    "file": "UI/weight.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "coin": {
+    "file": "UI/coin.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "condition": {
+    "file": "UI/condition.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "skills": {
+    "file": "UI/skills.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "recipes": {
+    "file": "UI/recipes.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  },
+  "hand": {
+    "file": "UI/hand.png",
+    "size": [
+      128,
+      128
+    ],
+    "slice": null,
+    "group": "icon"
+  }
+}
