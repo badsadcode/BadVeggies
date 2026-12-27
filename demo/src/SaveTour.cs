@@ -10,7 +10,7 @@ namespace BadVeggies.World;
 /// after that, reads the save, compares what it got with what is in the file, and takes the same pictures.
 /// "board" and "helm" read a save, get on a ship and save again.
 /// </summary>
-public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill)
+public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture)
 {
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
@@ -162,6 +162,9 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         camera.Stand(new Vector3(Meadow.X + 6, island.HeightAt(Meadow.X + 6, Meadow.Z + 8), Meadow.Z + 8));
         GD.Print($"put down: {belongings.Drop(Items.Get("pumpkin"), 2) ?? "2 pumpkins"}");
 
+        // A chest with something in it, and a bench.
+        furniture.Restore([new("chest", "oak", [Meadow.X + 9, island.HeightAt(Meadow.X + 9, Meadow.Z + 12), Meadow.Z + 12], 0.4f, [new("copper_ore", 5), new("apple", 3)]), new("bench", "birch", [Meadow.X + 6.5f, island.HeightAt(Meadow.X + 6.5f, Meadow.Z + 12), Meadow.Z + 12], -0.3f, [])]);
+
         // A log on the bench, half sawn.
         var oak = planting.Around(new Vector3(Settlement.X, 0, Settlement.Z), 400).First(t => t.Species.Name.StartsWith("oak"));
         lumber.Touch(oak);
@@ -185,6 +188,7 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         Vector3 On(float x, float z, float up) => new(x, island.HeightAt(x, z) + up, z);
         _places.Add(("1meadow", On(Meadow.X + 4, Meadow.Z + 34, 14), On(Meadow.X + 4, Meadow.Z, 0)));
         _places.Add(("2pit", On(Meadow.X + 5, Meadow.Z + 14, 5), On(Meadow.X + 4, Meadow.Z, 0)));
+        _places.Add(("2furniture", On(Meadow.X + 8, Meadow.Z + 16, 1.8f), On(Meadow.X + 8, Meadow.Z + 12, 0.4f)));
         _places.Add(("3field", On(566, 634, 2.2f), On(575, 640, 0.5f)));
         var wood = now.World.Wood;
         foreach (var (name, i, j) in wood.Trees.Select((t, k) => ($"3tree{k}_{t.State}", t.I, t.J)).Concat(wood.Stumps.Select((s, k) => ($"3stump{k}", s.I, s.J))))

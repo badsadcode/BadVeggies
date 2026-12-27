@@ -101,9 +101,11 @@ public sealed class Pack
         return all;
     }
 
+    public void Fill(IEnumerable<SaveGame.Amount> all) { foreach (var (id, count) in all) if (Items.Has(id) && count > 0) Put(id, count); }
+
     public void Restore(SaveGame.PlayerPart player)
     {
-        foreach (var (id, count) in player.Items) if (Items.Has(id) && count > 0) Put(id, count);
+        Fill(player.Items);
         // Version 1 kept ore and food apart, under the names on the screen.
         foreach (var (name, count) in player.Ore.Select(o => (o.Key, o.Value)).Concat(player.Food.Select(f => (f.What, f.Count)))) if (Items.Old(name) is { } item && count > 0) Put(item.Id, count);
     }

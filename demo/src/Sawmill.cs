@@ -61,11 +61,10 @@ public sealed partial class Sawmill : Node3D
         place.Origin.Y = Math.Max(island.HeightAt(one.X, one.Z), island.HeightAt(other.X, other.Z));
         Transform = place;
         var boards = Enumerable.Range(1, 3).Select(i => Prop.Load($"fit_plank_{i}").ToMesh(true)).ToArray();
-        var raw = GD.Load<Shader>("res://shaders/raw_wood.gdshader");
         foreach (var wood in Woods.All)
         {
-            _fresh[wood] = Paint(Timber, wood);
-            Belongings.Show(wood.Plank, boards, Paint(raw, wood), 1);
+            _fresh[wood] = Woodwork.Paint(Timber, wood);
+            Belongings.Show(wood.Plank, boards, Woodwork.Paint(wood), 1);
         }
         float near = 0;
         foreach (var (piece, until) in Prop.Levels("fit_saw_bench"))
@@ -75,7 +74,7 @@ public sealed partial class Sawmill : Node3D
         }
         // What has gathered under it over the years is mostly pine. It has no grain, and is paler than a board.
         var pine = Woods.All.First(w => w.Id == "pine");
-        var dust = new MeshInstance3D { Mesh = Prop.Load("fit_sawdust").ToMesh(true), MaterialOverride = Paint(raw, pine with { Colour = "#F6D9A6", Grain = "#F6D9A6" }), VisibilityRangeEnd = 60 };
+        var dust = new MeshInstance3D { Mesh = Prop.Load("fit_sawdust").ToMesh(true), MaterialOverride = Woodwork.Paint(pine with { Colour = "#F6D9A6", Grain = "#F6D9A6" }), VisibilityRangeEnd = 60 };
         dust.Position = new Vector3(0.05f, island.HeightAt(place.Origin.X, place.Origin.Z) - place.Origin.Y - 0.02f, 0);
         AddChild(dust);
         homes.Add(new Solids(Solids.Box(new Aabb(new Vector3(-0.95f, -0.3f, -0.5f), new Vector3(1.9f, Top + 0.35f, 1)), place, true)), place.Origin, 3);
@@ -90,22 +89,11 @@ public sealed partial class Sawmill : Node3D
     private static void Stand(Node3D parent, Prop piece, float from, float to)
     {
         var paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/prop.gdshader") };
-        paint.SetShaderParameter("atlas", Prop.Atlas);
-        paint.SetShaderParameter("atlas_normal", Prop.AtlasNormal);
+        paint.SetShaderParameter("atlas", Prop.Texture("color", piece.Rustic));
+        paint.SetShaderParameter("atlas_normal", Prop.Texture("normal", piece.Rustic));
         paint.SetShaderParameter("shown_from", from);
         paint.SetShaderParameter("shown_to", to);
         parent.AddChild(new MeshInstance3D { Mesh = piece.ToMesh(), MaterialOverride = paint, VisibilityRangeEnd = to });
-    }
-
-    private static ShaderMaterial Paint(Shader shader, Wood wood)
-    {
-        var paint = new ShaderMaterial { Shader = shader };
-        paint.SetShaderParameter("board", new Color(wood.Colour));
-        paint.SetShaderParameter("grain", new Color(wood.Grain));
-        paint.SetShaderParameter("colour_map", Prop.Atlas);
-        paint.SetShaderParameter("normal_map", Prop.AtlasNormal);
-        paint.SetShaderParameter("surface_map", Prop.Surface);
-        return paint;
     }
 
     public override void _UnhandledInput(InputEvent e)

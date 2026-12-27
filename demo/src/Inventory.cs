@@ -133,27 +133,7 @@ public sealed partial class Inventory(Pack pack, Gear gear) : Dialog
         return button;
     }
 
-    private Control Slot(Entry entry, bool chosen)
-    {
-        var slot = new TextureButton { TextureNormal = Look.Picture(chosen ? "slot_selected" : "slot", 76), TextureHover = Look.Picture(chosen ? "slot_selected" : "slot_hover", 76), FocusMode = Control.FocusModeEnum.None };
-        var icon = Look.Icon(entry.Picture, 60);
-        icon.Position = Vector2.One * Look.Px(8);
-        slot.AddChild(icon);
-        if (entry.Count > 1)
-        {
-            var count = Look.Say(entry.Count.ToString(), 17);
-            count.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.04f, 0.03f));
-            count.AddThemeConstantOverride("outline_size", Look.Px(5));
-            count.HorizontalAlignment = HorizontalAlignment.Right;
-            count.VerticalAlignment = VerticalAlignment.Bottom;
-            count.MouseFilter = Control.MouseFilterEnum.Ignore;
-            count.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-            (count.OffsetRight, count.OffsetBottom) = (-Look.Px(8), -Look.Px(4));
-            slot.AddChild(count);
-        }
-        slot.Pressed += () => { (_chosen, _answer) = (entry.Id, ""); Renew(); };
-        return slot;
-    }
+    private Control Slot(Entry entry, bool chosen) => Look.Slot(entry.Picture, entry.Count, chosen, () => { (_chosen, _answer) = (entry.Id, ""); Renew(); });
 
     private Control About(Entry entry)
     {

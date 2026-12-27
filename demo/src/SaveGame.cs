@@ -35,6 +35,8 @@ public sealed class SaveGame
         public List<float> Doors { get; set; } = [];
         public List<Boat> Boats { get; set; } = [];
         public List<Dropped> Dropped { get; set; } = [];
+        /// <summary>What people built and put somewhere.</summary>
+        public List<Built> Furniture { get; set; } = [];
         /// <summary>The log on the saw bench, if there is one.</summary>
         public Sawing? Saw { get; set; }
         public FactionPart? Factions { get; set; }
@@ -72,6 +74,8 @@ public sealed class SaveGame
 
     /// <summary>Something that somebody took out of their pack and put down.</summary>
     public sealed record Dropped(string What, int Count, float[] At, float Yaw);
+    /// <summary>A piece of furniture: what, of which wood, and what is in it.</summary>
+    public sealed record Built(string What, string Wood, float[] At, float Yaw, List<Amount> Holds);
     public sealed record Boat(string Kind, float X, float Z, float Yaw);
     /// <param name="Minutes">What has passed since the last step of the world.</param>
     public sealed record FactionPart(SaltAndTimber.SimState State, double Minutes);

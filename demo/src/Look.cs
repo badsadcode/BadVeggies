@@ -88,6 +88,29 @@ public sealed class Look
         Modulate = colour ?? Colors.White, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
     };
 
+    /// <summary>A slot with something in it, and how many if there are more than one.</summary>
+    public TextureButton Slot(string picture, int many, bool chosen, Action pressed)
+    {
+        var slot = new TextureButton { TextureNormal = Picture(chosen ? "slot_selected" : "slot", 76), TextureHover = Picture(chosen ? "slot_selected" : "slot_hover", 76), FocusMode = Control.FocusModeEnum.None };
+        var icon = Icon(picture, 60);
+        icon.Position = Vector2.One * Px(8);
+        slot.AddChild(icon);
+        if (many > 1)
+        {
+            var count = Say(many.ToString(), 17);
+            count.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.04f, 0.03f));
+            count.AddThemeConstantOverride("outline_size", Px(5));
+            count.HorizontalAlignment = HorizontalAlignment.Right;
+            count.VerticalAlignment = VerticalAlignment.Bottom;
+            count.MouseFilter = Control.MouseFilterEnum.Ignore;
+            count.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            (count.OffsetRight, count.OffsetBottom) = (-Px(8), -Px(4));
+            slot.AddChild(count);
+        }
+        slot.Pressed += pressed;
+        return slot;
+    }
+
     public Button Push(string text, Action pressed)
     {
         var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(0, Px(46)) };

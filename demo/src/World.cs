@@ -40,6 +40,9 @@ public sealed partial class World : Node3D
 	private Inventory _inventory = null!;
 	private Belongings _belongings = null!;
 	private Sawmill _sawmill = null!;
+	private Furniture _furniture = null!;
+	private Carpentry _carpentry = null!;
+	private ChestWindow _chest = null!;
 	private IconTour? _iconTour;
 	private Smithy _smithy = null!;
 	private readonly Pickings _pickings = new();
@@ -81,6 +84,7 @@ public sealed partial class World : Node3D
 		layer.AddChild(_hint);
 		Items.Load(Godot.FileAccess.GetFileAsString("res://data/items.json"));
 		Woods.Load(Godot.FileAccess.GetFileAsString("res://data/woods.json"));
+		Designs.Load(Godot.FileAccess.GetFileAsString("res://data/furniture.json"));
 		Gear.Load(Godot.FileAccess.GetFileAsString("res://data/tools.json"));
 		_capture = Capture.FromCommandLine();
 		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
@@ -228,6 +232,7 @@ public sealed partial class World : Node3D
 			_lumber.Reshape(change);
 			_miner.Reshape(change);
 			_belongings.Reshape(change);
+			_furniture.Reshape(change);
 			stones.Refresh();
 		};
 		if (Capture.Option("--dig") != null && Capture.Option("--shots") is { } pit) _digTour = new DigTour(pit);
@@ -237,8 +242,14 @@ public sealed partial class World : Node3D
 		AddChild(_belongings = new Belongings(_pack, _explorer) { FloorAt = p => Math.Max(_miner.FloorAt(p), _homes.Floor(p + Vector3.Up * 0.3f)) });
 		_lumber.FloorAt = p => Math.Max(_caves.Under(p + Vector3.Up * 0.3f) != null ? _miner.FloorAt(p) : Lumber.Floor(island, p), _homes.Floor(p));
 		AddChild(_sawmill = new Sawmill(island, _homes, _lumber, _belongings, _explorer));
+		AddChild(_furniture = new Furniture(_pack, _explorer, _homes, village, island, planting) { FloorAt = _belongings.FloorAt, Say = Say });
+		_explorer.Furniture = _furniture;
+		AddChild(_carpentry = new Carpentry(_pack, _furniture));
+		AddChild(_chest = new ChestWindow(_pack, _furniture));
+		_furniture.Opened = _chest.Inspect;
 		if (saved != null)
 		{
+			_furniture.Restore(saved.World.Furniture);
 			_belongings.Restore(saved.World.Dropped);
 			_sawmill.Restore(saved.World.Saw, planting);
 		}
@@ -280,7 +291,7 @@ public sealed partial class World : Node3D
 			Take(); // the first time takes longest, and here nobody notices
 			if (_saves.Problem != "") Say(_saves.Problem, 20);
 		}
-		if (Capture.Option("--remember") is { } remember && Capture.Option("--shots") is { } diary) _saveTour = new SaveTour(diary, remember, _saves!, Take, _voyages!, _homes, _gear, _pack, _belongings, _sawmill);
+		if (Capture.Option("--remember") is { } remember && Capture.Option("--shots") is { } diary) _saveTour = new SaveTour(diary, remember, _saves!, Take, _voyages!, _homes, _gear, _pack, _belongings, _sawmill, _furniture);
 	}
 
 	// ---------------------------------------------------------------- saving
@@ -305,7 +316,7 @@ public sealed partial class World : Node3D
 			{
 				Sky = new(_atmosphere.Hour, _atmosphere.Speed, _atmosphere.CloudCover),
 				Earth = _island!.Works!.Store(), Felled = _planting.Store(), Wood = _lumber.Store(), Picked = _pickings.Store(), Ore = _miner.Store(),
-				Caves = _caves.All.ToDictionary(c => c.Name.ToString(), c => c.Store()), Doors = _homes.Store(), Boats = _fleet.Store(), Dropped = _belongings.Store(), Saw = _sawmill.Store(), Factions = _voyages?.Store(),
+				Caves = _caves.All.ToDictionary(c => c.Name.ToString(), c => c.Store()), Doors = _homes.Store(), Boats = _fleet.Store(), Dropped = _belongings.Store(), Furniture = _furniture.Store(), Saw = _sawmill.Store(), Factions = _voyages?.Store(),
 			},
 			Player = new()
 			{
@@ -444,6 +455,37 @@ public sealed partial class World : Node3D
 				_press++;
 				return;
 			}
+			if (parts[0] == "Aim") // "Aim:chest:birch" looks at the nearest one somebody built
+			{
+				if (_furniture.All.Where(f => f.Design.Id == parts[1] && f.Wood.Id == parts[2]).MinBy(f => f.Node.Position.DistanceTo(_explorer.Feet)) is { } piece) _explorer.LookAt(piece.Node.Position + Vector3.Up * 0.38f);
+				else GD.Print($"no {parts[2]} {parts[1]} anywhere");
+				_press++;
+				return;
+			}
+			if (parts[0] is "Tap" or "Walk") // "Tap:E:0.2" goes on that soon after the key, "Walk:1.5" holds W that long
+			{
+				float time = float.Parse(parts[^1], System.Globalization.CultureInfo.InvariantCulture);
+				var which = parts[0] == "Walk" ? Key.W : OS.FindKeycodeFromString(parts[1]);
+				Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = which, Keycode = which, Pressed = true });
+				GetTree().CreateTimer(time).Timeout += () => Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = which, Keycode = which, Pressed = false });
+				_pressed = 2 - time;
+				_press++;
+				return;
+			}
+			if (parts[0] == "Enter") // "Enter:Tavern" stands in the middle of its first room
+			{
+				var (_, inside, at) = _homes.All.First(h => h.Model.StartsWith(parts[1]));
+				_explorer.Stand(at * inside.Rooms.First().Middle);
+				_press++;
+				return;
+			}
+			if (parts[0] == "Give") { _pack.Add(parts[1], int.Parse(parts[2])); _press++; return; } // "Give:oak_plank:20"
+			if (parts[0] == "Wheel") // turns what is about to be put down
+			{
+				for (int k = 0; k < Math.Abs(int.Parse(parts[1])); k++) Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = int.Parse(parts[1]) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = true });
+				_press++;
+				return;
+			}
 			if (parts[0] == "Go") { float gx = float.Parse(parts[1]), gz = float.Parse(parts[2]); _explorer.Stand(new Vector3(gx, _island.HeightAt(gx, gz), gz)); _press++; return; }
 			if (parts[0] == "Look") { _explorer.Face(_explorer.RotationDegrees.Y + float.Parse(parts[1]), float.Parse(parts[2])); _press++; return; } // turns by so much, looks up or down so far
 			if (parts[0] == "Log") // "Log:oak_a:1" puts one on the shoulder, from the nearest tree of that kind
@@ -472,28 +514,32 @@ public sealed partial class World : Node3D
 		_sure -= step;
 		_fleet.Reach();
 		_smithy.Update();
-		bool window = _smithy.Open || _inventory.Open;
+		bool window = Window != null;
 		(_explorer.Held, _explorer.Laden) = (window, _pack.TooHeavy);
 		if (window) _lumber.LetGo();
 		bool walks = !_explorer.Gliding && !_fleet.AtHelm && !_explorer.Flying && !_explorer.Swimming;
 		if (!walks) _lumber.PutDown();
 		_lumber.Carry(walks && !window && !_digger.Out);
 		_sawmill.Work(step, walks && !window && !_digger.Out);
+		_furniture.Update(step, walks && !window && _lumber.Carried == null && !_sawmill.Busy);
 		_belongings.Look(walks && !window && _lumber.Carried == null);
-		bool full = _lumber.Carried != null || _sawmill.Busy;
+		bool full = _lumber.Carried != null || _sawmill.Busy || _furniture.Busy;
 		if (full) _lumber.LetGo();
 		_explorer.Laden |= _lumber.Carried != null;
 		if (window || full) { _digger.Out = false; _digger.Rest(step); }
 		else if (_explorer.Gliding || _fleet.AtHelm || _explorer.Flying) { _digger.Out = false; _digger.Rest(step); }
 		else { _digger.Aim(step); _digger.Work(step); }
 		if (!_explorer.Gliding && !_fleet.AtHelm) { _lumber.Work(step, window || full || _digger.Busy); _picker.Work(step, window || full || _digger.Busy); _homes.Look(viewer, -_explorer.GlobalBasis.Z); }
-		_hint.Text = _help == 0 || window ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _smithy.Hint, _explorer.Flying || _smithy.Hint != "" || _smithy.Open ? "" : _homes.Hint, _digger.Hint, _sawmill.Hint, _sawmill.Hint != "" ? "" : _belongings.Hint, _sawmill.Hint != "" ? "" : _lumber.LogHint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
+		_hint.Text = _help == 0 || window ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _smithy.Hint, _explorer.Flying || _smithy.Hint != "" || _smithy.Open || _furniture.Wanted || _furniture.Busy ? "" : _homes.Hint, _digger.Hint, _furniture.Busy ? "" : _sawmill.Hint, _furniture.Hint, _sawmill.Hint != "" || _furniture.Hint != "" ? "" : _belongings.Hint, _sawmill.Hint != "" || _furniture.Hint != "" ? "" : _lumber.LogHint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
 		if (_noticed > 0) _hint.Text = _notice;
 		else if (_saves?.Problem is { Length: > 0 } trouble) _hint.Text = trouble + (_hint.Text == "" ? "" : "\n" + _hint.Text);
 		_inventory.Quiet = _help == 0;
 		_text.Visible = !window;
 		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
 	}
+
+	/// <summary>The window that is open, if any.</summary>
+	private Dialog? Window => ((Dialog[])[_smithy, _inventory, _carpentry, _chest]).FirstOrDefault(d => d.Open);
 
 	private void Visit(Viewpoint spot)
 	{
@@ -543,7 +589,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {_people.Shown} people   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm, talk to the smith, lift a log\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore          K   the next cave          B   the blacksmith\nJ   the saw bench          I or Tab   what you carry          L   lantern\nQ   take the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF5   save (it also happens every minute, and when you leave)          F9   start a new world\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm, talk to the smith, lift a log\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore          K   the next cave          B   the blacksmith\nJ   the saw bench          M   build from planks          I or Tab   what you carry          L   lantern\nQ   take the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF5   save (it also happens every minute, and when you leave)          F9   start a new world\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -557,17 +603,22 @@ public sealed partial class World : Node3D
 		switch (key.PhysicalKeycode)
 		{
 			case Key.Escape:
-				if (_smithy.Open) _smithy.Show(false);
-				else if (_inventory.Open) _inventory.Show(false);
+				if (Window is { } open) open.Show(false);
+				else if (_furniture.Leave()) { }
 				else if (Input.MouseMode == Input.MouseModeEnum.Captured) Input.MouseMode = Input.MouseModeEnum.Visible;
 				else Leave();
 				break;
-			case Key.I or Key.Tab: if (!_smithy.Open) _inventory.Toggle(); break;
-			case Key.E when _inventory.Open: _inventory.Show(false); break;
-			case not (Key.F12 or Key.H) when _inventory.Open: break;
+			case Key.I or Key.Tab: if (Window == null || _inventory.Open) _inventory.Toggle(); break;
+			case Key.E or Key.M when Window is { } shown && shown != _smithy: shown.Show(false); break;
+			case not (Key.F12 or Key.H) when Window is { } above && above != _smithy: break;
 			case not (Key.F12 or Key.H or Key.E or Key.Key1 or Key.Key2 or Key.Key3) when _smithy.Open: break;
-			case Key.E when !_explorer.Flying: if (!_smithy.Use() && !_sawmill.Use() && !_belongings.Use() && !_lumber.Use() && !_fleet.Use()) _homes.Use(_explorer.GlobalPosition); break;
-			case Key.X: _fleet.GoAshore(); break;
+			case Key.E when !_explorer.Flying: if (!_smithy.Use() && !_furniture.Use() && !_sawmill.Use() && !_belongings.Use() && !_lumber.Use() && !_fleet.Use()) _homes.Use(_explorer.GlobalPosition); break;
+			case Key.M when !_furniture.Leave():
+				if (_explorer.Flying || _explorer.Gliding || _explorer.Swimming || _fleet.Aboard != null) Say("You can only build while you stand on the ground", 4);
+				else if (_lumber.Carried != null) Say("Put the log down first", 4);
+				else _carpentry.Toggle();
+				break;
+			case Key.X: if (!_furniture.TakeApart()) _fleet.GoAshore(); break;
 			case Key.V: _fleet.LookFromOutside(); break;
 			case Key.F: _fleet.Leave(); _explorer.Flying = !_explorer.Flying; _explorer.Gliding = false; break;
 			case Key.G: _fleet.Leave(); _explorer.Gliding = !_explorer.Gliding; _explorer.Flying = true; break;

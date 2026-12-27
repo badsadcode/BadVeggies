@@ -10,7 +10,9 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | Key | Does |
 |---|---|
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
-| E | open or close the door in front of you; talk to the blacksmith; lift a log or put it down; use the saw bench; take planks |
+| E | open or close the door in front of you; talk to the blacksmith; lift a log or put it down; use the saw bench; take planks; open a chest you built |
+| M | build furniture from planks: click puts it down, the wheel turns it, right click leaves it |
+| X | take apart the piece of furniture you look at; on a boat, go ashore |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
 | I or Tab | open or close your pack |
 | right click, or hold | pick fruit, vegetables and grain |
@@ -48,7 +50,7 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
 
-- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
 - **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
 - **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
 - **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
@@ -365,10 +367,26 @@ E takes as many as you can carry and still run, but at least one. You can stop i
 `data/woods.json` says which trees give which wood, and the colours of the boards and their grain. There are ten woods. Palms, bamboo and cacti are in none of them and
 can't be sawn. For another wood, add it there and add its plank to `data/items.json` with `"stacked": true`. 
 The bench, the whipsaw, the planks and the sawdust come from [BadProps](https://github.com/badsadcode/BadProps); `make-props.ps1` exports them. Planks are raw wood there, one
-model for all, and `raw_wood.gdshader` gives them their two colours. The open side of a log has no texture: `timber.gdshader` works its grain out.
+model for all, and `raw_wood.gdshader` gives them their two colours. The bench and the whipsaw are `--look rustic`, old and worn, while planks are freshly sawn. The open side of a log has no texture: `timber.gdshader` works its grain out.
 
 Sawing, planks and logs put down can be heard if `sounds/` holds `saw_stroke_01.ogg`, `plank_drop_01.ogg`, `log_thud_01.ogg` and so on, mono, as many of each as you
 like. The ones made for this game aren't in the repository, because their licence forbids sharing them as files. Without them the game is just quieter.
+
+## Furniture
+
+M opens a window with everything that can be built from planks: stool, bench, table, chest, shelf, cupboard and bed, each in any wood you have planks of. After "Build"
+the piece stands in front of you. Look where it should go, turn it with the wheel and click. It goes on level ground, on gentle slopes and on the floors of houses, and moves
+nearer when something is in the way. The planks are gone only once it stands. X takes it apart again and gives all of them back.
+
+E opens a chest. A click moves one thing between chest and pack, Shift and click all of its kind. It holds 150 kg, and no planks: they are longer than the chest.
+A chest has to be empty before you can take it apart.
+
+`data/furniture.json` says what there is, how many planks it takes and how much goes into it. For another piece, add it there and export its model in raw wood as
+`props/fit_<id>.glb`, see the end of `make-props.ps1`; a part called `lid` opens with the chest. The pictures in the window are the models themselves.
+All but the bed are `--look rustic`: uneven boards, chips, cracks and wood that has gone grey in places. Rustic models have textures of their own, `badprops_rustic_crafted_*.png`.
+The game sees from the model which ones it needs, so neat and rustic pieces can be mixed.
+
+You bump into furniture, but villagers and animals walk through it. Nobody can sit or sleep on it, and nothing can be put on a table or a shelf.
 
 ## Digging and mining
 
@@ -438,7 +456,8 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
 | `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
 | `Items.cs`, `data/items.json` | Everything that can be carried, and what one player carries. |
-| `Sawmill.cs`, `Woods.cs`, `raw_wood.gdshader`, `timber.gdshader`, `data/woods.json` | The saw bench, the kinds of wood, and what sawn wood looks like. |
+| `Furniture.cs`, `Designs.cs`, `Carpentry.cs`, `ChestWindow.cs`, `data/furniture.json` | What can be built from planks, putting it somewhere, and the windows to build and to fill a chest. |
+| `Sawmill.cs`, `Woods.cs`, `Woodwork.cs`, `raw_wood.gdshader`, `timber.gdshader`, `data/woods.json` | The saw bench, the kinds of wood, and what sawn wood looks like. |
 | `Inventory.cs`, `Look.cs`, `ui/` | The window with the pack; frames, buttons, fonts and pictures for any window. |
 | `Belongings.cs` | What somebody put down. |
 | `Sounds.cs`, `sounds/` | Short sounds where they happen. |

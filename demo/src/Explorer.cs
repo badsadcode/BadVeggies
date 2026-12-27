@@ -33,6 +33,8 @@ public sealed partial class Explorer : Camera3D
     public Stones? Stones { get; set; }
     /// <summary>Caves, once there are any.</summary>
     public Caves? Caves { get; set; }
+    /// <summary>What people built, once somebody can.</summary>
+    public Furniture? Furniture { get; set; }
     /// <summary>How high the feet of a swimmer are.</summary>
     public const float Afloat = -1.45f;
     public Vector3 Feet => Position + Vector3.Up * (_lag - EyeHeight);
@@ -137,6 +139,7 @@ public sealed partial class Explorer : Camera3D
             // Out of a pit it is a climb, not a walk.
             if (Grounded && !under && _island.Works!.At(next.X, next.Z) != 0 && _island.HeightAt(next.X, next.Z) - _island.HeightAt(feet.X, feet.Z) is var rise && new Vector2(next.X - feet.X, next.Z - feet.Z).Length() is var run && rise > run)
                 next = feet.Lerp(next, run / rise);
+            if (Furniture != null) next = Furniture.PushOut(next);
             if (Stones != null) next = Stones.PushOut(feet, next);
             if (Caves != null) next = Caves.Step(feet, next);
             if (Fleet != null) next = Fleet.PushOut(next, !_leaping);
@@ -167,7 +170,7 @@ public sealed partial class Explorer : Camera3D
     }
 
     /// <summary>The height somebody's feet rest at: the ground, a step or a floor.</summary>
-    private float Standing(Vector3 feet) => Math.Max(Math.Max(Caves?.Under(feet) != null ? float.NegativeInfinity : Math.Max(_island.HeightAt(feet.X, feet.Z), Water(feet)), Caves?.Floor(feet) ?? float.NegativeInfinity), Math.Max(_homes.Floor(feet), Math.Max(Stones?.Floor(feet) ?? float.NegativeInfinity, Fleet?.Floor(feet) ?? float.NegativeInfinity)));
+    private float Standing(Vector3 feet) => Math.Max(Math.Max(Caves?.Under(feet) != null ? float.NegativeInfinity : Math.Max(_island.HeightAt(feet.X, feet.Z), Water(feet)), Caves?.Floor(feet) ?? float.NegativeInfinity), Math.Max(Math.Max(_homes.Floor(feet), Furniture?.Floor(feet) ?? float.NegativeInfinity), Math.Max(Stones?.Floor(feet) ?? float.NegativeInfinity, Fleet?.Floor(feet) ?? float.NegativeInfinity)));
     private float Water(Vector3 feet) => Caves?.Under(feet) != null ? float.NegativeInfinity : Afloat + Swell.At(_island, feet.X, feet.Z);
 
     /// <summary>Drifts forward in a slow curve, keeping its distance from the ground ahead.</summary>
