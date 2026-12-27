@@ -10,13 +10,13 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | Key | Does |
 |---|---|
 | click, mouse, WASD, Shift, Space | look, walk, run, jump |
-| E | open or close the door in front of you; talk to the blacksmith |
+| E | open or close the door in front of you; talk to the blacksmith; lift a log or put it down; use the saw bench; take planks |
 | click, or hold | chop the tree in front of you; once it lies there, chop it into logs |
 | I or Tab | open or close your pack |
 | right click, or hold | pick fruit, vegetables and grain |
 | Q | on foot: take the spade or put it away. Left digs, right heaps up, middle levels the ground to your feet |
 | click, or hold | mine the ore in front of you |
-| O, K, B | go to the next vein of ore, the next cave, the blacksmith |
+| O, K, B, J | go to the next vein of ore, the next cave, the blacksmith, the saw bench |
 | L | lantern; in a cave it lights by itself |
 | F | fly or walk; Q and E go down and up, also under water; the wheel sets the speed |
 | G | glide by itself |
@@ -350,6 +350,19 @@ Untouched trees cost nothing extra: they stay multimesh instances until the firs
 
 Falling trees pass through their neighbours and through houses, there is no sound, and nothing grows back.
 
+## Logs and planks
+
+Look at a log and press E to lift it onto your shoulder, one at a time. You walk slower the bigger it is, can't run, and have no hands for anything else.
+E puts it down again. The thickest logs, like the lowest ones of an old oak, are too much for one person (`MostCarried` in `Lumber.cs`).
+
+The saw bench stands on the green, not far from the well (J takes you there). E lays the log on it, and holding the left button saws. The first cut only takes off bark,
+and after that every cut gives a plank: 2 to 16 of them, by how thick the log is. They land on a stack behind the bench, one stack for each wood.
+E takes as many as you can carry and still run, but at least one. You can stop in the middle of a cut and go on later, also after a restart.
+
+`data/woods.json` says which trees give which wood, and the colours of the boards and their grain. There are ten woods. Palms, bamboo and cacti are in none of them and
+can't be sawn. For another wood, add it there and add its plank to `data/items.json` with `"stacked": true`. The grain has no texture: `timber.gdshader` works it out.
+The bench, saw and planks are simple shapes built in `Sawmill.cs`.
+
 ## Digging and mining
 
 ![A copper vein as it lies, the same one dug free, a hole dug with the spade, and iron half mined](../docs/images/world-digging.jpg)
@@ -418,6 +431,7 @@ An order only makes the anvil the preferred place, and the blows that count are 
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
 | `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
 | `Items.cs`, `data/items.json` | Everything that can be carried, and what one player carries. |
+| `Sawmill.cs`, `Woods.cs`, `timber.gdshader`, `data/woods.json` | The saw bench, the kinds of wood, and what sawn wood looks like. |
 | `Inventory.cs`, `Look.cs`, `ui/` | The window with the pack; frames, buttons, fonts and pictures for any window. |
 | `Belongings.cs` | What somebody put down. |
 | `Lodes.cs`, `Miner.cs` | Where ore lies; chunks, lumps and what falls down. |

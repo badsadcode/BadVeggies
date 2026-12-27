@@ -81,6 +81,8 @@ public sealed partial class Explorer : Camera3D
 
     /// <summary>Busy with a window: the keys don't move anybody.</summary>
     public bool Held { get; set; }
+    /// <summary>The share of their speed that a load leaves them.</summary>
+    public float Pace { get; set; } = 1;
     /// <summary>Carries too much to run.</summary>
     public bool Laden { get; set; }
 
@@ -100,7 +102,7 @@ public sealed partial class Explorer : Camera3D
             _lag = 0;
             return;
         }
-        Walk((new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * (fast ? 2.4f : 1) * (Swimming ? 0.45f : 1), !Held && Input.IsPhysicalKeyPressed(Key.Space), delta);
+        Walk((new Basis(Vector3.Up, Rotation.Y) * wish).LimitLength() * WalkSpeed * Pace * (fast ? 2.4f : 1) * (Swimming ? 0.45f : 1), !Held && Input.IsPhysicalKeyPressed(Key.Space), delta);
     }
 
     /// <summary>Whether the feet are on something.</summary>

@@ -14,6 +14,8 @@ public sealed class Settlement
     public const float X = 640, Z = 720;
     /// <summary>Whether a sample of the island lies in that square. Its ground was graded with the houses on it, so rivers go round.</summary>
     public static bool Owns(int i, int j) => Math.Abs(i * Island.Spacing - Island.Width / 2 - X) <= 128 && Math.Abs(j * Island.Spacing - Island.Width / 2 - Z) <= 128;
+    /// <summary>Where the saw bench stands, and how it is turned. It is our own, not from BadVillages.</summary>
+    public static readonly Transform3D SawBench = new(new Basis(Vector3.Up, 0.15f), new Vector3(X + 9, 0, Z + 14));
     private const string Folder = "res://village/";
 
     /// <param name="Kind">House, Tavern, Smithy, Barn, Chapel or PostMill.</param>
@@ -62,6 +64,7 @@ public sealed class Settlement
             else objects[model] = places;
             if (group.TryGetProperty("prop", out var prop)) _about[model] = Furnishing.From(Json.ParseString(prop.GetRawText()).AsGodotDictionary());
         }
+        objects["SawBench"] = [SawBench];
         (Objects, Trees) = (objects, trees);
         foreach (var building in layout.RootElement.GetProperty("buildings").EnumerateArray())
         {

@@ -10,7 +10,7 @@ namespace BadVeggies.World;
 /// after that, reads the save, compares what it got with what is in the file, and takes the same pictures.
 /// "board" and "helm" read a save, get on a ship and save again.
 /// </summary>
-public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings)
+public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill)
 {
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
@@ -162,6 +162,13 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         camera.Stand(new Vector3(Meadow.X + 6, island.HeightAt(Meadow.X + 6, Meadow.Z + 8), Meadow.Z + 8));
         GD.Print($"put down: {belongings.Drop(Items.Get("pumpkin"), 2) ?? "2 pumpkins"}");
 
+        // A log on the bench, half sawn.
+        var oak = planting.Around(new Vector3(Settlement.X, 0, Settlement.Z), 400).First(t => t.Species.Name.StartsWith("oak"));
+        lumber.Touch(oak);
+        sawmill.Put(oak, 2);
+        for (int k = 0; k < 95; k++) sawmill.Saw(0.1f);
+        GD.Print($"sawn: {sawmill.Store()}");
+
         gear.Set(Craft.Axe, Metal.Bronze);
         gear.Set(Craft.Spade, Metal.Steel);
         gear.Begin(Craft.Pickaxe, Metal.Iron);
@@ -196,6 +203,7 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
             _places.Add(("5" + cave.Name, start + Vector3.Up * 1.6f - cave.Basis.X * 0.6f, start + cave.Basis.X * 3 + Vector3.Up * 1.1f));
         }
         var sloop = fleet.Ships.First(s => s.Led == null && s.Model.Kind == "sloop").Position;
+        _places.Add(("7saw", sawmill.Stance with { Y = island.HeightAt(sawmill.Stance.X, sawmill.Stance.Z) + 1.7f }, sawmill.Middle));
         _places.Add(("6sloop", new Vector3(sloop.X + 18, 6, sloop.Z + 14), sloop));
     }
 }

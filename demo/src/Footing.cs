@@ -109,7 +109,7 @@ public sealed class Footing(Island island, Settlement village, Planting planting
     {
         foreach (var (model, places) in village.Objects)
         {
-            float radius = model switch { "Haystack" => 1.4f, "Cart" => 1.6f, "Trough" or "TavernTable" => 1, "Bench" or "Shrine" or "Anvil" => 0.6f, "Well" => 1.2f, "Barrel" => 0.45f, "Grave" => 0.6f, "PostRail" or "PostPicket" => 0.2f, _ => 0 };
+            float radius = model switch { "SawBench" => 2.4f, "Haystack" => 1.4f, "Cart" => 1.6f, "Trough" or "TavernTable" => 1, "Bench" or "Shrine" or "Anvil" => 0.6f, "Well" => 1.2f, "Barrel" => 0.45f, "Grave" => 0.6f, "PostRail" or "PostPicket" => 0.2f, _ => 0 };
             bool fence = model is "FenceRail" or "FencePicket" or "GatePicket";
             if (radius == 0 && !fence) continue;
             foreach (var at in places)

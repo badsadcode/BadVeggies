@@ -50,7 +50,6 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _swinging = button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured;
     }
 
-    /// <summary>Aims and swings. Not needed for trees that are already on their way down.</summary>
     /// <summary>The button is up again, even if nobody told us.</summary>
     public void LetGo() => _swinging = false;
 
@@ -63,6 +62,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         return axe;
     }
 
+    /// <summary>Aims and swings. Not needed for trees that are already on their way down.</summary>
     /// <param name="busy">The hands hold something else.</param>
     public void Work(float delta, bool busy = false)
     {
@@ -174,7 +174,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
             if (tree.State is State.Standing or State.Falling) Fall(tree, (float)delta);
             tree.Swing(tree.State == State.Falling, (float)delta);
         }
-        for (int i = _rolling.Count - 1; i >= 0; i--) if (_rolling[i].Drop(island, (float)delta)) _rolling.RemoveAt(i);
+        for (int i = _rolling.Count - 1; i >= 0; i--) if (_rolling[i].Drop(FloorAt, (float)delta)) _rolling.RemoveAt(i);
     }
 
     private void Fall(Tree tree, float delta)
@@ -228,8 +228,11 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         return false;
     }
 
+    /// <summary>What logs come to rest on.</summary>
+    public Func<Vector3, float> FloorAt { get; set; } = p => Floor(island, p);
+
     /// <summary>Wood floats, just.</summary>
-    private static float Floor(Island island, Vector3 p) => Math.Max(island.HeightAt(p.X, p.Z), island.WaterAt(p.X, p.Z) - 0.25f);
+    public static float Floor(Island island, Vector3 p) => Math.Max(island.HeightAt(p.X, p.Z), island.WaterAt(p.X, p.Z) - 0.25f);
 
     private void Split(Tree tree)
     {
@@ -254,7 +257,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         float scale = plant.Transform.Basis.Scale.Y;
         var node = Add(plant, piece, at, 260);
         ((ShaderMaterial)node.MaterialOverride).SetShaderParameter("wind_strength", 0f);
-        var log = new Log(node, piece.Length * scale, piece.Radius * scale, plant.Spot, number);
+        var log = new Log(node, piece.Length * scale, piece.Radius * scale, plant, number);
         _logs.Add(log);
         return log;
     }
@@ -263,13 +266,109 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     /// <param name="done">0 to 1: how far through it is.</param>
     private static Vector4 Notch(Vector3 direction, float radius, float done) => new(-direction.X, -direction.Z, radius * (0.35f + 0.65f * done), Math.Min(radius * 0.45f, 0.35f) * (0.3f + 0.7f * done));
 
+    // ---------------------------------------------------------------- carrying
+
+    /// <summary>Cubic metres that one person can get onto a shoulder. This is a game: a real one would stop at a tenth of that.</summary>
+    private const float MostCarried = 2.2f, Handy = 2.8f;
+    private Log? _aimed;
+
+    /// <summary>The log on somebody's shoulder.</summary>
+    public Log? Carried { get; private set; }
+    public string LogHint { get; private set; } = "";
+
+    /// <summary>"Oak log", or the name of the tree if nobody saws it.</summary>
+    public static string NameOf(Standing plant)
+    {
+        if (Woods.Of(plant.Species.Name) is { } wood) return $"{wood.Name} log";
+        string name = plant.Species.Name.Replace('_', ' ');
+        if (name.Length > 2 && name[^2] == ' ') name = name[..^2];
+        return $"{char.ToUpperInvariant(name[0])}{name[1..]} log";
+    }
+
+    /// <summary>Looks for a log to lift, or keeps the one that is carried on the shoulder. Every frame, after the player has moved.</summary>
+    /// <param name="able">Whether the hands are free for it.</param>
+    public void Carry(bool able)
+    {
+        if (Carried is { } log)
+        {
+            LogHint = "E   put the log down";
+            log.Node.Transform = Shouldered(log);
+            explorer.Pace = 1 - 0.5f * log.Volume / MostCarried;
+            return;
+        }
+        explorer.Pace = 1;
+        Vector3 eye = explorer.GlobalPosition, look = -explorer.GlobalBasis.Z;
+        float nearest = float.MaxValue;
+        _aimed = null;
+        if (able)
+            foreach (var one in _logs)
+            {
+                if (one.Node.Position.DistanceSquaredTo(eye) > 200) continue;
+                var (a, b) = one.Ends;
+                float away = eye.DistanceTo(Geometry3D.GetClosestPointToSegment(eye, a, b)) - one.Radius;
+                var on = Geometry3D.GetClosestPointsBetweenSegments(a, b, eye, eye + look * (Handy + one.Radius));
+                if (away < Handy && away < nearest && on[0].DistanceTo(on[1]) < one.Radius + 0.15f) (nearest, _aimed) = (away, one);
+            }
+        LogHint = _aimed == null ? "" : _aimed.Volume > MostCarried ? $"{NameOf(_aimed.Plant)}   too thick for one person to lift" : $"{NameOf(_aimed.Plant)}   E   lift it onto your shoulder";
+    }
+
+    /// <summary>Along the way they look, beside the head.</summary>
+    private Transform3D Shouldered(Log log)
+    {
+        var ahead = new Basis(Vector3.Up, explorer.Rotation.Y);
+        var turn = ahead * new Basis(Vector3.Right, -MathF.PI / 2 + 0.05f);
+        return new Transform3D(turn * Basis.FromScale(log.Node.Transform.Basis.Scale), explorer.GlobalPosition + ahead * new Vector3(log.Radius + 0.3f, -0.26f - log.Radius * 0.7f, log.Length / 2 - 0.95f));
+    }
+
+    /// <summary>E was pressed.</summary>
+    /// <returns>Whether that was meant for a log.</returns>
+    public bool Use()
+    {
+        if (Carried != null) { PutDown(); return true; }
+        if (_aimed == null) return false;
+        if (_aimed.Volume <= MostCarried) Lift(_aimed);
+        return true;
+    }
+
+    public void Lift(Log log)
+    {
+        _rolling.Remove(log);
+        Carried = log;
+        _aimed = null;
+    }
+
+    public void PutDown()
+    {
+        if (Carried is not { } log) return;
+        // Across the way, a step ahead: nobody drops it on their own feet.
+        var ahead = new Basis(Vector3.Up, explorer.Rotation.Y);
+        var at = new Transform3D(ahead * new Basis(Vector3.Back, MathF.PI / 2) * Basis.FromScale(log.Node.Transform.Basis.Scale), explorer.GlobalPosition + ahead * new Vector3(0, -0.6f, -0.8f - log.Radius));
+        var (plant, number) = (log.Plant, log.Number);
+        GiveUp();
+        _rolling.Add(Lay(plant, number, at));
+    }
+
+    /// <summary>The log on the shoulder goes somewhere else.</summary>
+    public void GiveUp()
+    {
+        if (Carried is not { } log) return;
+        log.Node.QueueFree();
+        _logs.Remove(log);
+        Carried = null;
+    }
+
+    /// <summary>Puts a log onto somebody's shoulder.</summary>
+    public void Shoulder(Standing plant, int number) => Lift(Lay(plant, number, plant.Transform * plant.Species.Chopped!.Logs[number].Place));
+
+    public IReadOnlyList<Log> Logs => _logs;
+
     // ---------------------------------------------------------------- saving
 
     public SaveGame.WoodPart Store() => new()
     {
         Trees = [.. _trees.Select(t => new SaveGame.Tree(t.Plant.Spot.Item1, t.Plant.Spot.Item2, t.State.ToString(), t.Hits, [t.Direction.X, t.Direction.Z], t.Angle, t.Speed, t.Landed))],
         Stumps = [.. _stumps.Select(s => new SaveGame.Stump(s.Spot.I, s.Spot.J, [s.Fell.X, s.Fell.Z], s.Node.Position.Y))],
-        Logs = [.. _logs.Select(l => new SaveGame.Log(l.Spot.I, l.Spot.J, l.Number, Numbers.Of(l.Node.Transform), _rolling.Contains(l)))],
+        Logs = [.. _logs.Select(l => new SaveGame.Log(l.Spot.I, l.Spot.J, l.Number, Numbers.Of(l.Node.Transform), l == Carried || _rolling.Contains(l)))],
     };
 
     /// <summary>Once it is known what was felled and picked.</summary>
@@ -408,11 +507,15 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     }
 
     /// <summary>A log on its way to the ground. Its ends drop on their own, so it settles into the slope.</summary>
-    private sealed class Log(MeshInstance3D node, float length, float radius, (int I, int J) spot, int number)
+    public sealed class Log(MeshInstance3D node, float length, float radius, Standing plant, int number)
     {
         public MeshInstance3D Node => node;
         /// <summary>Where its tree stood, and which of its logs this is.</summary>
-        public (int I, int J) Spot => spot;
+        public (int I, int J) Spot => plant.Spot;
+        public Standing Plant => plant;
+        public float Length => length;
+        public float Radius => radius;
+        public float Volume => MathF.PI * radius * radius * length;
         public int Number => number;
         private readonly Transform3D _start = node.Transform;
         private readonly Vector3 _axis = node.Transform.Basis.Y.Normalized();
@@ -421,7 +524,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         public (Vector3 A, Vector3 B) Ends => (_a, _b);
 
         /// <returns>True once it lies still.</returns>
-        public bool Drop(Island island, float delta)
+        public bool Drop(Func<Vector3, float> floorAt, float delta)
         {
             bool still = Fall(ref _a, ref _speedA) & Fall(ref _b, ref _speedB);
             var axis = (_b - _a).Normalized();
@@ -431,7 +534,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
             bool Fall(ref Vector3 end, ref float speed)
             {
                 speed += Gravity * delta;
-                float rest = Floor(island, end) + radius * 0.9f; // bark sinks into grass a little
+                float rest = floorAt(end) + radius * 0.9f; // bark sinks into grass a little
                 if (end.Y - speed * delta > rest) { end.Y -= speed * delta; return false; }
                 end.Y = Mathf.Lerp(end.Y, rest, 0.4f); // the crown may have held it below its resting height
                 speed = 0;

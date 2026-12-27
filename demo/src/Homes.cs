@@ -89,6 +89,9 @@ public sealed partial class Homes : Node3D
         }
     }
 
+    /// <summary>Something else in the village that people climb on and bump into.</summary>
+    public void Add(Solids solids, Vector3 middle, float radius) => _steps.Add((solids, middle, radius));
+
     /// <summary>Turns doors that are on the move and shows only what is near.</summary>
     public void Update(Vector3 viewer, float delta)
     {

@@ -35,6 +35,8 @@ public sealed class SaveGame
         public List<float> Doors { get; set; } = [];
         public List<Boat> Boats { get; set; } = [];
         public List<Dropped> Dropped { get; set; } = [];
+        /// <summary>The log on the saw bench, if there is one.</summary>
+        public Sawing? Saw { get; set; }
         public FactionPart? Factions { get; set; }
     }
 
@@ -63,6 +65,10 @@ public sealed class SaveGame
     /// <param name="Hits">For every chunk; -1 if it is gone.</param>
     public sealed record Quarry(float X, float Z, int[] Hits);
     public sealed record Lump(string Mineral, int Shape, float[] At);
+
+    /// <summary>A log on the saw bench: I and J are where its tree stood, Piece is which of its logs.</summary>
+    /// <param name="Cuts">How often the saw went all the way through, and Along how far it is now, 0 to 1.</param>
+    public sealed record Sawing(int I, int J, int Piece, int Cuts, float Along);
 
     /// <summary>Something that somebody took out of their pack and put down.</summary>
     public sealed record Dropped(string What, int Count, float[] At, float Yaw);

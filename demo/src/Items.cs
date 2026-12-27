@@ -8,7 +8,8 @@ namespace BadVeggies.World;
 /// <param name="Kind">The tab it is under.</param>
 /// <param name="Weight">Kilograms.</param>
 /// <param name="Mineral">What the rocks call it, for ore.</param>
-public sealed record Item(string Id, string Name, string Kind, float Weight, string About, string? Many = null, string? Mineral = null)
+/// <param name="Stacked">Lies in neat stacks, and is only taken when somebody asks for it.</param>
+public sealed record Item(string Id, string Name, string Kind, float Weight, string About, string? Many = null, string? Mineral = null, bool Stacked = false)
 {
     /// <summary>"3 apples", "1 apple", "12 copper ore".</summary>
     public string Count(int count) => $"{count} {Named(count)}";

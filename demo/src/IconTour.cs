@@ -70,6 +70,11 @@ public sealed partial class IconTour(string folder) : Node
             all.RotationDegrees = new Vector3(0, 0, -20);
             return all;
         }
+        if (item.Stacked)
+        {
+            for (int i = 0; i < 3; i++) all.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Transform = new Transform3D(new Basis(Vector3.Up, -0.55f + i * 0.13f) * Basis.FromScale(new Vector3(0.45f, 1.3f, 1)), new Vector3(0, i * 0.05f, 0)) });
+            return all;
+        }
         // Of what is tiny there are three.
         int count = item.Kind == "food" && item.Weight < 0.02f && !item.Name.StartsWith("Bunch") ? 3 : 1;
         float wide = Math.Max(mesh.GetAabb().Size.X, mesh.GetAabb().Size.Z) * scale;
