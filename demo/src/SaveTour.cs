@@ -12,6 +12,7 @@ namespace BadVeggies.World;
 /// </summary>
 public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveGame> take, Voyages voyages, Homes homes, Gear gear, Pack pack, Belongings belongings, Sawmill sawmill, Furniture furniture, Skills skills, Market market, Forge forge)
 {
+    public required Catches Catches { get; init; }
     private readonly List<(string Name, Vector3 Eye, Vector3 Look)> _places = [];
     private int _frames, _at = -1;
 
@@ -168,6 +169,9 @@ public sealed class SaveTour(string folder, string mode, Saves saves, Func<SaveG
         var stool = Designs.Find("stool")!;
         skills.Built(stool, Woods.All[0]);
         skills.TookApart(stool, Woods.All[0]);
+
+        Catches.Add(Fish.All[3], 88);
+        Catches.Add(Fish.All[3], 71);
 
         pack.Coins = 37;
         market.Buy(Items.Get("oak_plank"), 13);

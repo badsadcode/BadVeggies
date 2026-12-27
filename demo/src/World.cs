@@ -38,6 +38,8 @@ public sealed partial class World : Node3D
 	private Gear _gear = null!;
 	private readonly Hands _hands = new();
 	private Hotbar _hotbar = null!;
+	private readonly Catches _catches = new();
+	private Fishing _fishing = null!;
 	private Forge _forge = null!;
 	private Forging _forging = null!;
 	private readonly Pack _pack = new();
@@ -77,6 +79,7 @@ public sealed partial class World : Node3D
 
 	public override void _Ready()
 	{
+		if (Capture.Option("--press") != null) Pointer.Pretend(GetWindow());
 		var layer = new CanvasLayer();
 		AddChild(layer);
 		_curtain.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -96,6 +99,7 @@ public sealed partial class World : Node3D
 		Qualities.Load(Godot.FileAccess.GetFileAsString("res://data/qualities.json"));
 		Gear.Load(Godot.FileAccess.GetFileAsString("res://data/tools.json"));
 		_gear = new Gear();
+		Fish.Load(Godot.FileAccess.GetFileAsString("res://data/fish.json"));
 		_capture = Capture.FromCommandLine();
 		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
 		_saves = Saves.Open();
@@ -143,7 +147,7 @@ public sealed partial class World : Node3D
 		AddChild(_village = new SettlementView(village, Quality * 2.5f));
 		AddChild(_homes = new Homes(village));
 		AddChild(_explorer = new Explorer(island, village, _homes));
-		if (saved != null) { _gear.Restore(saved.Player); _hands.Restore(saved.Player.Hand); _pack.Restore(saved.Player); _skills.Restore(saved.Player.Skills); _market.Restore(saved.World.Market); }
+		if (saved != null) { _gear.Restore(saved.Player); _hands.Restore(saved.Player.Hand); _pack.Restore(saved.Player); _skills.Restore(saved.Player.Skills); _market.Restore(saved.World.Market); _catches.Restore(saved.Player.Caught); }
 		var spot = Capture.Spots() is [var start, ..] ? start : Viewpoints.All[0];
 		_explorer.Place(spot.Resolve(island), spot.Yaw, spot.Pitch);
 		_explorer.Flying = spot.Above is > 3 or < 0;
@@ -247,6 +251,7 @@ public sealed partial class World : Node3D
 		};
 		if (Capture.Option("--dig") != null && Capture.Option("--shots") is { } pit) _digTour = new DigTour(pit);
 		AddChild(_picker = new Picker(planting, farm, _pickings, [_fields[2], _fields[3], _fields[5]], _explorer, _pack));
+		Fishing.Dress();
 		foreach (var harvest in PlantLibrary.Harvests) Belongings.Show(harvest.What, harvest.Item, harvest.ItemMaterial, harvest.ItemScale);
 		foreach (var lode in lodes.All.DistinctBy(l => l.Mineral)) Belongings.Show(Items.OfMineral(lode.Mineral).Id, Rocks.Pieces(lode.Rock).Lumps[0], null, 1);
 		AddChild(_belongings = new Belongings(_pack, _explorer) { FloorAt = p => Math.Max(_miner.FloorAt(p), _homes.Floor(p + Vector3.Up * 0.3f)) });
@@ -255,7 +260,8 @@ public sealed partial class World : Node3D
 		AddChild(_furniture = new Furniture(_pack, _skills, _explorer, _homes, village, island, planting) { FloorAt = _belongings.FloorAt, Say = Say });
 		_explorer.Furniture = _furniture;
 		AddChild(_carpentry = new Carpentry(_pack, _skills, _furniture));
-		_skills.Raised += (skill, level) => Say($"{skill.Name} {level}{Skills.Better(skill, level)}", 7);
+		// Below what they did for it, if that was said just now.
+		_skills.Raised += (skill, level) => Say($"{(_noticed > 0 && _saidIn == _frame ? _notice + "\n\n" : "")}{skill.Name} {level}{Skills.Better(skill, level)}", 7);
 		AddChild(_chest = new ChestWindow(_pack, _furniture));
 		_furniture.Opened = _chest.Inspect;
 		if (saved != null)
@@ -264,7 +270,7 @@ public sealed partial class World : Node3D
 			_belongings.Restore(saved.World.Dropped);
 			_sawmill.Restore(saved.World.Saw, planting);
 		}
-		AddChild(_inventory = new Inventory(_pack, _gear) { Drop = _belongings.Drop, Quiet = _capture != null });
+		AddChild(_inventory = new Inventory(_pack, _gear) { More = item => _catches[item.Id] is (> 0 and var caught, var longest) ? $"\n\nYou caught {caught}, the longest {longest} cm." : "", Drop = _belongings.Drop, Quiet = _capture != null });
 		if (Capture.Option("--icons") == "make" && Capture.Option("--shots") is { } drawer) AddChild(_iconTour = new IconTour(drawer));
 		if (Capture.Option("--pick") is { } pick && Capture.Option("--shots") is { } album)
 			_pickTour = new PickTour(album, pick == "all" ? [.. Harvest.Plants] : pick.Split(','), Capture.Option("--then-chop") == "yes");
@@ -295,6 +301,7 @@ public sealed partial class World : Node3D
 		AddChild(_spray = new Spray(water));
 		AddChild(_shafts = new Shafts());
 		_wildlife.Splashed = _spray.Burst;
+		AddChild(_fishing = new Fishing(island, _explorer, _hands, _skills, _pack, _catches, Seed, name => _wildlife.Models[name]) { Say = Say, Hour = () => _atmosphere.Hour, Splashed = (at, size) => _spray.Burst(at, size, false, Vector3.Zero) });
 		_wildlife.Away = Capture.Option("--animals") == "none"; // to measure what they cost
 		if (Capture.Option("--animals") is { } animals and not "none" && Capture.Option("--shots") is { } zoo) _animalTour = new AnimalTour(zoo, animals);
 		if (Capture.Option("--film") is { } film && Capture.Option("--shots") is { } reel)
@@ -308,7 +315,7 @@ public sealed partial class World : Node3D
 			Take(); // the first time takes longest, and here nobody notices
 			if (_saves.Problem != "") Say(_saves.Problem, 20);
 		}
-		if (Capture.Option("--remember") is { } remember && Capture.Option("--shots") is { } diary) _saveTour = new SaveTour(diary, remember, _saves!, Take, _voyages!, _homes, _gear, _pack, _belongings, _sawmill, _furniture, _skills, _market, _forge);
+		if (Capture.Option("--remember") is { } remember && Capture.Option("--shots") is { } diary) _saveTour = new SaveTour(diary, remember, _saves!, Take, _voyages!, _homes, _gear, _pack, _belongings, _sawmill, _furniture, _skills, _market, _forge) { Catches = _catches };
 	}
 
 	// ---------------------------------------------------------------- saving
@@ -338,7 +345,7 @@ public sealed partial class World : Node3D
 			Player = new()
 			{
 				Feet = Numbers.Of(_explorer.Feet), Yaw = _explorer.RotationDegrees.Y, Pitch = _explorer.RotationDegrees.X, Flying = _explorer.Flying, On = on,
-				Items = _pack.Store(_miner.OnTheWay), Tools = _gear.Store(), Finish = _gear.StoreFinish(), Spares = _gear.StoreSpares(), Smith = _gear.StoreWork(), Skills = _skills.Store(), Coins = _pack.Coins, Hand = _hands.Chosen,
+				Items = _pack.Store(_miner.OnTheWay), Tools = _gear.Store(), Finish = _gear.StoreFinish(), Spares = _gear.StoreSpares(), Smith = _gear.StoreWork(), Skills = _skills.Store(), Coins = _pack.Coins, Hand = _hands.Chosen, Caught = _catches.Store(),
 			},
 		};
 	}
@@ -359,7 +366,8 @@ public sealed partial class World : Node3D
 		_saves.Write(Take());
 	}
 
-	private void Say(string what, float seconds) => (_notice, _noticed) = (what, seconds);
+	private int _saidIn;
+	private void Say(string what, float seconds) => (_notice, _noticed, _saidIn) = (what, seconds, _frame);
 
 	/// <summary>Leaves the game, but not before the world is on the disk.</summary>
 	private void Leave()
@@ -454,7 +462,7 @@ public sealed partial class World : Node3D
 			if (parts[0] == "Wait") { _pressed = 2 - float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture); _press++; return; }
 			if (parts[0] == "Hold")
 			{
-				Input.MouseMode = Input.MouseModeEnum.Captured;
+				Pointer.Taken = true;
 				_pressed = 2 - float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture);
 				Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true });
 				GetTree().CreateTimer(float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture)).Timeout += () => Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false });
@@ -513,6 +521,24 @@ public sealed partial class World : Node3D
 				_press++;
 				return;
 			}
+			if (parts[0] == "Fish") // "Fish:river:1.5" stands at the nearest shore of such water, so deep where a cast lands; "Fish:itself" lets it be reeled in by itself
+			{
+				if (parts[1] is "near" or "bite" or "fight" or "pull" or "caught") { _pressed = 1.95f; if (_fishing.State != parts[1]) return; } // waits for that
+				else if (parts[1] == "boat") // "Fish:boat:12:warm" on a sloop where the sea is that deep
+				{
+					var ship = _fleet.Ships.First(s => s.Led == null && s.Model.Kind == "sloop");
+					var spots = Enumerable.Range(0, 4000).Select(k => new Vector2(MathF.Cos(k * 2.4f), MathF.Sin(k * 2.4f)) * (2300 + k * 0.42f));
+					ship.Put(spots.First(p => _island.DepthAt(p.X, p.Y) is var deep && deep > int.Parse(parts[2]) && deep < int.Parse(parts[2]) + 15 && _fishing.WaterAt(p.X, p.Y) == parts[3]), 0);
+					_fleet.Board(ship);
+					_explorer.Face(Mathf.RadToDeg(ship.Yaw) + 90, -12);
+				}
+				else if (parts[1] == "only") Fish.Load(System.Text.Json.JsonSerializer.Serialize(Fish.All.Where(f => f.Id == parts[2]), SaltAndTimber.Json.Options)); // "Fish:only:pike": nothing else bites
+				else if (parts[1] == "itself") _fishing.ByItself = !_fishing.ByItself;
+				else if (_fishing.Shore(parts[1], _explorer.Feet, float.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture)) is { } shore) { _explorer.Stand(shore.Feet); _explorer.LookAt(shore.Look); }
+				else GD.Print($"no {parts[1]} that deep near a shore");
+				_press++;
+				return;
+			}
 			if (parts[0] == "Learn") { _skills.Learn(parts[1], float.Parse(parts[2])); _press++; return; } // "Learn:woodworking:500"
 			if (parts[0] == "Wheel") // turns what is about to be put down
 			{
@@ -540,7 +566,7 @@ public sealed partial class World : Node3D
 				_press++;
 				return;
 			}
-			if (parts[0] == "Shot") { GetViewport().GetTexture().GetImage().SavePng(Path.Combine(Path.GetDirectoryName(_saves!.Where)!, parts[1] + ".png")); _press++; return; }
+			if (parts[0] == "Shot") { GetViewport().GetTexture().GetImage().SavePng(Path.Combine(Path.GetDirectoryName(_saves!.Where)!, parts[1] + ".png")); if (parts.Length > 2) _pressed = 2 - float.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture); _press++; return; }
 			bool control = names[_press].StartsWith("Ctrl+");
 			var code = OS.FindKeycodeFromString(names[_press++][(control ? 5 : 0)..]);
 			foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = code, Keycode = code, CtrlPressed = control, Pressed = down });
@@ -572,9 +598,10 @@ public sealed partial class World : Node3D
 		_hotbar.Able = !rest;
 		_hotbar.Visible = !window && _help > 0 && !_explorer.Gliding && !_fleet.AtHelm && !_explorer.Flying;
 		_lumber.Work(step, rest);
+		_fishing.Work(step, !rest && !_explorer.Swimming);
 		// The spade needs the right button itself.
 		if (!_explorer.Gliding && !_fleet.AtHelm) { _picker.Work(step, window || full || !_explorer.Flying && _hands.Held == Craft.Spade); _homes.Look(viewer, -_explorer.GlobalBasis.Z); }
-		_hint.Text = _help == 0 || window ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _smithy.Hint, _trading.Hint, _forge.Hint, _explorer.Flying || _trading.Hint != "" || _forge.Hint != "" || _smithy.Hint != "" || _smithy.Open || _furniture.Wanted || _furniture.Busy ? "" : _homes.Hint, _digger.Hint, _furniture.Busy ? "" : _sawmill.Hint, _trading.Hint != "" ? "" : _furniture.Hint, _sawmill.Hint != "" || _furniture.Hint != "" ? "" : _belongings.Hint, _sawmill.Hint != "" || _furniture.Hint != "" ? "" : _lumber.LogHint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
+		_hint.Text = _help == 0 || window ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _smithy.Hint, _trading.Hint, _forge.Hint, _explorer.Flying || _trading.Hint != "" || _forge.Hint != "" || _smithy.Hint != "" || _smithy.Open || _furniture.Wanted || _furniture.Busy ? "" : _homes.Hint, _fishing.Hint, _digger.Hint, _furniture.Busy ? "" : _sawmill.Hint, _trading.Hint != "" ? "" : _furniture.Hint, _sawmill.Hint != "" || _furniture.Hint != "" ? "" : _belongings.Hint, _sawmill.Hint != "" || _furniture.Hint != "" ? "" : _lumber.LogHint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
 		if (_noticed > 0) _hint.Text = _notice;
 		else if (_saves?.Problem is { Length: > 0 } trouble) _hint.Text = trouble + (_hint.Text == "" ? "" : "\n" + _hint.Text);
 		_inventory.Quiet = _help == 0;
@@ -633,7 +660,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {_people.Shown} people   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then use what you hold          1 to 8 or the wheel   take a tool          Q   put it away          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, forge a tool, board a boat, take the helm, talk to the smith or the merchant, lift a log\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\nCtrl and 0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore          K   the next cave          B   the blacksmith\nJ   the saw bench          M   build from planks          I or Tab   what you carry          L   lantern\nWith the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF5   save (it also happens every minute, and when you leave)          F9   start a new world\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then use what you hold          1 to 8 or the wheel   take a tool          Q   put it away          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, forge a tool, board a boat, take the helm, talk to the smith or the merchant, lift a log\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\nCtrl and 0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore          K   the next cave          B   the blacksmith\nJ   the saw bench          M   build from planks          I or Tab   what you carry          L   lantern\nWith the spade: left digs, right raises, middle levels to your feet\nWith the fishing rod: hold and let go to cast, click when the float goes under, then reel in while the fish rests\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF5   save (it also happens every minute, and when you leave)          F9   start a new world\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -649,7 +676,7 @@ public sealed partial class World : Node3D
 			case Key.Escape:
 				if (Window is { } open) open.Show(false);
 				else if (_furniture.Leave()) { }
-				else if (Input.MouseMode == Input.MouseModeEnum.Captured) Input.MouseMode = Input.MouseModeEnum.Visible;
+				else if (Pointer.Taken) Pointer.Taken = false;
 				else Leave();
 				break;
 			case Key.I or Key.Tab: if (Window == null || _inventory.Open) _inventory.Toggle(); break;

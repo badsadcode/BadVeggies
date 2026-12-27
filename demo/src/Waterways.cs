@@ -57,6 +57,8 @@ public sealed class Waterways
 
     /// <summary>Whether a sample lies in a lake or pond.</summary>
     public bool IsLake(int p) => _lake[p] > 0;
+    /// <summary>The same for a place on the island, in metres.</summary>
+    public bool InLake(float x, float z) => IsLake((int)Math.Clamp((z + Island.Width / 2) / Spacing + 0.5f, 0, N - 1) * N + (int)Math.Clamp((x + Island.Width / 2) / Spacing + 0.5f, 0, N - 1));
 
     private static float At(int i) => i * Spacing - Island.Width / 2;
 

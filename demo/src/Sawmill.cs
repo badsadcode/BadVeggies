@@ -99,7 +99,7 @@ public sealed partial class Sawmill : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _held = button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured;
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _held = button.Pressed && Pointer.Taken;
     }
 
     /// <param name="able">Whether the player has nothing else to do with their hands.</param>

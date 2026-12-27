@@ -104,6 +104,8 @@ public sealed class SaveGame
         public Dictionary<string, string> Finish { get; set; } = [];
         /// <summary>Tools they carry and don't use.</summary>
         public List<Tool> Spares { get; set; } = [];
+        /// <summary>For every kind of fish how many they caught, and the centimetres of the longest.</summary>
+        public Dictionary<string, int[]> Caught { get; set; } = [];
         /// <summary>The slot of what they hold, or -1.</summary>
         public int Hand { get; set; } = -1;
         /// <summary>What the smith is making for them.</summary>

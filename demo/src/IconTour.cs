@@ -28,6 +28,7 @@ public sealed partial class IconTour(string folder) : Node
         _view.AddChild(_sun);
         _view.AddChild(new DirectionalLight3D { LightEnergy = 0.7f, LightColor = new Color(0.75f, 0.85f, 1), RotationDegrees = new Vector3(-20, 130, 0) });
         foreach (var item in Items.All) _all.Add((item.Id, () => Thing(item)));
+        _all.Add(("fishing_rod", Rod));
         foreach (var craft in Enum.GetValues<Craft>()) foreach (var metal in Enum.GetValues<Metal>()) _all.Add((Gear.Name(craft, metal).Replace(' ', '_'), () => Tool(craft, metal)));
     }
 
@@ -70,6 +71,12 @@ public sealed partial class IconTour(string folder) : Node
             all.RotationDegrees = new Vector3(0, 0, -20);
             return all;
         }
+        if (Fish.All.Any(f => f.Id == item.Id))
+        {
+            // Lies on its side, and is held up here.
+            all.AddChild(new MeshInstance3D { Mesh = mesh, Transform = new Transform3D(new Basis(Vector3.Back, 0.45f) * new Basis(Vector3.Right, -MathF.PI / 2) * Basis.FromScale(Vector3.One * scale), Vector3.Zero) });
+            return all;
+        }
         if (item.Stacked)
         {
             for (int i = 0; i < 3; i++) all.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Transform = new Transform3D(new Basis(Vector3.Up, -0.55f + i * 0.13f) * Basis.FromScale(new Vector3(0.45f, 1.3f, 1)), new Vector3(0, i * 0.05f, 0)) });
@@ -83,6 +90,15 @@ public sealed partial class IconTour(string folder) : Node
             float a = i * MathF.Tau / 3 + 0.5f, away = count == 1 ? 0 : wide * 0.56f;
             all.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Transform = new Transform3D(new Basis(Vector3.Up, i * 1.9f + (item.Id == "sunflower" ? -1.5f : 0)) * Basis.FromScale(Vector3.One * scale), new Vector3(MathF.Cos(a) * away, 0, MathF.Sin(a) * away)) });
         }
+        return all;
+    }
+
+    private static Node3D Rod()
+    {
+        var all = new Node3D();
+        var rod = GD.Load<PackedScene>("res://tools/fishing_rod.glb").Instantiate<Node3D>();
+        rod.Basis = new Basis(Vector3.Back, 0.85f) * Basis.FromScale(new Vector3(0.45f, 1.6f, 1.6f)); // thicker than it is, or nobody would see it
+        all.AddChild(rod);
         return all;
     }
 

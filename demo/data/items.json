@@ -47,5 +47,17 @@
   {"id": "leek", "name": "Leek", "many": "Leeks", "kind": "food", "weight": 0.2, "worth": 0.16, "about": "Half of it is earth."},
   {"id": "cabbage", "name": "Cabbage", "many": "Cabbages", "kind": "food", "weight": 1.5, "worth": 0.68, "about": "Keeps all winter in a barrel."},
   {"id": "red_cabbage", "name": "Red cabbage", "many": "Red cabbages", "kind": "food", "weight": 1.4, "worth": 0.63, "about": "A cabbage in its Sunday best."},
-  {"id": "lettuce", "name": "Lettuce", "many": "Lettuces", "kind": "food", "weight": 0.3, "worth": 0.24, "about": "Eat it today."}
+  {"id": "lettuce", "name": "Lettuce", "many": "Lettuces", "kind": "food", "weight": 0.3, "worth": 0.24, "about": "Eat it today."},
+  {"id": "goldfish", "name": "Goldfish", "many": "Goldfish", "kind": "food", "weight": 0.15, "worth": 2, "about": "Somebody let it go here once. It has done well for itself."},
+  {"id": "koi", "name": "Koi", "many": "Koi", "kind": "food", "weight": 3, "worth": 7, "about": "Lazy, colourful, and worth more than it knows."},
+  {"id": "salmon", "name": "Salmon", "many": "Salmon", "kind": "food", "weight": 4.5, "worth": 8, "about": "On its way home. Good smoked, better fresh."},
+  {"id": "pike", "name": "Pike", "many": "Pike", "kind": "food", "weight": 5, "worth": 12, "about": "All teeth and bad temper."},
+  {"id": "catfish", "name": "Catfish", "many": "Catfish", "kind": "food", "weight": 16, "worth": 22, "about": "Lies on the bottom all day and comes out at night to eat whatever fits."},
+  {"id": "piranha", "name": "Piranha", "many": "Piranhas", "kind": "food", "weight": 1, "worth": 6, "about": "Mind your fingers."},
+  {"id": "angelfish", "name": "Angelfish", "many": "Angelfish", "kind": "food", "weight": 0.6, "worth": 4, "about": "Too pretty to eat. People do anyway."},
+  {"id": "pufferfish", "name": "Pufferfish", "many": "Pufferfish", "kind": "food", "weight": 1.2, "worth": 8, "about": "Poisonous, unless the cook knows exactly what to do."},
+  {"id": "moray_eel", "name": "Moray eel", "many": "Moray eels", "kind": "food", "weight": 8, "worth": 20, "about": "Lives in holes and doesn't like visitors."},
+  {"id": "tuna", "name": "Tuna", "many": "Tuna", "kind": "food", "weight": 30, "worth": 40, "about": "One of these feeds the whole street."},
+  {"id": "sailfish", "name": "Sailfish", "many": "Sailfish", "kind": "food", "weight": 40, "worth": 55, "about": "The fastest thing in the sea, until now."},
+  {"id": "swordfish", "name": "Swordfish", "many": "Swordfish", "kind": "food", "weight": 70, "worth": 80, "about": "It brought its own cutlery."}
 ]

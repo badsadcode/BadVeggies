@@ -1,0 +1,14 @@
+[
+  {"id": "goldfish", "model": "goldfish", "lives": ["lake", "inlet"], "deep": 0.3, "hard": 0, "often": 1.2, "night": 0.5, "least": 12, "most": 24, "pull": 0.12},
+  {"id": "koi", "model": "koi", "lives": ["lake", "inlet"], "deep": 0.5, "hard": 0, "often": 1, "night": 0.6, "least": 40, "most": 80, "pull": 0.45},
+  {"id": "salmon", "model": "salmon", "lives": ["river", "inlet", "cold"], "deep": 0.3, "hard": 0, "often": 1.5, "night": 0.7, "least": 45, "most": 105, "pull": 0.6},
+  {"id": "pike", "model": "pike", "lives": ["river", "lake", "inlet"], "deep": 0.5, "hard": 3, "often": 0.8, "night": 0.6, "least": 50, "most": 125, "pull": 0.8},
+  {"id": "catfish", "model": "catfish", "lives": ["river", "lake", "inlet"], "deep": 1.2, "hard": 5, "often": 0.5, "night": 3, "least": 70, "most": 190, "pull": 1.1},
+  {"id": "piranha", "model": "piranha", "lives": ["swamp"], "deep": 0.2, "hard": 2, "often": 1, "night": 1, "least": 18, "most": 36, "pull": 0.5},
+  {"id": "angelfish", "model": "angelfish", "lives": ["warm"], "deep": 0.4, "hard": 0, "often": 1.4, "night": 0.4, "least": 18, "most": 38, "pull": 0.25},
+  {"id": "pufferfish", "model": "pufferfish", "lives": ["warm"], "deep": 0.4, "hard": 2, "often": 0.7, "night": 0.8, "least": 18, "most": 40, "pull": 0.35},
+  {"id": "moray_eel", "model": "moray_eel", "lives": ["warm"], "deep": 2.5, "hard": 5, "often": 0.6, "night": 3, "least": 80, "most": 180, "pull": 1},
+  {"id": "tuna", "model": "tuna", "lives": ["warm", "cold"], "deep": 8, "hard": 6, "often": 1.2, "night": 0.7, "least": 90, "most": 240, "pull": 1.35},
+  {"id": "sailfish", "model": "sailfish", "lives": ["warm"], "deep": 12, "hard": 8, "often": 0.7, "night": 0.5, "least": 160, "most": 330, "pull": 1.6},
+  {"id": "swordfish", "model": "swordfish", "lives": ["warm", "cold"], "deep": 20, "hard": 10, "often": 0.5, "night": 1.6, "least": 180, "most": 420, "pull": 1.85}
+]

@@ -64,7 +64,7 @@ public sealed partial class Explorer : Camera3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventMouseMotion motion && Input.MouseMode == Input.MouseModeEnum.Captured)
+        if (e is InputEventMouseMotion motion && Pointer.Taken)
         {
             var r = RotationDegrees;
             RotationDegrees = new Vector3(Math.Clamp(r.X - motion.Relative.Y * 0.1f, -89, 89), r.Y - motion.Relative.X * 0.1f, r.Z);
@@ -72,7 +72,7 @@ public sealed partial class Explorer : Camera3D
         }
         else if (e is InputEventMouseButton { Pressed: true } button)
         {
-            if (button.ButtonIndex == MouseButton.Left) Input.MouseMode = Input.MouseModeEnum.Captured;
+            if (button.ButtonIndex == MouseButton.Left) Pointer.Taken = true;
             else if (!Flying) { }
             else if (button.ButtonIndex == MouseButton.WheelUp) _flySpeed = Math.Min(_flySpeed * 1.2f, 600);
             else if (button.ButtonIndex == MouseButton.WheelDown) _flySpeed = Math.Max(_flySpeed / 1.2f, 3);

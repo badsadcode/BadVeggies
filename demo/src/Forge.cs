@@ -74,7 +74,7 @@ public sealed partial class Forge : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _held = button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured;
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _held = button.Pressed && Pointer.Taken;
     }
 
     /// <summary>A place to stand and somewhere to look, for tests: at the fire, the bellows or the anvil.</summary>

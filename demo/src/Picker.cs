@@ -34,7 +34,7 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right } button) _picking = button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured;
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right } button) _picking = button.Pressed && Pointer.Taken;
     }
 
     /// <param name="busy">The hands hold something else.</param>

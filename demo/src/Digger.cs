@@ -47,7 +47,7 @@ public sealed partial class Digger(Island island, Settlement village, Planting p
         if (e is not InputEventMouseButton button) return;
         Job? job = button.ButtonIndex switch { MouseButton.Left => Job.Dig, MouseButton.Right => Job.Raise, MouseButton.Middle => Job.Flatten, _ => null };
         if (job == null) return;
-        if (button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured) Press(job);
+        if (button.Pressed && Pointer.Taken) Press(job);
         else if (job == _job) Press(null);
     }
 

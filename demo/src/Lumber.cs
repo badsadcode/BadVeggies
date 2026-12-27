@@ -46,7 +46,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     public override void _UnhandledInput(InputEvent e)
     {
         // The click that captures the mouse is not a swing.
-        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _swinging = button.Pressed && Input.MouseMode == Input.MouseModeEnum.Captured;
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } button) _swinging = button.Pressed && Pointer.Taken;
     }
 
     /// <summary>The button is up again, even if nobody told us.</summary>

@@ -174,9 +174,9 @@ public abstract partial class Dialog : CanvasLayer
     public void Show(bool open)
     {
         if (open == Open) return;
-        if (open) { Refresh(); Input.MouseMode = Input.MouseModeEnum.Visible; return; }
+        if (open) { Refresh(); Pointer.Taken = false; return; }
         Clear();
-        Input.MouseMode = Input.MouseModeEnum.Captured;
+        Pointer.Taken = true;
     }
 
     /// <summary>Before anything else gets the key: Godot would only hide a tooltip with it.</summary>

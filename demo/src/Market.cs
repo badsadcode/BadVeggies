@@ -8,6 +8,8 @@ public sealed class Market
 {
     /// <summary>Coins' worth of one kind of goods, and pieces of one kind of furniture or tool, after which the next is worth half.</summary>
     private const float Goods = 40, Pieces = 4;
+    /// <summary>What costs a lot by itself doesn't fall that fast: the merchant wants a few of everything.</summary>
+    private static float Wanted(Item item) => Math.Max(Goods, item.Worth * 3);
     /// <summary>Seconds after which half of it is forgotten.</summary>
     private const float Forgets = 600;
     /// <summary>What a plank is worth more once it is part of something, and how much more that is for each level the thing is harder.</summary>
@@ -24,7 +26,7 @@ public sealed class Market
     }
 
     /// <summary>What part of the full price they still give for one more, 1 for all of it.</summary>
-    public float Keen(Item item) => 1 / (1 + _bought.GetValueOrDefault(item.Id) / Goods);
+    public float Keen(Item item) => 1 / (1 + _bought.GetValueOrDefault(item.Id) / Wanted(item));
     public float Keen(Made tool) => 1 / (1 + _bought.GetValueOrDefault(tool.Craft.ToString()) / Pieces);
     public float Keen(Design design) => 1 / (1 + _bought.GetValueOrDefault(design.Id) / Pieces);
 
@@ -59,7 +61,7 @@ public sealed class Market
     }
 
     // The area under the falling price, so that it makes no difference in how many sales they go.
-    private float Sum(Item item, int count) => _bought.GetValueOrDefault(item.Id) is var had ? Goods * MathF.Log((Goods + had + item.Worth * count) / (Goods + had)) : 0;
+    private float Sum(Item item, int count) => _bought.GetValueOrDefault(item.Id) is var had && Wanted(item) is var wanted ? wanted * MathF.Log((wanted + had + item.Worth * count) / (wanted + had)) : 0;
     private int Whole(float worth) => Math.Max((int)MathF.Round(worth + _change), 0);
     private int Pay(float worth)
     {

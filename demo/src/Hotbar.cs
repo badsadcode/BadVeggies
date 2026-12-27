@@ -20,7 +20,7 @@ public sealed partial class Hotbar(Hands hands, Gear gear) : CanvasLayer
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!Able || e is not InputEventMouseButton { Pressed: true } wheel || Input.MouseMode != Input.MouseModeEnum.Captured) return;
+        if (!Able || e is not InputEventMouseButton { Pressed: true } wheel || !Pointer.Taken) return;
         if (wheel.ButtonIndex == MouseButton.WheelDown) hands.Step(1);
         else if (wheel.ButtonIndex == MouseButton.WheelUp) hands.Step(-1);
     }
@@ -41,11 +41,10 @@ public sealed partial class Hotbar(Hands hands, Gear gear) : CanvasLayer
         var row = Look.Lay(false, look.Px(4));
         for (int i = 0; i < hands.Slots.Count; i++)
         {
-            var craft = hands.Slots[i];
             var slot = new TextureRect { Texture = look.Picture(i == hands.Chosen ? "slot_selected" : "slot", 68), MouseFilter = Control.MouseFilterEnum.Ignore };
-            if (craft is { } tool)
+            if (hands.Slots[i] is { } what)
             {
-                var icon = look.Icon("items/" + Gear.Name(tool, gear[tool]).Replace(' ', '_'), 52);
+                var icon = look.Icon("items/" + (what.Craft is { } tool ? Gear.Name(tool, gear[tool]).Replace(' ', '_') : what.Name), 52);
                 icon.Position = Vector2.One * look.Px(8);
                 slot.AddChild(icon);
             }
@@ -55,7 +54,7 @@ public sealed partial class Hotbar(Hands hands, Gear gear) : CanvasLayer
             key.AddThemeConstantOverride("outline_size", look.Px(5));
             key.Position = new Vector2(look.Px(8), look.Px(3));
             slot.AddChild(key);
-            if (i == hands.Chosen) slot.SelfModulate = new Color(1.9f, 1.75f, 1.4f);
+            if (i == hands.Chosen) slot.SelfModulate = new Color(1.55f, 1.4f, 1.1f);
             row.AddChild(slot);
         }
         row.MouseFilter = Control.MouseFilterEnum.Ignore;

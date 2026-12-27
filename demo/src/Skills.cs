@@ -39,7 +39,7 @@ public static class Qualities
 /// </summary>
 public sealed class Skills
 {
-    public const string Woodworking = "woodworking", Smithing = "smithing";
+    public const string Woodworking = "woodworking", Smithing = "smithing", Fishing = "fishing";
     private const float Building = 4, Sawing = 1, Harder = 0.25f, Least = 0.25f, LeastForged = 0.5f;
 
     /// <summary>How often somebody has built one kind of thing, and how many of those they took apart again.</summary>
@@ -91,8 +91,8 @@ public sealed class Skills
         return next != null && next.From + hard is var level && level <= Get(skill).Most ? (next!, level) : null;
     }
 
-    /// <summary>What gets better at that level, furniture when it is built from soft wood, a line for each quality: "Fine from now on: stool, bench".</summary>
-    public static string Better(Skill skill, int level) => string.Concat((skill.Id == Smithing ? Gear.Forgeable.Select(m => (Name: $"{m.ToString().ToLowerInvariant()} tools", Gear.Of(m).Hard)) : Designs.All.Select(d => (Name: d.Name.ToLowerInvariant(), d.Hard)))
+    /// <summary>What gets better at that level: which fish bite, or, furniture when it is built from soft wood, a line for each quality: "Fine from now on: stool, bench".</summary>
+    public static string Better(Skill skill, int level) => skill.Id == Fishing ? Fish.All.Where(f => f.Hard == level).Select(f => f.Name.ToLowerInvariant()).ToList() is { Count: > 0 } more ? $"\nBites more often from now on: {string.Join(", ", more)}" : "" : string.Concat((skill.Id == Smithing ? Gear.Forgeable.Select(m => (Name: $"{m.ToString().ToLowerInvariant()} tools", Gear.Of(m).Hard)) : Designs.All.Select(d => (Name: d.Name.ToLowerInvariant(), d.Hard)))
         .GroupBy(d => Qualities.For(level - d.Hard)).Select(g => (Quality: g.Key, All: g.Where(d => Qualities.For(level - 1 - d.Hard) != g.Key).ToList()))
         .Where(g => g.All.Count > 0).Select(g => $"\n{g.Quality.Name} from now on: {string.Join(", ", g.All.Select(d => d.Name))}"));
 
@@ -135,6 +135,11 @@ public sealed class Skills
         _practice[name] = (made + 1, 0);
         Learn(Smithing, Gear.Of(metal).Teaches * Math.Max(1f / (made + 1), LeastForged));
     }
+
+    // ---------------------------------------------------------------- fishing
+
+    /// <summary>Every fish teaches something, the first of its kind twice as much.</summary>
+    public void Caught(Fish fish, bool first) => Learn(Fishing, fish.Teaches * (first ? 2 : 1));
 
     // ---------------------------------------------------------------- saving
 

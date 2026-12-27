@@ -10,6 +10,8 @@ public sealed partial class Inventory(Pack pack, Gear gear) : Dialog
     private const float Lasts = 4;
     /// <summary>One slot: something in the pack, or a tool.</summary>
     /// <param name="Count">0 for tools: they don't lie in the pack.</param>
+    /// <summary>What else there is to say about something.</summary>
+    public Func<Item, string> More { get; set; } = _ => "";
     private sealed record Entry(string Id, string Picture, string Name, string Kind, int Count, float Weight, string About, Made? Spare = null);
 
     private static readonly (string Kind, string Name)[] Tabs = [("all", "All"), ("tools", "Tools"), ("materials", "Materials"), ("food", "Food")];
@@ -79,7 +81,7 @@ public sealed partial class Inventory(Pack pack, Gear gear) : Dialog
             yield return Of(tool, "hand:" + craft, "In use. " + Does(tool) + (tool.Metal == Gear.Best ? "" : "\n\nThe smith in the village can make a better one, and so can you at the forge there."), null);
         }
         for (int i = 0; i < gear.Spares.Count; i++) yield return Of(gear.Spares[i], "spare:" + i, Does(gear.Spares[i]), gear.Spares[i]);
-        foreach (var (item, count) in pack.All) yield return new Entry(item.Id, "items/" + item.Id, item.Name, item.Kind, count, item.Weight, item.About);
+        foreach (var (item, count) in pack.All) yield return new Entry(item.Id, "items/" + item.Id, item.Name, item.Kind, count, item.Weight, item.About + More(item));
 
         static Entry Of(Made tool, string id, string about, Made? spare) =>
             new(id, "items/" + Gear.Name(tool.Craft, tool.Metal).Replace(' ', '_'), char.ToUpperInvariant(tool.Name[0]) + tool.Name[1..], "tools", 0, 0, about, spare);

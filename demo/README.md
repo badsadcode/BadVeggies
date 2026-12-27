@@ -13,8 +13,9 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | E | open or close the door in front of you; talk to the blacksmith; lift a log or put it down; use the saw bench; take planks; open a chest you built |
 | M | build furniture from planks: click puts it down, the wheel turns it, right click leaves it |
 | X | take apart the piece of furniture you look at; on a boat, go ashore |
-| 1 to 8, or the wheel | on foot: take what is in that slot of the hotbar: 1 axe, 2 pickaxe, 3 spade. The same key, or Q, puts it away |
+| 1 to 8, or the wheel | on foot: take what is in that slot of the hotbar: 1 axe, 2 pickaxe, 3 spade, 4 fishing rod. The same key, or Q, puts it away |
 | click, or hold | swing what you hold. The axe chops trees, and once they lie there, chops them into logs; the pickaxe mines ore and the rock of caves |
+| hold and let go, click | with the fishing rod: cast, strike when the float goes under, then hold to reel in |
 | left, right, middle | with the spade: dig, heap up, level the ground to your feet |
 | I or Tab | open or close your pack |
 | right click, or hold | pick fruit, vegetables and grain |
@@ -50,7 +51,7 @@ Mountain forests, dead trees and fallen logs are in all of them. To plant someth
 
 The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
 
-- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, how good you are at woodworking and smithing, your spare tools and what lies in the forge, your coins and what the merchant has bought lately, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, things you put down, furniture and what is in it, how good you are at woodworking, smithing and fishing, what you have caught, your spare tools and what lies in the forge, your coins and what the merchant has bought lately, your boats, the time of day, the factions with all their ships, what you carry, your tools and what the smith is making, where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
 - **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
 - **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
 - **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
@@ -446,7 +447,7 @@ merchant usually stands, and sell it there. A chest has to be empty. The coins a
 
 A piece of furniture is worth more than its planks: 1.5 to 2 times as much, depending on how hard it is to make, times its quality, from 0.7 for crude to
 3.5 for a masterwork. The merchant pays less for every further one of a kind, half after four pieces of furniture or 40 coins' worth of
-anything else, and forgets half of that in ten minutes of play. It makes no difference whether you sell one by one or all at once.
+anything else (three of a kind, if it is worth more than that), and forgets half of that in ten minutes of play. It makes no difference whether you sell one by one or all at once.
 
 What things are worth is in the data: `worth` in `data/items.json` (coins for one; leave it out, and the merchant doesn't want it) and in
 `data/qualities.json`. How prices fall and recover is in `Market.cs`, which knows nothing of Godot: there is one for the world, while the coins belong to
@@ -495,6 +496,30 @@ smith's tools replace goes there too. There is one forge for everybody, and one 
 hard a metal is, what it teaches, what the forge costs and what a tool of it is worth is in `data/tools.json`; `pace` in `data/qualities.json` is what quality does to a tool.
 The hammer and the tongs are from BadProps. While you work, the smith goes to the anvil in the yard.
 
+## Fishing
+
+Take the rod, stand at any water, hold the left button and let go: the longer, the farther, up to 18 m. The float may dip once or twice while a fish only
+tries the bait: you can see it come up and circle. Click when it goes under; too early or too late, and the fish is gone. Then hold the button to reel in while the fish rests, and let go
+while it pulls, or the line snaps. Leave it slack for too long, and it shakes off the hook. The fish on the line is the one you get, at its real size;
+the longer ones jump. It is yours once it is at the bank or alongside. It works from a boat, too, as long as you are not at the helm.
+
+| Water | Fish |
+|---|---|
+| rivers | salmon, pike, catfish |
+| lakes and ponds | goldfish, koi, pike, catfish |
+| the inlet | goldfish, koi, salmon, pike, catfish |
+| the swamp | piranhas |
+| the warm sea, in the south and east | angelfish, pufferfish, moray eels; far out tuna, sailfish, swordfish |
+| the cold sea, in the north and west | salmon; far out tuna, swordfish |
+
+Catfish and eels want deep water and bite at night. Tuna needs 8 m of water, sailfish 12 and swordfish 20, so for these you need a boat. The merchant buys all of them,
+whatever their length. The pack tells how many of a kind you caught, and how long the longest was.
+
+Fishing is a skill. With practice fish bite sooner, there is more time to strike, they feel less strong, and the harder kinds bite more often. Swordfish, at level 10, are the hardest.
+
+`data/fish.json` says where each fish lives, how deep, when, how often it bites, how long it gets and how hard it pulls. A new one also needs an animal in `animals/` that it looks
+like, a line in `data/items.json` and a picture. `Angling.cs` is what happens under water; it knows nothing of Godot. `Quarry.cs` is the fish that you see on the line, `Fishing.cs` the rod, line and float. The rod is from BadProps.
+
 ## How it works
 
 | File | Job |
@@ -502,7 +527,8 @@ The hammer and the tongs are from BadProps. While you work, the smith goes to th
 | `Island.cs` | Heights from simulated uplift and river erosion, plus where forest grows. No Godot types. |
 | `Waterways.cs`, `FreshWater.cs` | Where rivers and lakes are, their level and current, and the meshes of their surface. The first has no Godot types. |
 | `Terrain.cs`, `terrain.gdshader` | Quadtree of patches sharing one grid; patches fold onto the next size, so no cracks or pops. |
-| `Hands.cs`, `Hotbar.cs` | Which tool is in the hand, and the slots at the bottom of the screen. Five are still empty. |
+| `Hands.cs`, `Hotbar.cs` | Which tool is in the hand, and the slots at the bottom of the screen. Four are still empty. |
+| `Angling.cs`, `Fishing.cs`, `Quarry.cs`, `data/fish.json` | Which fish bite and how they fight; the rod, line and float; the fish on the hook. The first has no Godot types. |
 | `Earthworks.cs`, `Digger.cs` | What was dug or heaped up; the spade and the pickaxe, and where they may be used. |
 | `Blank.cs`, `Forge.cs`, `Forging.cs`, `hot_metal.gdshader` | Making tools by hand at the forge. |
 | `Gear.cs`, `Smithy.cs`, `tool.gdshader`, `data/tools.json` | What the tools are made of, what that is worth and costs; the blacksmith. |
