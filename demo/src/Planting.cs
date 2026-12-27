@@ -210,6 +210,11 @@ public sealed class Planting(Island island, Earthworks works, Settlement village
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(int, int), bool> _felled = [];
     public bool Felled((int, int) spot) => _felled.ContainsKey(spot);
+    /// <summary>What grew on a spot at the start, whether it still stands or not.</summary>
+    public Standing? First((int I, int J) spot) => PlantAt(spot.I, spot.J, SiteAt(spot.I, spot.J));
+    public List<int> Store() => [.. _felled.Keys.Order().SelectMany(s => new[] { s.Item1, s.Item2 })];
+    /// <summary>Before anything is drawn.</summary>
+    public void Restore(List<int> spots) { for (int i = 0; i + 1 < spots.Count; i += 2) _felled[(spots[i], spots[i + 1])] = true; }
 
     /// <summary>From now on nothing grows there. Whoever draws the spot already has to be told, see <see cref="PlantField.Hide"/>.</summary>
     /// Whatever hangs on the tree goes with it.

@@ -101,4 +101,7 @@ public sealed class Pickings
         set => _shares[(root.X, root.Z)] = value;
     }
     public float At(float x, float z) => _shares.GetValueOrDefault((x, z));
+    public List<float> Store() => [.. _shares.OrderBy(s => s.Key).SelectMany(s => new[] { s.Key.Item1, s.Key.Item2, s.Value })];
+    /// <summary>Before anything is drawn.</summary>
+    public void Restore(List<float> shares) { for (int i = 0; i + 2 < shares.Count; i += 3) _shares[(shares[i], shares[i + 1])] = shares[i + 2]; }
 }

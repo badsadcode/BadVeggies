@@ -93,14 +93,15 @@ public sealed class Voyages
     public Villagers? People { get; set; }
 
     /// <param name="days">How long the world has been going on when the game begins.</param>
-    public Voyages(Fleet fleet, Island island, string seed, int days)
+    /// <param name="saved">Goes on from there instead.</param>
+    public Voyages(Fleet fleet, Island island, string seed, int days, SaveGame.FactionPart? saved = null)
     {
         (_fleet, _island) = (fleet, island);
         var (pack, world) = Realm.Load(name => Godot.FileAccess.GetFileAsString("res://factions/" + name), seed);
-        Sim = Simulation.Create(pack, world);
-        Sim.Advance(24 * days);
+        Sim = saved != null ? Simulation.Load(pack, saved.State) : Simulation.Create(pack, world);
+        if (saved == null) Sim.Advance(24 * days);
         Sim.On("caravan.lost", e => { if (e.Group != null) _lost.Add(e.Group); });
-        _clock = new WorldClock(Sim, 24 / Sim.Rules.DayMinutes);
+        _clock = new WorldClock(Sim, 24 / Sim.Rules.DayMinutes) { Carry = saved?.Minutes ?? 0 };
         foreach (var node in world.Nodes.Where(n => n.Harbour != null)) _berths[node.Id] = Berths(new Vector2((float)node.Harbour![0], (float)node.Harbour[1]));
         Muster();
         _step = Sim.State.Step;
@@ -185,7 +186,14 @@ public sealed class Voyages
                 var vessel = under ? null : _vessels.Find(v => v.Group == null && !v.Sinking && v.Way == null && v.Kind == g.Travel && v.Port == port);
                 vessel ??= Launch(g.Travel, port, g.Faction);
                 (vessel.Group, vessel.Number) = (g.Id, n);
-                if (under && WayOf(g) is { } way) { SetSail(vessel, way); vessel.Along = Goal(vessel, g, way); }
+                if (under && WayOf(g) is { } way) 
+                {
+                    SetSail(vessel, way);
+                    vessel.Along = Goal(vessel, g, way);
+                    var (at, ahead) = (At(vessel, vessel.Along), At(vessel, vessel.Along + 3));
+                    if (ahead != at) vessel.Yaw = MathF.Atan2(ahead.X - at.X, ahead.Y - at.Y);
+                    vessel.Ship.Put(at, vessel.Yaw);
+                }
             }
         }
         foreach (string gone in _ways.Keys.Where(id => !groups.ContainsKey(id)).ToList()) _ways.Remove(gone);
@@ -357,7 +365,7 @@ public sealed class Voyages
     /// <summary>Lets the world go on. The fleet moves the ships afterwards.</summary>
     public void Update(float delta, Vector3 viewer)
     {
-        _clock.Tick(delta);
+        if (!Held()) _clock.Tick(delta);
         if (_step != Sim.State.Step) { _step = Sim.State.Step; Muster(); }
         foreach (var v in _vessels.Where(v => v.Sinking && v.Ship.Sunk > v.Ship.Model.Length * 0.45f + 4).ToList()) Scrap(v);
         Man(viewer);
@@ -402,6 +410,19 @@ public sealed class Voyages
         var out_ = _vessels.Where(v => v.Way is { } way && !v.Sinking && v.Along > Approach * 0.5f && v.Along < way.Length - Approach).ToList();
         return out_.Count == 0 ? null : out_[_shown++ % out_.Count].Ship;
     }
+
+    // ---------------------------------------------------------------- saving
+
+    /// <summary>Whether somebody is reading the state just now, so that it must not change.</summary>
+    public Func<bool> Held { get; set; } = () => false;
+
+    /// <summary>The state itself, not a copy: see <see cref="Held"/>.</summary>
+    public SaveGame.FactionPart Store() { Sim.State.Rng = Sim.Rng.State; return new(Sim.State, _clock.Carry); }
+
+    /// <summary>Says which ship this is, if she is one of ours.</summary>
+    public SaveGame.Aboard? Name(Ship ship) => _vessels.Find(v => v.Ship == ship) is { } v ? new(v.Kind, v.Number, v.Group, v.Port) : null;
+    /// <summary>The same ship again. One that lay at anchor may lie at another berth, or another like her does.</summary>
+    public Ship? Find(SaveGame.Aboard name) => (_vessels.Find(v => name.Group != null && v.Group == name.Group && v.Number == name.Number) ?? _vessels.Find(v => name.Group == null && v.Group == null && v.Kind == name.Kind && v.Port == name.Port))?.Ship;
 
     // ---------------------------------------------------------------- for tests
 

@@ -51,6 +51,10 @@ public sealed partial class World : Node3D
 	private VoyageTour? _voyageTour;
 	private Settlement _settlement = null!;
 	private readonly Label _basket = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, GrowHorizontal = Control.GrowDirection.Begin, GrowVertical = Control.GrowDirection.Begin };
+	private static int _worlds;
+	private Saves? _saves;
+	private string _notice = "";
+	private float _noticed, _unsaved, _sure;
 	private volatile string _progress = "";
 	private int _help = 1;
 	private int _frame;
@@ -76,6 +80,7 @@ public sealed partial class World : Node3D
 		layer.AddChild(_basket);
 		_capture = Capture.FromCommandLine();
 		RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+		_saves = Saves.Open();
 		_ = Build();
 	}
 
@@ -84,6 +89,18 @@ public sealed partial class World : Node3D
 		try
 		{
 			string cache = ProjectSettings.GlobalizePath("res://.godot/badveggies_island.bin");
+			// After starting over: Godot trips when what is left of the old world is cleaned up while the new one is being built.
+			if (_worlds++ > 0)
+			{
+				for (int i = 0; i < 3; i++)
+				{
+					await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+					GC.Collect();
+					GC.WaitForPendingFinalizers();
+				}
+				GD.Print($"world number {_worlds}, {GC.GetTotalMemory(false) >> 20} MB of ours, {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB on the graphics card, {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)} nodes");
+			}
+			await Task.Run(() => _saves?.Read(Seed));
 			var island = await Task.Run(() => Island.LoadOrCreate(cache, Seed, Settlement.Owns, (step, done) => _progress = $"{step}  {done:P0}"));
 			_progress = "Painting the ground";
 			var (layers, clouds, detail, waves) = await Task.Run(() => (Textures.GroundLayers(), Textures.CloudMap(), Textures.CloudDetail(), Textures.Waves()));
@@ -102,6 +119,8 @@ public sealed partial class World : Node3D
 		AddChild(_atmosphere = new Atmosphere(clouds, detail));
 		var village = new Settlement(island);
 		island.Open();
+		var saved = _saves?.Loaded;
+		if (saved != null) island.Works!.Restore(saved.World.Earth);
 		AddChild(_terrain = new Terrain(island, village, albedo, normal));
 		AddChild(_village = new SettlementView(village, Quality * 2.5f));
 		AddChild(_homes = new Homes(village));
@@ -111,9 +130,17 @@ public sealed partial class World : Node3D
 		_explorer.Flying = spot.Above is > 3 or < 0;
 		_atmosphere.Hour = spot.Hour;
 		_explorer.MakeCurrent();
+		if (saved != null)
+		{
+			(_atmosphere.Hour, _atmosphere.Speed, _atmosphere.CloudCover) = (saved.World.Sky.Hour, saved.World.Sky.Speed, saved.World.Sky.Clouds);
+			if (Capture.Spots().Length == 0) { _explorer.Stand(Numbers.Vector(saved.Player.Feet)); _explorer.Face(saved.Player.Yaw, saved.Player.Pitch); _explorer.Flying = saved.Player.Flying; }
+			_terrain.Reshape(Earthworks.Everywhere);
+			_homes.Restore(saved.World.Doors);
+		}
 		ulong opened = Time.GetTicksMsec();
 		AddChild(_caves = new Caves(island));
 		if (Capture.Option("--caves") != null) GD.Print($"caves loaded in {Time.GetTicksMsec() - opened} ms");
+		if (saved != null) foreach (var cave in _caves.All) if (saved.World.Caves.TryGetValue(cave.Name, out var bites)) cave.Restore(bites);
 		_caves.Hand(_explorer);
 		_explorer.Caves = _caves;
 		_terrain.Open(_caves.All);
@@ -140,6 +167,12 @@ public sealed partial class World : Node3D
 		if (Capture.Option("--caves") is { } survey && (survey == "survey" || survey.StartsWith("cut:"))) { CaveSurvey.Run(survey, island.Wild, village, landmarks, lodes, Seed); GetTree().Quit(); return; }
 		var planting = _planting = new Planting(island.Wild, island.Works!, village, landmarks, lodes, Seed, Quality);
 		planting.Mouth = _caves.Before;
+		if (saved != null)
+		{
+			planting.Restore(saved.World.Felled);
+			_pickings.Restore(saved.World.Picked);
+			_fleet.Restore(saved.World.Boats);
+		}
 		var inRivers = planting.InRivers = _riverStones = new RiverStones(island.Wild, Seed, Quality);
 		GD.Print($"{island.Waterways.Courses.Count()} rivers, {island.Waterways.Courses.Sum(c => c[^1].Along) / 1000:0.0} km, {inRivers.Count} stones in them");
 		if (Capture.Option("--rivers") != null) inRivers.Describe(island);
@@ -169,6 +202,12 @@ public sealed partial class World : Node3D
 		_digger.Caves = _caves;
 		_caves.Drop = _miner.Drop;
 		_miner.FloorAt = p => _caves.Under(p + Vector3.Up * 0.3f) is { } cave && cave.Floor(p + Vector3.Up * 0.3f) is var y && float.IsFinite(y) ? y : island.HeightAt(p.X, p.Z);
+		if (saved != null)
+		{
+			_miner.Restore(saved.World.Ore, saved.Player.Ore);
+			_lumber.Restore(saved.World.Wood);
+			stones.Refresh();
+		}
 		_digger.Reshaped = change =>
 		{
 			var works = island.Works!;
@@ -186,6 +225,7 @@ public sealed partial class World : Node3D
 		};
 		if (Capture.Option("--dig") != null && Capture.Option("--shots") is { } pit) _digTour = new DigTour(pit);
 		AddChild(_picker = new Picker(planting, farm, _pickings, [_fields[2], _fields[3], _fields[5]], _explorer));
+		if (saved != null) _picker.Restore(saved.Player.Food);
 		if (Capture.Option("--pick") is { } pick && Capture.Option("--shots") is { } album)
 			_pickTour = new PickTour(album, pick == "all" ? [.. Harvest.Plants] : pick.Split(','), Capture.Option("--then-chop") == "yes");
 		if (Capture.Option("--chop") is { } chop && Capture.Option("--shots") is { } folder)
@@ -201,8 +241,8 @@ public sealed partial class World : Node3D
 		_people.Away = Capture.Option("--people") == "none" || _houseTour != null;
 		if (Capture.Option("--people") is { } people and not "none" && Capture.Option("--shots") is { } portraits) _peopleTour = new PeopleTour(portraits, people);
 		// The pictures and tours that are older than the living world stay as they were.
-		if (_capture == null || Capture.Option("--voyages") != null)
-			_voyages = new Voyages(_fleet, island, Capture.Option("--world") ?? "1", 30) { People = _people };
+		if (_capture == null || Capture.Option("--voyages") != null || Capture.Option("--remember") != null)
+			_voyages = new Voyages(_fleet, island, Capture.Option("--world") ?? "1", 30, saved?.World.Factions) { People = _people, Held = () => _saves?.Reading == true };
 		if (Capture.Option("--voyages") == "all" && Capture.Option("--shots") is { } watch) _voyageTour = new VoyageTour(watch);
 		_explorer.Crowd = feet => _people.PushOut(_wildlife.PushOut(feet));
 		AddChild(_spray = new Spray(water));
@@ -212,8 +252,92 @@ public sealed partial class World : Node3D
 		if (Capture.Option("--animals") is { } animals and not "none" && Capture.Option("--shots") is { } zoo) _animalTour = new AnimalTour(zoo, animals);
 		if (Capture.Option("--film") is { } film && Capture.Option("--shots") is { } reel)
 			_trailer = new Trailer(reel, film, new Trailer.Set(GetViewport(), _explorer, _atmosphere, island, _homes, _people, _wildlife, _fleet, planting, _fields[3..], _lumber));
+		if (saved != null && Capture.Spots().Length == 0) Embark(saved.Player);
 		_settlement = village;
 		_island = island;
+		if (_saves != null)
+		{
+			GD.Print($"{(saved == null ? "new world" : $"world of {saved.Saved:yyyy-MM-dd HH:mm}")}, kept in {_saves.Where}");
+			Take(); // the first time takes longest, and here nobody notices
+			if (_saves.Problem != "") Say(_saves.Problem, 20);
+		}
+		if (Capture.Option("--remember") is { } remember && Capture.Option("--shots") is { } diary) _saveTour = new SaveTour(diary, remember, _saves!, Take, _voyages!, _homes);
+	}
+
+	// ---------------------------------------------------------------- saving
+
+	private SaveTour? _saveTour;
+
+	/// <summary>Everything as it is now. Copies, so that it can be written on another thread; only the factions are not, see <see cref="Voyages.Held"/>.</summary>
+	private SaveGame Take()
+	{
+		var ship = _fleet.Aboard;
+		var on = ship == null ? null : _voyages?.Name(ship) ?? _fleet.Name(ship);
+		if (on != null)
+		{
+			on.Helm = _fleet.AtHelm;
+			on.At = Numbers.Of(on.Helm ? ship!.Model.Helm.Stand : ship!.Transform.AffineInverse() * _explorer.Feet);
+			on.Yaw = _explorer.RotationDegrees.Y - Mathf.RadToDeg(ship.Yaw);
+		}
+		return new SaveGame
+		{
+			Format = SaveGame.Kind, Version = SaveGame.Newest, Seed = Seed, Saved = DateTime.Now,
+			World = new()
+			{
+				Sky = new(_atmosphere.Hour, _atmosphere.Speed, _atmosphere.CloudCover),
+				Earth = _island!.Works!.Store(), Felled = _planting.Store(), Wood = _lumber.Store(), Picked = _pickings.Store(), Ore = _miner.Store(),
+				Caves = _caves.All.ToDictionary(c => c.Name.ToString(), c => c.Store()), Doors = _homes.Store(), Boats = _fleet.Store(), Factions = _voyages?.Store(),
+			},
+			Player = new()
+			{
+				Feet = Numbers.Of(_explorer.Feet), Yaw = _explorer.RotationDegrees.Y, Pitch = _explorer.RotationDegrees.X, Flying = _explorer.Flying, On = on,
+				Ore = _miner.Carried(), Food = _picker.Store(),
+			},
+		};
+	}
+
+	/// <summary>Back on the boat, wherever she is by now.</summary>
+	private void Embark(SaveGame.PlayerPart player)
+	{
+		if (player.On is not { } on || ((on.Port != null ? _voyages?.Find(on) : _fleet.Find(on)) is not { } ship)) return;
+		_explorer.Stand(ship.Transform * Numbers.Vector(on.At));
+		if (on.Helm) _fleet.TakeHelm(ship);
+		_explorer.Face(on.Yaw + Mathf.RadToDeg(ship.Yaw), player.Pitch);
+	}
+
+	private void Save()
+	{
+		if (_saves == null || _island == null || _curtain.Visible) return;
+		_unsaved = 0;
+		_saves.Write(Take());
+	}
+
+	private void Say(string what, float seconds) => (_notice, _noticed) = (what, seconds);
+
+	/// <summary>Leaves the game, but not before the world is on the disk.</summary>
+	private void Leave()
+	{
+		Save();
+		_saves?.Finish();
+		GetTree().Quit();
+	}
+
+	public override void _Notification(int what)
+	{
+		if (what != NotificationWMCloseRequest) return;
+		Save();
+		_saves?.Finish();
+	}
+
+	/// <summary>A new world. The old one is put aside, not deleted.</summary>
+	private void StartOver()
+	{
+		if (_saves == null) { Say("This world isn't being saved, so there is nothing to put aside", 6); return; }
+		if (_sure <= 0) { _sure = 6; Say("Start a new world? This one will be put aside. F9 again to do it", 6); return; }
+		Save();
+		if (_saves.PutAside() is not { } name) { Say(_saves.Problem != "" ? _saves.Problem : "This world could not be put aside, so nothing was changed", 12); return; }
+		GD.Print($"the old world is now {name}");
+		GetTree().ReloadCurrentScene();
 	}
 
 	public override void _Process(double delta)
@@ -256,6 +380,7 @@ public sealed partial class World : Node3D
 		if (_capture != null)
 		{
 			_text.Visible = false;
+			if (_saveTour != null) { _saveTour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _farm, _picker, _lodes, _miner, _digger, _lumber, _fleet, _caves, settled); return; }
 			if (_trailer != null) { _trailer.Step(settled); return; }
 			if (_digTour != null) { _digTour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _landmarks, _lodes, _miner, _digger, _lumber, Stats, settled); return; }
 			if (_tour != null) { _tour.Step(GetViewport(), _explorer, _atmosphere, _island, _planting, _fields[3..], _lumber, settled); return; }
@@ -268,21 +393,27 @@ public sealed partial class World : Node3D
 			_capture.Step(GetViewport(), _explorer, _atmosphere, _island, settled, Stats);
 			return;
 		}
-		// "--press N,O,Q" presses keys one after another, two seconds apart, to see that they work. Then it stops.
+		// "--press N,O,Q" presses keys one after another, two seconds apart, to see that they work. "Close" is the button of the window. Then it stops.
 		if (Capture.Option("--press") is { } keys && (_pressed += step) > 2)
 		{
 			_pressed = 0;
 			string[] names = keys.Split(',');
 			GD.Print($"{(_press == 0 ? "start" : names[_press - 1])}: at {_explorer.Position.Round()} flying {_explorer.Flying}, says \"{_hint.Text.Replace("\n", " / ")}\"");
 			if (_press >= names.Length) { GetTree().Quit(); return; }
+			if (names[_press] == "Close") { GetTree().Root.PropagateNotification((int)NotificationWMCloseRequest); _press++; return; }
 			var code = OS.FindKeycodeFromString(names[_press++]);
 			foreach (bool down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = code, Keycode = code, Pressed = down });
 		}
+		if ((_unsaved += step) > 60 && _saves?.Writing == false) Save();
+		_noticed -= step;
+		_sure -= step;
 		_fleet.Reach();
 		if (_explorer.Gliding || _fleet.AtHelm || _explorer.Flying) { _digger.Out = false; _digger.Rest(step); }
 		else { _digger.Aim(step); _digger.Work(step); }
 		if (!_explorer.Gliding && !_fleet.AtHelm) { _lumber.Work(step, _digger.Busy); _picker.Work(step, _digger.Busy); _homes.Look(viewer, -_explorer.GlobalBasis.Z); }
 		_hint.Text = _help == 0 ? "" : _fleet.AtHelm ? _fleet.Hint : _explorer.Gliding ? "" : string.Join("\n", ((string[])[_fleet.Hint, _explorer.Flying ? "" : _homes.Hint, _digger.Hint, _lumber.Hint, _picker.Hint]).Where(h => h != ""));
+		if (_noticed > 0) _hint.Text = _notice;
+		else if (_saves?.Problem is { Length: > 0 } trouble) _hint.Text = trouble + (_hint.Text == "" ? "" : "\n" + _hint.Text);
 		_basket.Text = _help == 0 ? "" : string.Join("\n", ((string[])[_miner.Basket, _picker.Basket]).Where(b => b != ""));
 		if (_frame % 10 == 0) _text.Text = _help == 0 ? "" : Stats() + (_help == 1 ? Help : "");
 	}
@@ -314,7 +445,7 @@ public sealed partial class World : Node3D
 			+ $"{RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame) / 1e6:0.0} M triangles   {_wildlife.Shown} animals   {_people.Shown} people   {(int)_atmosphere.Hour:00}:{(int)(_atmosphere.Hour % 1 * 60):00}   {_explorer.Position.Y:0} m";
 	}
 
-	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore          K   the next cave\nL   lantern\nQ   take the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF12   screenshot          H   hide this";
+	private const string Help = "\n\nclick   look around, then chop the tree in front of you          right click   pick          Esc   free the mouse, again to quit\nWASD   move          Shift   faster          Space   jump          E   open or close a door, board a boat, take the helm\nF   fly or walk  (Q E down and up, also under water; wheel sets speed)\nG   glide by itself\n0 to 9   viewpoints          R   the reef          N   the next ship at sea          O   the next vein of ore          K   the next cave\nL   lantern\nQ   take the spade: left digs, right raises, middle levels to your feet\n[ ]   time of day          T   let time pass\nC   more clouds, then none\nF5   save (it also happens every minute, and when you leave)          F9   start a new world\nF12   screenshot          H   hide this";
 
 	public override void _UnhandledKeyInput(InputEvent e)
 	{
@@ -329,7 +460,7 @@ public sealed partial class World : Node3D
 		{
 			case Key.Escape:
 				if (Input.MouseMode == Input.MouseModeEnum.Captured) Input.MouseMode = Input.MouseModeEnum.Visible;
-				else GetTree().Quit();
+				else Leave();
 				break;
 			case Key.E when !_explorer.Flying: if (!_fleet.Use()) _homes.Use(_explorer.GlobalPosition); break;
 			case Key.X: _fleet.GoAshore(); break;
@@ -339,6 +470,12 @@ public sealed partial class World : Node3D
 			case Key.T: _atmosphere.Speed = _atmosphere.Speed > 0 ? 0 : 0.1f; break;
 			case Key.C: _atmosphere.CloudCover = _atmosphere.CloudCover > 0.65f ? 0.2f : _atmosphere.CloudCover + 0.1f; break;
 			case Key.H: _help = (_help + 1) % 3; break;
+			case Key.F5:
+				Save();
+				_saves?.Finish();
+				Say(_saves == null ? "This world isn't being saved" : _saves.Problem != "" ? _saves.Problem : "Saved", 3);
+				break;
+			case Key.F9: StartOver(); break;
 			case Key.F12:
 				string file = ProjectSettings.GlobalizePath($"res://screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png");
 				GetViewport().GetTexture().GetImage().SavePng(file);
@@ -373,6 +510,7 @@ public sealed partial class World : Node3D
 
 	public override void _ExitTree()
 	{
+		_saves?.Finish();
 		foreach (var field in _fields) field.Dispose();
 		_wildlife?.Dispose();
 	}

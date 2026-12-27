@@ -41,7 +41,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
     }
 
     private sealed class Falling(Lode lode, int chunk, MeshInstance3D node) { public Lode Lode => lode; public int Chunk => chunk; public MeshInstance3D Node => node; public float Speed; }
-    private sealed class Lump(string mineral, MeshInstance3D node, Vector3 speed) { public string Mineral => mineral; public MeshInstance3D Node => node; public Vector3 Speed = speed, From; public bool Still; public float Taken = -1; }
+    private sealed class Lump(string mineral, int shape, MeshInstance3D node, Vector3 speed) { public string Mineral => mineral; public int Shape => shape; public MeshInstance3D Node => node; public Vector3 Speed = speed, From; public bool Still; public float Taken = -1; }
 
     public override void _Ready()
     {
@@ -100,6 +100,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
     private Quarry Open(Lode lode)
     {
         var pieces = Rocks.Pieces(lode.Rock);
+        lodes.Take(lode);
         field.Hide(lode.At.Origin);
         var skins = new Dictionary<Material, ShaderMaterial>();
         var nodes = pieces.Chunks.Select(c =>
@@ -175,7 +176,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         var kinds = Rocks.Pieces(lode.Rock).Lumps;
         var node = new MeshInstance3D { Mesh = kinds[which % kinds.Count], Transform = new Transform3D(new Basis(Vector3.Up, which * 1.7f + at.X), at), VisibilityRangeEnd = 90, Layers = Cavern.Both };
         AddChild(node);
-        var lump = new Lump(lode.Mineral, node, speed);
+        var lump = new Lump(lode.Mineral, which, node, speed);
         _lumps.Add(lump);
         return lump;
     }
@@ -185,6 +186,56 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
         var p = lump.Node.Position;
         lump.Node.Position = p with { Y = FloorAt(p) - 0.02f };
         (lump.Still, lump.Speed) = (true, Vector3.Zero);
+    }
+
+    private void List() => Basket = string.Join("\n", _basket.Select(b => $"{char.ToUpperInvariant(b.Key[0])}{b.Key[1..]} ore  {b.Value}"));
+
+    // ---------------------------------------------------------------- saving
+
+    /// <summary>Chunks that are falling count as if they still hung there. They let go again when the save is read.</summary>
+    public SaveGame.OrePart Store() => new()
+    {
+        Quarries = [.. _open.Select(o => new SaveGame.Quarry(o.Key.At.Origin.X, o.Key.At.Origin.Z, [.. o.Value.Hits.Select((h, c) => o.Value.Gone[c] && !_falling.Any(f => f.Lode == o.Key && f.Chunk == c) ? -1 : h)]))],
+        Lumps = [.. _lumps.Where(l => l.Taken < 0).Select(l => new SaveGame.Lump(l.Mineral, l.Shape, Numbers.Of(l.Node.Transform)))],
+    };
+
+    /// <summary>What is on its way into the basket is as good as in it.</summary>
+    public Dictionary<string, int> Carried()
+    {
+        var all = new Dictionary<string, int>(_basket);
+        foreach (var lump in _lumps.Where(l => l.Taken >= 0)) all[lump.Mineral] = all.GetValueOrDefault(lump.Mineral) + 1;
+        return all;
+    }
+
+    /// <summary>Once the ground and the caves are as they were.</summary>
+    public void Restore(SaveGame.OrePart ore, Dictionary<string, int> carried)
+    {
+        foreach (var (mineral, count) in carried) _basket[mineral] = count;
+        List();
+        foreach (var saved in ore.Quarries)
+        {
+            var lode = lodes.All.FirstOrDefault(l => l.At.Origin.X == saved.X && l.At.Origin.Z == saved.Z);
+            if (lode == null || Rocks.Pieces(lode.Rock).Chunks.Count != saved.Hits.Length) continue; // the island has other ore there now
+            var quarry = Open(lode);
+            for (int c = 0; c < saved.Hits.Length; c++)
+            {
+                quarry.Hits[c] = Math.Max(saved.Hits[c], 0);
+                if (saved.Hits[c] >= 0) continue;
+                quarry.Gone[c] = true;
+                quarry.Nodes[c].QueueFree();
+            }
+            Settle(lode);
+        }
+        if (ore.Lumps == null) return;
+        foreach (var lump in _lumps) lump.Node.QueueFree();
+        _lumps.Clear();
+        foreach (var saved in ore.Lumps)
+        {
+            if (lodes.All.FirstOrDefault(l => l.Mineral == saved.Mineral) is not { } lode) continue;
+            var lump = Drop(lode, Vector3.Zero, Vector3.Zero, saved.Shape);
+            lump.Node.Transform = Numbers.Transform(saved.At);
+            lump.Still = lump.Node.Position.Y <= FloorAt(lump.Node.Position) + 0.02f;
+        }
     }
 
     public override void _PhysicsProcess(double delta)
@@ -212,7 +263,7 @@ public sealed partial class Miner(Island island, Lodes lodes, PlantField field, 
                 if (lump.Node.Scale.X > 0.4f) lump.Node.Scale *= 1 - 3 * step;
                 if (lump.Taken < 1) continue;
                 _basket[lump.Mineral] = _basket.GetValueOrDefault(lump.Mineral) + 1;
-                Basket = string.Join("\n", _basket.Select(b => $"{char.ToUpperInvariant(b.Key[0])}{b.Key[1..]} ore  {b.Value}"));
+                List();
                 lump.Node.QueueFree();
                 _lumps.RemoveAt(i);
                 continue;

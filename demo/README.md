@@ -23,6 +23,7 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 | R | the reef, under water |
 | [ ] and T | change the time of day, let it pass |
 | C, H, F12 | clouds, help, screenshot |
+| F5, F9 | save; start a new world (twice, to be sure) |
 
 ## Biomes
 
@@ -41,6 +42,23 @@ Open this folder in Godot 4.8 .NET and press play. The first start builds the is
 
 Mountain forests, dead trees and fallen logs are in all of them. To plant something else, add its recipe, run
 `make-plants.ps1` and name it in `Flora.cs`. A recipe's `Name` has to match its file name.
+
+## Saving
+
+The island remembers what you do to it. It saves every minute, when you leave, and with F5, and the next start goes on from there.
+
+- **What is kept.** The ground you dug, rock and ore you mined, lumps that still lie about, trees with a notch in them, fallen ones, logs and stumps, picked fruit and crops, doors you left open, your boats, the time of day, the factions with all their ships, what you carry and where you stand, even on board of a ship under way. Animals and villagers begin their day anew.
+- **How.** Only what differs from the first island goes into the file (`SaveGame.cs`), usually less than 100 KB. Each system has a `Store` and a `Restore`. What everybody shares is kept apart from what belongs to one player, because a server would need it that way.
+- **Safety.** `Saves.cs` writes a new file and swaps it in only once it is complete; the one before stays as `island.save.bak` and steps in if the last one is damaged. Nothing is ever deleted: F9 puts the old world aside under its date. To get it back, name it `island.save` again.
+- **Where.** In `saves` in Godot's user folder. An `override.cfg` beside `project.godot` can change that on one computer:
+
+```
+[badveggies]
+save_folder="E:/somewhere"
+```
+
+Starting the game with any option after `--` neither reads nor writes your world. `-- --save <file>` uses a file of its own. To test it all, run
+`-- --shots <folder> --save <file> --remember act`, then the same with `look`: the first changes something of everything and saves, the second reads it and lists every difference.
 
 ## The rocks
 
@@ -74,7 +92,7 @@ the meadow; nothing is loaded on the way. Both are [BadCaves](https://github.com
 | `--caves mine` | mines all ore, digs a tunnel and a pit, and walks again |
 | `--shots <folder> --dig caves` | tries the pickaxe inside and the spade above, with pictures |
 
-The roof never falls in, timber or not. You can walk through timber and rails. Mined rock is not saved, like everything else you dig.
+The roof never falls in, timber or not. You can walk through timber and rails. Mined rock stays mined, see [Saving](#saving).
 
 ## The water
 

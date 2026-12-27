@@ -97,8 +97,7 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
         _basket[harvest.What] = _basket.GetValueOrDefault(harvest.What) + count * harvest.Yield;
         _latest.Remove(harvest.What);
         _latest.Add(harvest.What);
-        var lines = _latest.TakeLast(MostLines).Select(w => $"{char.ToUpperInvariant(w[0])}{w[1..]}  {_basket[w]}");
-        Basket = string.Join("\n", _latest.Count > MostLines ? lines.Prepend($"and {_latest.Count - MostLines} more") : lines);
+        List();
         for (int i = 0; i < count * harvest.Yield && _flying.Count < MostFlying; i++)
         {
             float scale = plant.Transform.Basis.Scale.Y * harvest.ItemScale, random = GD.Randf();
@@ -107,6 +106,19 @@ public sealed partial class Picker(Planting planting, Farm farm, Pickings pickin
             AddChild(node);
             _flying.Add(new Flying(node, from, new Vector3(random * 5 - 2.5f, 4, 2 - random * 4), scale, _clock + i * 0.025f));
         }
+    }
+
+    public List<SaveGame.Amount> Store() => [.. _latest.Select(w => new SaveGame.Amount(w, _basket[w]))];
+    public void Restore(List<SaveGame.Amount> amounts)
+    {
+        foreach (var a in amounts) { _basket[a.What] = a.Count; _latest.Add(a.What); }
+        if (amounts.Count > 0) List();
+    }
+
+    private void List()
+    {
+        var lines = _latest.TakeLast(MostLines).Select(w => $"{char.ToUpperInvariant(w[0])}{w[1..]}  {_basket[w]}");
+        Basket = string.Join("\n", _latest.Count > MostLines ? lines.Prepend($"and {_latest.Count - MostLines} more") : lines);
     }
 
     public override void _Process(double delta)

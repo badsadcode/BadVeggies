@@ -7,6 +7,10 @@ config/name="BadVeggies World"
 run/main_scene="res://world.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
+[badveggies]
+
+save_folder="user://saves"
+
 [display]
 
 window/size/viewport_width=1920

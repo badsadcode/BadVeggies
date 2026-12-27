@@ -322,6 +322,20 @@ public sealed partial class Fleet : Node3D
     /// <summary>When the explorer is taken somewhere else.</summary>
     public void Leave() { LetGo(); _aboard = null; }
 
+    // ---------------------------------------------------------------- saving
+
+    private IEnumerable<Ship> Ours => _ships.Where(s => s.Led == null);
+    public List<SaveGame.Boat> Store() => [.. Ours.Select(s => new SaveGame.Boat(s.Model.Kind, s.Position.X, s.Position.Z, s.Yaw))];
+
+    /// <summary>Puts the boats back, the first of a kind where the first of that kind was.</summary>
+    public void Restore(List<SaveGame.Boat> boats)
+    {
+        foreach (var (ship, boat) in Ours.GroupBy(s => s.Model.Kind).SelectMany(g => g.Zip(boats.Where(b => b.Kind == g.Key)))) ship.Put(new Vector2(boat.X, boat.Z), boat.Yaw);
+    }
+
+    public SaveGame.Aboard Name(Ship ship) => new(ship.Model.Kind, Ours.Where(s => s.Model.Kind == ship.Model.Kind).ToList().IndexOf(ship), null, null);
+    public Ship? Find(SaveGame.Aboard name) => Ours.Where(s => s.Model.Kind == name.Kind).ElementAtOrDefault(name.Number);
+
     // ---------------------------------------------------------------- walking on board
 
     private IEnumerable<Ship> Around(Vector3 p) => _ships.Where(s => s.Position.DistanceSquaredTo(p) < s.Model.Length * s.Model.Length);

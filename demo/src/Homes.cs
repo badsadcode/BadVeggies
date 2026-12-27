@@ -148,6 +148,14 @@ public sealed partial class Homes : Node3D
         if (_door is { } home && !(home.Opening && Blocked(home, eye))) (home.Opening, home.Borrowed) = (!home.Opening, false);
     }
 
+    /// <summary>Where the doors stand open that nobody will close, as x and z.</summary>
+    public List<float> Store() => [.. _homes.Where(h => h.Opening && !h.Borrowed).SelectMany(h => new[] { h.At.Origin.X, h.At.Origin.Z })];
+    public void Restore(List<float> open)
+    {
+        for (int i = 0; i + 1 < open.Count; i += 2)
+            if (_homes.Find(h => h.At.Origin.X == open[i] && h.At.Origin.Z == open[i + 1]) is { } home) { (home.Opening, home.Open) = (true, 1); Turn(home); }
+    }
+
     /// <summary>A villager comes to a door, or goes through it.</summary>
     public void LetThrough(Vector3 feet)
     {

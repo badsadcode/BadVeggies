@@ -77,11 +77,15 @@ public sealed class Lodes
 
     public IReadOnlyList<Lode> All => _all;
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Lode, bool> _hit = [];
+    /// <summary>From now on somebody else shows it.</summary>
+    public void Take(Lode lode) => _hit[lode] = true;
+
     public CellContent? Grow(int cx, int cz)
     {
         if (!_cells.Contains((cx, cz))) return null;
         var sorter = new Planting.Sorter();
-        foreach (var l in _cells[(cx, cz)]) sorter.Add(l.Rock, l.At);
+        foreach (var l in _cells[(cx, cz)]) if (!_hit.ContainsKey(l)) sorter.Add(l.Rock, l.At);
         return sorter.Finish(6);
     }
 

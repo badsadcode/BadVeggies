@@ -12,7 +12,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
 
     private readonly List<Tree> _trees = [];
     private readonly List<Log> _rolling = [], _logs = [];
-    private readonly List<(MeshInstance3D Node, Vector3 Root, float Radius)> _stumps = [];
+    private readonly List<(MeshInstance3D Node, Vector3 Root, float Radius, (int I, int J) Spot, Vector3 Fell)> _stumps = [];
     private readonly Axe _axe = new();
     private object? _target; // a Standing that nobody touched yet, or a Tree
     private bool _swinging;
@@ -105,7 +105,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
             if (tree.Hits == 1) tree.Direction = direction;
             Chips(tree.Middle - tree.Direction * tree.Radius, -tree.Direction);
             float done = tree.Hits / (float)tree.Needed;
-            tree.Notch(new Vector4(-tree.Direction.X, -tree.Direction.Z, tree.Radius * (0.35f + 0.65f * done), Math.Min(tree.Radius * 0.45f, 0.35f) * (0.3f + 0.7f * done)));
+            tree.Notch(Notch(tree.Direction, tree.Radius, done));
             tree.Tremble = 1;
             if (tree.Hits >= tree.Needed) (tree.State, tree.Hits, tree.Speed) = (State.Falling, 0, 0.1f);
         }
@@ -170,8 +170,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         tree.Speed += 1.5f * Gravity / tree.Length * MathF.Sin(Math.Max(tree.Angle, 0.03f)) * delta;
         float next = tree.Angle + tree.Speed * delta;
         tree.Tilt(next);
-        tree.Set("wind_strength", Math.Clamp(1 - next, 0.12f, 1));
-        tree.Set("lying", Mathf.SmoothStep(0.15f, 0.9f, next));
+        Settle(tree, next);
         if (!Touches(tree) && next < 2.4f) return;
 
         float weight = Math.Min(tree.Length * tree.Trunk / 8, 1), hit = tree.Speed;
@@ -185,6 +184,13 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
         // Branches spring back a little, then it lies still.
         if (hit > 0.25f) { tree.Tilt(tree.Angle - tree.Speed * delta); tree.Speed = -hit * 0.16f; }
         else tree.State = State.Down;
+    }
+
+    /// <summary>The more it lies, the less the wind can do.</summary>
+    private static void Settle(Tree tree, float angle)
+    {
+        tree.Set("wind_strength", Math.Clamp(1 - angle, 0.12f, 1));
+        tree.Set("lying", Mathf.SmoothStep(0.15f, 0.9f, angle));
     }
 
     /// <summary>Has any part of the falling trunk, or the crown around it, reached the ground?</summary>
@@ -208,21 +214,74 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     private void Split(Tree tree)
     {
         tree.State = State.Gone;
-        foreach (var piece in tree.Parts.Logs)
+        for (int k = 0; k < tree.Parts.Logs.Count; k++)
         {
+            var piece = tree.Parts.Logs[k];
             // Clear of the stump, with a gap from log to log.
             var at = tree.Top.Transform * piece.Place;
             at.Origin += tree.Direction * (tree.Trunk * 0.5f + (at.Origin - tree.Middle).Length() * 0.03f);
-            var node = Add(tree.Plant, piece, at, 260);
-            ((ShaderMaterial)node.MaterialOverride).SetShaderParameter("wind_strength", 0f);
-            var log = new Log(node, piece.Length * tree.Scale, piece.Radius * tree.Scale);
-            _rolling.Add(log);
-            _logs.Add(log);
+            _rolling.Add(Lay(tree.Plant, k, at));
         }
         for (int i = 1; i <= 4; i++) Leaves(tree, i / 5f + 0.1f, 40);
         tree.Top.QueueFree();
         _trees.Remove(tree);
-        _stumps.Add((tree.Stump, tree.Plant.Transform.Origin, tree.Radius));
+        _stumps.Add((tree.Stump, tree.Plant.Transform.Origin, tree.Radius, tree.Plant.Spot, tree.Direction));
+    }
+
+    private Log Lay(Standing plant, int number, Transform3D at)
+    {
+        var piece = plant.Species.Chopped!.Logs[number];
+        float scale = plant.Transform.Basis.Scale.Y;
+        var node = Add(plant, piece, at, 260);
+        ((ShaderMaterial)node.MaterialOverride).SetShaderParameter("wind_strength", 0f);
+        var log = new Log(node, piece.Length * scale, piece.Radius * scale, plant.Spot, number);
+        _logs.Add(log);
+        return log;
+    }
+
+    /// <summary>What the axe has taken out, for the shader.</summary>
+    /// <param name="done">0 to 1: how far through it is.</param>
+    private static Vector4 Notch(Vector3 direction, float radius, float done) => new(-direction.X, -direction.Z, radius * (0.35f + 0.65f * done), Math.Min(radius * 0.45f, 0.35f) * (0.3f + 0.7f * done));
+
+    // ---------------------------------------------------------------- saving
+
+    public SaveGame.WoodPart Store() => new()
+    {
+        Trees = [.. _trees.Select(t => new SaveGame.Tree(t.Plant.Spot.Item1, t.Plant.Spot.Item2, t.State.ToString(), t.Hits, [t.Direction.X, t.Direction.Z], t.Angle, t.Speed, t.Landed))],
+        Stumps = [.. _stumps.Select(s => new SaveGame.Stump(s.Spot.I, s.Spot.J, [s.Fell.X, s.Fell.Z], s.Node.Position.Y))],
+        Logs = [.. _logs.Select(l => new SaveGame.Log(l.Spot.I, l.Spot.J, l.Number, Numbers.Of(l.Node.Transform), _rolling.Contains(l)))],
+    };
+
+    /// <summary>Once it is known what was felled and picked.</summary>
+    public void Restore(SaveGame.WoodPart wood)
+    {
+        foreach (var saved in wood.Trees)
+        {
+            if (planting.First((saved.I, saved.J)) is not { Species.Chopped: not null } plant) continue;
+            var tree = Touch(plant);
+            (tree.State, tree.Hits, tree.Direction, tree.Speed, tree.Landed) = (Enum.Parse<State>(saved.State), saved.Hits, new Vector3(saved.Falls[0], 0, saved.Falls[1]), saved.Speed, saved.Landed);
+            tree.Notch(Notch(tree.Direction, tree.Radius, tree.State == State.Standing ? tree.Hits / (float)tree.Needed : 1));
+            tree.Tilt(tree.State == State.Standing ? 0 : saved.Angle);
+            if (tree.State != State.Down) continue;
+            Settle(tree, saved.Angle);
+            tree.Slump();
+        }
+        foreach (var saved in wood.Stumps)
+        {
+            if (planting.First((saved.I, saved.J)) is not { Species.Chopped: { } parts } plant) continue;
+            var node = Add(plant, parts.Stump, plant.Transform * parts.Stump.Place, 260);
+            node.Position = node.Position with { Y = saved.Y };
+            float radius = parts.Radius * plant.Transform.Basis.Scale.Y;
+            var fell = new Vector3(saved.Fell[0], 0, saved.Fell[1]);
+            ((ShaderMaterial)node.MaterialOverride).SetShaderParameter("notch", Notch(fell, radius, 1));
+            _stumps.Add((node, plant.Transform.Origin, radius, plant.Spot, fell));
+        }
+        foreach (var saved in wood.Logs)
+        {
+            if (planting.First((saved.I, saved.J)) is not { Species.Chopped: { } parts } plant || saved.Piece >= parts.Logs.Count) continue;
+            var log = Lay(plant, saved.Piece, Numbers.Transform(saved.At));
+            if (saved.Rolling) _rolling.Add(log);
+        }
     }
 
     // ---------------------------------------------------------------- bits and pieces
@@ -257,7 +316,7 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     {
         for (int i = _stumps.Count - 1; i >= 0; i--)
         {
-            var (node, root, radius) = _stumps[i];
+            var (node, root, radius, _, _) = _stumps[i];
             if (change.At(root.X, root.Z) > -0.05f) continue;
             node.Position += Vector3.Up * -change.At(root.X, root.Z) * 0.4f; // it works loose
             if (island.Works!.At(root.X, root.Z) > -Math.Min(0.5f + radius, 1.6f)) continue;
@@ -297,12 +356,16 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
 
         public void Set(string parameter, Variant value) => ((ShaderMaterial)Top.MaterialOverride).SetShaderParameter(parameter, value);
 
+        private Vector3 Slumped => Vector3.Down * Plant.Species.Width * Scale * 0.11f;
+        /// <summary>Lets the crown lie as it does a while after the fall.</summary>
+        public void Slump() { (_sag, _sagSpeed) = (Slumped, Vector3.Zero); Set("sag", _sag); }
+
         /// <summary>The crown hangs on the trunk like on a spring: it lags during the fall, bounces at the impact and slumps.</summary>
         public void Swing(bool falling, float delta)
         {
             var ahead = (Direction * MathF.Cos(Angle) - Vector3.Up * MathF.Sin(Angle)) * (Speed * Length * 0.6f);
             // Once the trunk is down, the branches slump.
-            var target = Landed ? Vector3.Down * Plant.Species.Width * Scale * 0.11f : falling ? (ahead * -0.09f).LimitLength(Plant.Species.Width * Scale * 0.2f) : Vector3.Zero;
+            var target = Landed ? Slumped : falling ? (ahead * -0.09f).LimitLength(Plant.Species.Width * Scale * 0.2f) : Vector3.Zero;
             if (!falling && (target - _sag).LengthSquared() + _sagSpeed.LengthSquared() < 1e-5f) return;
             _sagSpeed += ((target - _sag) * 60 - _sagSpeed * 3.5f) * delta;
             _sag += _sagSpeed * delta;
@@ -324,8 +387,12 @@ public sealed partial class Lumber(Island island, Planting planting, Pickings pi
     }
 
     /// <summary>A log on its way to the ground. Its ends drop on their own, so it settles into the slope.</summary>
-    private sealed class Log(MeshInstance3D node, float length, float radius)
+    private sealed class Log(MeshInstance3D node, float length, float radius, (int I, int J) spot, int number)
     {
+        public MeshInstance3D Node => node;
+        /// <summary>Where its tree stood, and which of its logs this is.</summary>
+        public (int I, int J) Spot => spot;
+        public int Number => number;
         private readonly Transform3D _start = node.Transform;
         private readonly Vector3 _axis = node.Transform.Basis.Y.Normalized();
         private Vector3 _a = node.Position - node.Transform.Basis.Y.Normalized() * length / 2, _b = node.Position + node.Transform.Basis.Y.Normalized() * length / 2;

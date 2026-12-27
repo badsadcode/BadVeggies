@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace BadVeggies.World;
 
 public enum Job { Dig, Raise, Flatten }
@@ -154,6 +156,24 @@ public sealed class Earthworks(Island wild)
             by[p] = after[p] - before[p];
         }
         return new Change(left, top, side, by, moved);
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    /// <summary>A change that touches every square, for whoever shows them.</summary>
+    public static Change Everywhere => new(0, 0, Last + 1, [], 0);
+
+    public List<SaveGame.EarthTile> Store() => [.. _all.Select(t => new SaveGame.EarthTile(t.X, t.Z, MemoryMarshal.AsBytes(t.By.AsSpan()).ToArray(), MemoryMarshal.AsBytes(t.Bare.AsSpan()).ToArray()))];
+
+    /// <summary>Only on ground that nobody has touched yet.</summary>
+    public void Restore(IEnumerable<SaveGame.EarthTile> tiles)
+    {
+        foreach (var saved in tiles)
+        {
+            if (saved.X < 0 || saved.Z < 0 || saved.X >= Tiles || saved.Z >= Tiles || Get(saved.X, saved.Z) is not { } tile) continue;
+            MemoryMarshal.Cast<byte, float>(saved.By).CopyTo(tile.By);
+            MemoryMarshal.Cast<byte, float>(saved.Bare).CopyTo(tile.Bare);
+        }
     }
 
     /// <summary>Sets a sample in every square that shares it.</summary>

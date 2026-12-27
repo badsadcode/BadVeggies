@@ -338,13 +338,34 @@ public sealed partial class Cavern : Node3D
     public (float Volume, List<Place> Loose, List<Vector3> Fallen) Dig(Vector3 world, float radius)
     {
         var at = _back * world;
-        var bite = _rock.Dig(new(at.X, at.Y, at.Z), radius);
+        return Bite([at.X, at.Y, at.Z, radius]);
+    }
+
+    private readonly List<float> _bites = [];
+    /// <summary>All bites so far, for a save.</summary>
+    public List<float> Store() => [.. _bites];
+    /// <summary>Takes the same bites again, all at once.</summary>
+    public void Restore(List<float> bites) => Bite(bites);
+
+    /// <param name="bites">Four floats each: where, in our own space, and the radius.</param>
+    private (float Volume, List<Place> Loose, List<Vector3> Fallen) Bite(List<float> bites)
+    {
         var (loose, fallen) = (new List<Place>(), new List<Vector3>());
-        if (bite.Blocks.Count == 0) return (0, loose, fallen);
+        var blocks = new SortedSet<Block>();
+        float volume = 0;
+        for (int i = 0; i + 3 < bites.Count; i += 4)
+        {
+            var one = _rock.Dig(new(bites[i], bites[i + 1], bites[i + 2]), bites[i + 3]);
+            if (one.Blocks.Count == 0) continue;
+            _bites.AddRange(bites[i..(i + 4)]);
+            blocks.UnionWith(one.Blocks);
+            volume += one.Volume;
+        }
+        if (blocks.Count == 0) return (0, loose, fallen);
         // Every part that reaches into one of these blocks is shown in pieces from now on.
-        foreach (var block in bite.Blocks) if (_pieces.TryGetValue(block, out var list)) foreach (var (part, _) in list) TakeApart(part);
+        foreach (var block in blocks) if (_pieces.TryGetValue(block, out var list)) foreach (var (part, _) in list) TakeApart(part);
         // All blocks that changed are made anew before the next picture: their borders fit only together.
-        foreach (var block in bite.Blocks) Remake(block);
+        foreach (var block in blocks) Remake(block);
         for (int i = _hangings.Count - 1; i >= 0; i--)
         {
             var (part, anchors, shown) = _hangings[i];
@@ -369,7 +390,7 @@ public sealed partial class Cavern : Node3D
                 if (thing != null) { _parts[place.Part].Things.Remove(thing); thing.QueueFree(); }
             (place.Piece, place.Light) = (null, null);
         }
-        return (bite.Volume, loose, fallen);
+        return (volume, loose, fallen);
 
         bool Holds(Vector3 anchor) => _rock.Holds(new(anchor.X, anchor.Y, anchor.Z));
     }

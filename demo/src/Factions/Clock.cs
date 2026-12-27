@@ -14,6 +14,9 @@ public sealed class WorldClock(Simulation sim, double minutesPerSecond)
     /// <summary>0 … 1, how much of the next step has passed. For drawing things between two steps.</summary>
     public double Between => _carry / StepMinutes;
 
+    /// <summary>minutes since the last step; goes into a save beside the state</summary>
+    public double Carry { get => _carry; set => _carry = value; }
+
     /// <summary>feed real seconds, every frame</summary>
     public void Tick(double realSeconds) { if (!Paused) AddMinutes(realSeconds * MinutesPerSecond); }
 
