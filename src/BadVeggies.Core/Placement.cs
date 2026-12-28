@@ -57,6 +57,13 @@ internal static class Placement
         }
     }
 
+    /// <summary>For a rosette that grows straight from the ground.</summary>
+    public static Stem Ground(PlantRecipe r) => new()
+    {
+        Level = 0, Root = 0, Key = Rng.Key(r.Seed, 880_000), Length = 0.01f,
+        Points = [Vector3.Zero, Vector3.UnitY * 0.01f], Radii = [0, 0],
+    };
+
     public const int FrondSteps = 8;
 
     /// <summary>The centre lines of a rosette on the tip of <paramref name="stem"/>, youngest and most upright first.</summary>

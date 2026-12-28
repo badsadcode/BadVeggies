@@ -17,6 +17,7 @@ public sealed partial class Mesher
         int most = _style.Flat ? 12 : _style.Pixelated ? 8 : _style.Realistic ? 32 : 24;
         var (sides, rings) = shapes.FirstOrDefault(s => s.Sides <= most && Cost(s.Sides, s.Rings) * bodies.Count <= budget, shapes[^1]);
         if (_style.Realistic) UseTexture(LeafTexture.Motif.Round);
+        _crown = _skeleton.Clumps;
         foreach (var body in bodies.Take(budget / Cost(sides, rings))) AddBody(body, sides, rings);
 
         static int Cost(int sides, int rings) => 2 * sides * (rings - 1);
@@ -75,6 +76,8 @@ public sealed partial class Mesher
         Vector2 Uv(float around, float down)
         {
             if (!_style.Realistic) return SolidAt;
+            // Mirrored veins look like faces, so those get one seam instead.
+            if (_r.Bark == BarkKind.Veined) return new Vector2(RealisticTexture.BarkLeft + 0.002f + (RealisticTexture.BarkWidth - 0.004f) * around, down);
             // There and back again, so the pattern has no seam.
             float x = around * 4 % 2, mirrored = x > 1 ? 2 - x : x;
             return new Vector2(RealisticTexture.BarkLeft + 0.01f + (RealisticTexture.BarkWidth - 0.02f) * mirrored, down * 1.5f * MathF.Max(body.Flatten, 0.6f));

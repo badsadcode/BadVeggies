@@ -48,7 +48,7 @@ internal static class RealisticTexture
     private static void DrawLeaves(LeafTexture.Motif motif, byte[] albedo, byte[] normal)
     {
         const int samples = 2;
-        bool whole = motif is LeafTexture.Motif.Mat or LeafTexture.Motif.Pad;
+        bool whole = motif is LeafTexture.Motif.Mat or LeafTexture.Motif.Pad or LeafTexture.Motif.Gills;
         var leaves = whole ? [] : Layout(motif);
         // Rows of tiles, so that every pixel only looks at the leaves near it.
         const int tiles = 16;
@@ -94,6 +94,14 @@ internal static class RealisticTexture
             color = Vector3.Lerp(Vector3.One, hue < 0 ? new Vector3(1.05f, 1, 0.7f) : new Vector3(0.8f, 0.92f, 0.85f), MathF.Abs(hue)) * light;
             return light > 0;
         }
+        if (motif == LeafTexture.Motif.Gills)
+        {
+            float edge = Gill(p, out float slope2);
+            var turn = p.Length() > 1e-4f ? new Vector2(-p.Y, p.X) / p.Length() : Vector2.Zero;
+            normal = new Vector3(turn.X * slope2, -turn.Y * slope2, 1);
+            color = new Vector3(0.95f, 0.93f, 0.9f) * (0.35f + 0.65f * edge);
+            return true;
+        }
         // Veins fan out from the stalk and fork on the way.
         float r = p.Length(), a = MathF.Atan2(p.Y, p.X) / MathF.Tau + 0.5f;
         float vein = 0, slope = 0;
@@ -108,6 +116,34 @@ internal static class RealisticTexture
         normal = new Vector3(around.X * slope * 0.5f, -around.Y * slope * 0.5f, 1);
         color = Vector3.Lerp(new Vector3(0.9f, 0.92f, 0.88f), new Vector3(1.06f, 1.04f, 0.8f), vein * 0.8f) * (0.72f + 0.35f * patches - 0.12f * MathF.Pow(MathF.Min(r, 1), 6));
         return true;
+    }
+
+    /// <summary>The underside of a cap: thin blades from the stem to the rim, with more of them starting further out.</summary>
+    /// <returns>1 on the edge of a gill, towards 0 in the gaps between.</returns>
+    internal static float Gill(Vector2 p, out float slope)
+    {
+        float r = MathF.Min(p.Length(), 1), a = MathF.Atan2(p.Y, p.X) / MathF.Tau + 0.5f, best = 0;
+        slope = 0;
+        foreach (var (count, from) in new[] { (44, 0f), (88, 0.34f), (176, 0.68f) })
+        {
+            float x = (a * count + 0.05f * MathF.Sin(r * 11)) % 1 - 0.5f;
+            // As thick near the stem as at the rim.
+            float wide = Math.Clamp(0.0045f * count / MathF.Max(r, 0.05f), 0.08f, 0.34f), line = MathF.Exp(-x * x / (wide * wide)) * Step(from, from + 0.1f, r);
+            if (line > best) (best, slope) = (line, Math.Clamp(x / wide, -1, 1) * line * 0.8f);
+        }
+        return MathF.Max(best, 0.12f) * (1 - 0.35f * MathF.Pow(r, 8));
+    }
+
+    /// <summary>Glowing veins in <see cref="BarkKind.Veined"/>: 1 in the middle of one.</summary>
+    internal static float Vein(float u, float v)
+    {
+        float bend = Fractal(u, v, 6, 6, 3, 83) - 0.5f;
+        var (border, _) = Cells(u + bend * 0.16f, v + bend * 0.12f, 5, 3);
+        var (twig, _) = Cells(u + bend * 0.09f, v - bend * 0.1f, 15, 10);
+        // Some fade out, and the small ones only grow near the big ones.
+        float strength = Step(0.4f, 0.68f, Fractal(u, v, 4, 4, 2, 89));
+        float big = 1 - Step(0.005f, 0.055f, border), small = (1 - Step(0.01f, 0.09f, twig)) * (1 - Step(0.05f, 0.3f, border)) * 0.4f;
+        return MathF.Max(big, small) * strength;
     }
 
     private static List<Leaf> Layout(LeafTexture.Motif motif)
@@ -349,6 +385,14 @@ internal static class RealisticTexture
                 float bend = Fractal(u, v, 5, 5, 2, 71) - 0.5f, line = MathF.Abs(Noise(u + bend * 0.05f, v + bend * 0.05f, 13, 15, 73) * 2 - 1);
                 float ridge = Step(0.05f, 0.4f, line);
                 return (0.6f * ridge + 0.06f * grain, Vector3.Lerp(new Vector3(0.45f, 0.5f, 0.42f), new Vector3(0.98f, 0.95f, 0.9f), ridge) * (0.82f + 0.2f * grain));
+            }
+            case BarkKind.Veined:
+            {
+                // Taut skin with pores, raised where something runs beneath it.
+                float vein = Vein(u, v), blotch = Fractal(u, v, 5, 6, 3, 97);
+                var (pore, id) = Cells(u, v, 34, 30);
+                float dimple = Step(0.1f, 0.6f, pore);
+                return (0.3f * vein + 0.13f * dimple + 0.05f * grain, Vector3.Lerp(new Vector3(0.82f, 0.8f, 0.84f) * (0.72f + 0.3f * blotch + 0.1f * dimple * id), new Vector3(1, 0.97f, 0.95f), vein * 0.7f));
             }
             case BarkKind.Ringed:
             {

@@ -104,10 +104,11 @@ public sealed class ParameterPanel : StackPanel
         yield return ColorRow("Upper bark", r => r.StemTopColor == "" ? r.StemColor : r.StemTopColor, (r, c) => r.StemTopColor = c, r => r.StemForm == StemForm.Tube);
         yield return ColorRow("Foliage, low", r => r.FoliageColor, (r, c) => r.FoliageColor = c, r => !PlantParameters.IsBare(r));
         yield return ColorRow("Foliage, high", r => r.FoliageTopColor, (r, c) => r.FoliageTopColor = c, r => !PlantParameters.IsBare(r));
-        yield return ColorRow("Petals", r => r.FlowerColor, (r, c) => r.FlowerColor = c, PlantParameters.HasFlowers);
-        yield return ColorRow("Flower heart", r => r.HeartColor, (r, c) => r.HeartColor = c, PlantParameters.HasFlowers);
+        yield return ColorRow("Petals, spots, lips", r => r.FlowerColor, (r, c) => r.FlowerColor = c, r => PlantParameters.HasFlowers(r) || PlantParameters.HasCups(r));
+        yield return ColorRow("Flower heart, flesh", r => r.HeartColor, (r, c) => r.HeartColor = c, r => PlantParameters.HasFlowers(r) || PlantParameters.HasCups(r));
         yield return ColorRow("Fruit", r => r.FruitColor, (r, c) => r.FruitColor = c, PlantParameters.HasFruit);
         yield return ColorRow("Fruit, far end", r => r.FruitTipColor == "" ? r.FruitColor : r.FruitTipColor, (r, c) => r.FruitTipColor = c, PlantParameters.HasFruit);
+        yield return ColorRow("Glow", r => r.GlowColor, (r, c) => r.GlowColor = c, r => r.Glow > 0);
         yield return BarkRow();
 
         Control BarkRow() => ChoiceRow(session, "Bark", r => (int)r.Bark, (r, i) => r.Bark = (BarkKind)i, Enum.GetNames<BarkKind>(), r => r.Style == PlantStyle.Realistic && r.StemForm == StemForm.Tube);

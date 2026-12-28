@@ -16,14 +16,20 @@ public static class Rasterizer
 
     private static readonly float[] Linear = Enumerable.Range(0, 256).Select(i => Geo.SrgbToLinear(i / 255f)).ToArray();
 
+    /// <summary>Albedo and Glow are flat colours for billboards; Matte is lit, but leaves out the plant's own light.</summary>
+    private enum Pass { Lit, Night, Matte, Albedo, Glow }
+
     /// <summary>Lit picture on a transparent background, framed to fit.</summary>
-    public static Image Thumbnail(PlantMesh mesh, int size, float yaw = 0.6f, float pitch = 0.25f)
+    /// <param name="night">Moonlight instead of the sun: for plants that glow.</param>
+    public static Image Thumbnail(PlantMesh mesh, int size, float yaw = 0.6f, float pitch = 0.25f, bool night = false) => Portrait(mesh, size, yaw, pitch, night ? Pass.Night : Pass.Lit);
+
+    private static Image Portrait(PlantMesh mesh, int size, float yaw, float pitch, Pass pass)
     {
         var (right, up, back) = Camera(yaw, pitch);
         var (min, max) = ViewBounds(mesh, right, up);
         var center = (min + max) / 2;
         float half = MathF.Max(MathF.Max(max.X - min.X, max.Y - min.Y) / 2 * 1.06f, 1e-4f);
-        return Draw(mesh, size, size, right, up, back, center - new Vector2(half), center + new Vector2(half), true, out _);
+        return Draw(mesh, size, size, right, up, back, center - new Vector2(half), center + new Vector2(half), pass, out _);
     }
 
     /// <summary>Two lit pictures framed alike, so they can be compared pixel by pixel.</summary>
@@ -34,21 +40,22 @@ public static class Rasterizer
         var (minB, maxB) = ViewBounds(b, right, up);
         Vector2 min = Vector2.Min(minA, minB), max = Vector2.Max(maxA, maxB), center = (min + max) / 2;
         var half = new Vector2(MathF.Max(max.X - min.X, max.Y - min.Y) / 2);
-        return (Draw(a, size, size, right, up, back, center - half, center + half, true, out _),
-                Draw(b, size, size, right, up, back, center - half, center + half, true, out _));
+        return (Draw(a, size, size, right, up, back, center - half, center + half, Pass.Lit, out _),
+                Draw(b, size, size, right, up, back, center - half, center + half, Pass.Lit, out _));
     }
 
     /// <summary>Camera pitches that <see cref="Brightness"/> alternates between.</summary>
     internal static readonly (float, float) EyeLevel = (0.05f, 0.2f), FromAbove = (0.5f, 0.9f);
 
     /// <summary>Average lit brightness (linear) of the plant's pixels, from all around.</summary>
-    internal static float Brightness(PlantMesh mesh, (float Low, float High) pitch)
+    /// <param name="glow">Its own light counts too.</param>
+    internal static float Brightness(PlantMesh mesh, (float Low, float High) pitch, bool glow = false)
     {
         var sum = Vector3.Zero;
         float weight = 0;
         for (int view = 0; view < 8; view++)
         {
-            var image = Thumbnail(mesh, 24, 0.4f + view * MathF.Tau / 8, view % 2 == 0 ? pitch.Low : pitch.High);
+            var image = Portrait(mesh, 24, 0.4f + view * MathF.Tau / 8, view % 2 == 0 ? pitch.Low : pitch.High, glow ? Pass.Lit : Pass.Matte);
             for (int o = 0; o < image.Pixels.Length; o += 4)
             {
                 float alpha = image.Pixels[o + 3];
@@ -60,10 +67,11 @@ public static class Rasterizer
     }
 
     /// <summary>Unlit colour that exactly fills the given rectangle, for billboards.</summary>
-    internal static Image Albedo(PlantMesh mesh, int width, int height, float yaw, float pitch, Vector2 min, Vector2 max)
+    /// <param name="glow">The light the plant gives off instead of its colour.</param>
+    internal static Image Albedo(PlantMesh mesh, int width, int height, float yaw, float pitch, Vector2 min, Vector2 max, bool glow = false)
     {
         var (right, up, back) = Camera(yaw, pitch);
-        return Draw(mesh, width, height, right, up, back, min, max, false, out _);
+        return Draw(mesh, width, height, right, up, back, min, max, glow ? Pass.Glow : Pass.Albedo, out _);
     }
 
     public static OverdrawStats MeasureOverdraw(PlantMesh mesh)
@@ -77,7 +85,7 @@ public static class Rasterizer
         {
             var (right, up, back) = Camera(0.6f + i * MathF.Tau / views, pitch);
             var (min, max) = ViewBounds(mesh, right, up);
-            Draw(mesh, 128, 128, right, up, back, min, max, false, out var s);
+            Draw(mesh, 128, 128, right, up, back, min, max, Pass.Albedo, out var s);
             overdraw += s.Overdraw / views; tested += s.Tested / views; wasted += s.Wasted / views; covered += s.Covered / views;
         }
         return new OverdrawStats(overdraw, tested, wasted, covered);
@@ -104,7 +112,7 @@ public static class Rasterizer
     }
 
     private static Image Draw(PlantMesh mesh, int width, int height, Vector3 right, Vector3 up, Vector3 back,
-        Vector2 min, Vector2 max, bool lit, out OverdrawStats stats)
+        Vector2 min, Vector2 max, Pass pass, out OverdrawStats stats)
     {
         const int ss = 2;
         int w = width * ss, h = height * ss;
@@ -146,10 +154,18 @@ public static class Rasterizer
                     if (z <= depth[at]) continue;
                     depth[at] = z;
                     var rgb = (a.Color * wa + b.Color * wb + c.Color * wc) * texel;
-                    if (lit)
+                    if (pass == Pass.Glow) rgb = Vector3.Zero;
+                    if (pass is Pass.Lit or Pass.Matte or Pass.Night)
                     {
                         var n = Geo.SafeNormalize(a.Normal * wa + b.Normal * wb + c.Normal * wc, Vector3.UnitY) * (front ? 1 : -1);
                         rgb *= new Vector3(1.75f, 1.6f, 1.3f) * MathF.Max(Vector3.Dot(n, Sun), 0) + new Vector3(0.42f, 0.5f, 0.6f) * (0.7f + 0.3f * n.Y);
+                        if (pass == Pass.Night) rgb *= new Vector3(0.035f, 0.055f, 0.1f);
+                    }
+                    if (mesh.GlowMap is { } glow && pass is Pass.Lit or Pass.Night or Pass.Glow)
+                    {
+                        var uv = a.Uv * wa + b.Uv * wb + c.Uv * wc;
+                        int o = (Wrap(uv.Y, glow.Height) * glow.Width + Wrap(uv.X, glow.Width)) * 4;
+                        rgb += new Vector3(Linear[glow.Pixels[o]], Linear[glow.Pixels[o + 1]], Linear[glow.Pixels[o + 2]]) * (pass == Pass.Glow ? 1 : mesh.Glow);
                     }
                     color[at] = rgb;
                 }

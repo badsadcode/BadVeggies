@@ -24,13 +24,14 @@ public sealed class PlantViewport : OpenGlControlBase, ICustomHitTest
     private Point _lastPointer;
     private ViewMode _mode;
     private int _lod, _forest;
-    private bool _wind = true;
+    private bool _wind = true, _night;
     private TimeSpan _lastReport;
     private readonly Queue<double> _gpuTimes = new();
 
     public ViewMode Mode { get => _mode; set { _mode = value; RequestNextFrameRendering(); } }
     public int Lod { get => _lod; set { _lod = value; RequestNextFrameRendering(); } }
     public bool Wind { get => _wind; set { _wind = value; RequestNextFrameRendering(); } }
+    public bool Night { get => _night; set { _night = value; RequestNextFrameRendering(); } }
     /// <summary>Number of copies to draw; 0 shows a single plant.</summary>
     public int Forest { get => _forest; set { _forest = value; Frame(); } }
 
@@ -89,7 +90,7 @@ public sealed class PlantViewport : OpenGlControlBase, ICustomHitTest
             eye.Y = MathF.Max(eye.Y, _distance * 0.01f);
             var stats = _renderer.Render(new Scene(
                 framebuffer, width, height, eye, _target, _distance, _mode, Math.Min(_lod, _plant.Lods.Count - 1), _forest,
-                _wind ? (float)_clock.Elapsed.TotalSeconds : 0, _wind));
+                _wind ? (float)_clock.Elapsed.TotalSeconds : 0, _wind, Night: _night));
             while (_renderer.Timer.Take() is { } ms) _gpuTimes.Enqueue(ms);
             while (_gpuTimes.Count > 60) _gpuTimes.Dequeue();
             if (_clock.Elapsed - _lastReport > TimeSpan.FromMilliseconds(250))

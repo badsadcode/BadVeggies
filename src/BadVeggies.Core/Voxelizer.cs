@@ -8,7 +8,7 @@ namespace BadVeggies.Core;
 /// </summary>
 internal sealed class Voxelizer
 {
-    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, WoodTop = 4, Leaf = 5, Fruit = 20; // Leaf + band, darkest first
+    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, WoodTop = 4, Leaf = 5, Fruit = 20, Inside = 30, Spot = 31, Tip = 32; // Leaf + band, darkest first
     private const int Bands = 5;
 
     private readonly PlantRecipe _r;
@@ -33,6 +33,7 @@ internal sealed class Voxelizer
             FoliageKind.Clumps or FoliageKind.Bodies when skeleton.Clumps.Count > 0 =>
                 (skeleton.Clumps.Min(c => c.Center.Y - c.Radius * c.Flatten), skeleton.Clumps.Max(c => c.Center.Y + c.Radius * c.Flatten)),
             FoliageKind.Tiers => (recipe.Height * recipe.BranchStart, max.Y),
+            FoliageKind.Caps when skeleton.Cups.Count > 0 => (skeleton.Cups.Min(c => c.Outside(1, 0).Y), max.Y),
             _ => (0, max.Y),
         };
     }
@@ -69,9 +70,11 @@ internal sealed class Voxelizer
         var plain = stems.Except(bearing).ToList();
         int steps = r.Current > 0 && budget >= 60 ? 3 : 1, most = Math.Max(1, r.StemCount / 2);
         float share = bearing.Count / (float)stems.Count;
-        int kept = Math.Clamp((int)(budget / (10 * steps + 12 * share)), 1, most);
+        bool curled = r.TipCurl > 0 && steps == 1 && !tops && budget >= 60; // a block that leans over at the top
+        int each = curled ? 22 : 10 * steps;
+        int kept = Math.Clamp((int)(budget / (each + 12 * share)), 1, most);
         int withTop = tops ? Math.Clamp((int)MathF.Round(kept * share), 1, bearing.Count) : 0;
-        while (kept > withTop && kept * 10 * steps + withTop * 12 > budget) kept--;
+        while (kept > withTop && kept * each + withTop * 12 > budget) kept--;
         var chosen = bearing.Where((_, i) => Placement.Keep(i, withTop, bearing.Count)).Concat(plain.Where((_, i) => Placement.Keep(i, Math.Min(kept - withTop, plain.Count), plain.Count)));
         float half = MathF.Min(r.StemRadius * 0.9f * MathF.Sqrt(r.StemCount / (float)kept), r.Height * 0.25f);
         Vector3 low = Geo.Color(r.FoliageColor), high = Geo.Color(r.FoliageTopColor);
@@ -81,6 +84,15 @@ internal sealed class Voxelizer
         {
             var at = stem.PointAt(0.45f); // leaning blades become spread-out ones
             float height = stem.Points.Max(p => p.Y), shade = 0.55f + 0.45f * height / r.Height, from = 0;
+            if (curled)
+            {
+                float bend = height - half * 2.4f;
+                var over = stem.PointAt(0.75f) - stem.PointAt(0.3f);
+                var tip = at + (MathF.Abs(over.X) > MathF.Abs(over.Z) ? new Vector3(MathF.Sign(over.X), 0, 0) : new Vector3(0, 0, MathF.Sign(over.Z))) * (half * 1.4f);
+                Box(mesh, new Vector3(at.X - half, 0, at.Z - half), new Vector3(at.X + half, bend, at.Z + half), Vector3.Lerp(low, high, shade * shade * 0.7f), bottom: false, uv: Glow(0));
+                Box(mesh, new Vector3(tip.X - half, bend, tip.Z - half), new Vector3(tip.X + half, height, tip.Z + half), high * shade, uv: Glow(0.7f * r.GlowTips));
+                continue;
+            }
             for (int i = 1; i <= steps; i++)
             {
                 if (steps > 1)
@@ -90,14 +102,16 @@ internal sealed class Voxelizer
                     at = i == 1 ? next : at + Vector3.Clamp(next - at, new Vector3(-1.5f * half), new Vector3(1.5f * half));
                 }
                 float to = i == steps ? height : stem.PointAt(i / (float)steps).Y;
-                Box(mesh, new Vector3(at.X - half, from, at.Z - half), new Vector3(at.X + half, to, at.Z + half), Vector3.Lerp(low, high, shade * shade * (0.5f + 0.5f * i / steps)), bottom: false);
+                Box(mesh, new Vector3(at.X - half, from, at.Z - half), new Vector3(at.X + half, to, at.Z + half), Vector3.Lerp(low, high, shade * shade * (0.5f + 0.5f * i / steps)), bottom: false, uv: Glow(i == steps ? 0.35f * r.GlowTips : 0));
                 from = to;
             }
             if (n++ >= withTop) continue;
             float wide = MathF.Max((ears ? r.FruitSize : r.FlowerSize * 0.7f) / 2, half * 1.5f), tall = ears ? r.FruitSize * r.FruitLength : r.FlowerSize * 0.45f;
-            Box(mesh, new Vector3(at.X - wide, height, at.Z - wide), new Vector3(at.X + wide, height + tall, at.Z + wide), Geo.Color(ears ? r.FruitColor : r.FlowerColor) * shade);
+            Box(mesh, new Vector3(at.X - wide, height, at.Z - wide), new Vector3(at.X + wide, height + tall, at.Z + wide), Geo.Color(ears ? r.FruitColor : r.FlowerColor) * shade, uv: Glow(ears ? r.GlowFruit : 0));
         }
         return mesh.Build(null, false, false, linearWind: true);
+
+        Vector2 Glow(float amount) => r.Glow > 0 ? GlowTexture.Uv(amount) : Vector2.Zero;
     }
 
     private static (Vector3, Vector3) Bounds(PlantRecipe r, Skeleton skeleton)
@@ -108,6 +122,8 @@ internal sealed class Voxelizer
             foreach (var p in s.Points) Include(p, r.StemRadius + (r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine ? r.LeafSize : 0) + r.FlowerSize / 2);
         if (r.Foliage == FoliageKind.Pads) foreach (var pad in PadPlacement.Floating(r).Concat(PadPlacement.Raised(r, skeleton.Stems))) Include(pad.Center, pad.Radius);
         foreach (var c in skeleton.Clumps) Include(c.Center, c.Radius * MathF.Max(1, c.Flatten));
+        foreach (var c in skeleton.Cups) Include(c.Middle, c.Reach);
+        if (r.Foliage == FoliageKind.Pitchers && r.LeafCount > 0) Include(Vector3.Zero, r.LeafSize);
         if (r.Foliage == FoliageKind.Tiers)
             foreach (var t in Placement.Tiers(r, skeleton, r.ClumpCount)) { Include(t.Base, t.Radius); Include(t.Apex, 0); }
         foreach (var f in FruitPlacement.Spots(r, skeleton, skeleton.Stems)) { Include(f.Start, f.Width / 2); if (f.Shown >= 1) Include(f.Start + f.Axis * f.Length, f.Width / 2); }
@@ -152,21 +168,14 @@ internal sealed class Voxelizer
                 if (_r.Foliage == FoliageKind.Clumps && radius * 4 < _cell && stem.PointAt(t).Y > _foliageBottom + _cell) break;
                 Ball(stem.PointAt(t), new Vector3(radius), ribbon ? Leaf : _r.StemTopColor != "" && (stem.Level > 0 || stem.Level == 0 && t > 0.42f) ? WoodTop : Wood);
             }
+            if (_r.Glow > 0 && _r.GlowTips > 0 && PlantParameters.HasCurls(_r) && stem.Level == _r.BranchLevels)
+                for (float t = 0.75f; t <= 1; t += 0.05f) Set(stem.PointAt(t), Tip);
             if (stem.Level != _r.BranchLevels) continue;
             if (_r.Foliage == FoliageKind.Fronds)
             {
                 // Fewer, or they close up into a ball.
                 int count = Math.Clamp(_r.LeafCount / 2, 3, _skeleton.Stems.Count > 4 ? 6 : 11);
-                foreach (var (points, _, _) in Placement.Fronds(_r, stem, count))
-                {
-                    int fine = Math.Max((int)(_r.LeafSize / _cell * 2), 1);
-                    for (int i = 0; i <= fine; i++)
-                    {
-                        float at = i / (float)fine * (points.Length - 1);
-                        int k = Math.Min((int)at, points.Length - 2);
-                        Set(Vector3.Lerp(points[k], points[k + 1], at - k), Leaf);
-                    }
-                }
+                FillFronds(stem, count);
             }
             if (_r.Foliage == FoliageKind.Leaves)
                 foreach (var leaf in Placement.Leaves(_r, stem, ribbon ? _r.LeafCount : Math.Min(_r.LeafCount, 2)))
@@ -184,6 +193,93 @@ internal sealed class Voxelizer
             }
         }
         if (PlantParameters.HasFruit(_r)) FillFruit();
+        foreach (var cup in _skeleton.Cups.Where((_, i) => Placement.Keep(i, Math.Max(_kept * _skeleton.Cups.Count / _r.StemCount, 1), _skeleton.Cups.Count))) if (cup.Open) FillPitcher(cup); else FillCap(cup);
+        if (_r.Foliage == FoliageKind.Pitchers) FillFronds(Placement.Ground(_r), Math.Min(_r.LeafCount, 7));
+    }
+
+    private void FillFronds(Stem stem, int count)
+    {
+        foreach (var (points, _, _) in Placement.Fronds(_r, stem, count))
+        {
+            int fine = Math.Max((int)(_r.LeafSize / _cell * 2), 1);
+            for (int i = 0; i <= fine; i++)
+            {
+                float at = i / (float)fine * (points.Length - 1);
+                int k = Math.Min((int)at, points.Length - 2);
+                Set(Vector3.Lerp(points[k], points[k + 1], at - k), i == fine && _r.GlowTips > 0 && _r.Glow > 0 && _cell < _r.LeafSize * 0.12f ? Tip : Leaf);
+            }
+        }
+    }
+
+    /// <summary>Slabs from the rim up, with one of gills below them.</summary>
+    private void FillCap(Cup cup)
+    {
+        Vector3 rim = cup.Outside(1, 0), top = cup.Outside(0, 0);
+        float height = MathF.Max(top.Y - rim.Y, _cell);
+        var center = cup.Base with { Y = rim.Y };
+        bool coarse = _cell > cup.Radius * 0.2f; // strands would look like more trunks
+        foreach (var (start, _, length, _) in cup.Strands(coarse ? 0 : Math.Min((int)(_r.StrandCount * cup.Size), 9), _r.StrandLength))
+        {
+            int blocks = (int)(length / _cell);
+            for (int i = 0; i <= blocks; i++) Set(start - Vector3.UnitY * (i * _cell), i == blocks && blocks > 0 ? Tip : Leaf);
+        }
+        for (float y = 0; y < height; y += _cell * 0.5f)
+        {
+            // Two layers at full width: the lower one is the rim, and it must not stick out as a ledge.
+            float t = MathF.Max(y - _cell, 0) / height, radius = cup.Radius * MathF.Sqrt(MathF.Max(1 - t * t, 0));
+            Ball(center + Vector3.UnitY * y, new Vector3(radius, 0, radius), Leaf);
+        }
+        float under = cup.Radius - (_r.Glow > 0 && _r.GlowTips > 0 ? 0 : _cell * 1.2f); // a glowing rim shows from the side
+        if (under > _cell) Ball(center, new Vector3(under, 0, under), Inside);
+        FillSpots(cup);
+    }
+
+    private void FillPitcher(Cup cup)
+    {
+        Vector3 mouth = default;
+        for (float y = 0; y <= cup.Height; y += _cell * 0.5f)
+        {
+            float t = y / cup.Height, radius = cup.Radius * Cup.WallRadius(t);
+            mouth = (cup.Wall(t, 0, 0) + cup.Wall(t, MathF.PI, 0)) / 2;
+            Ball(mouth, new Vector3(radius, 0, radius), Leaf);
+        }
+        FillSpots(cup);
+        float lip = cup.Radius * 0.85f, throat = MathF.Max(lip - _cell * 1.1f, 0);
+        Ball(mouth, new Vector3(lip, 0, lip), Petal);
+        if (throat > _cell * 0.4f)
+        {
+            // A hole one block deep: more could not be seen anyway.
+            Ball(mouth, new Vector3(throat, 0, throat), Empty);
+            Ball(mouth - Vector3.UnitY * _cell, new Vector3(throat, 0, throat), Inside);
+        }
+        else Set(mouth, Inside);
+        int steps = Math.Max((int)(cup.Radius * 2 / _cell * 2), 1);
+        for (int i = 0; i <= steps; i++)
+        {
+            float u = i / (float)steps;
+            Vector3 left = cup.Lid(u, -1), right = cup.Lid(u, 1);
+            int across = Math.Max((int)(Vector3.Distance(left, right) / _cell * 1.5f), 1);
+            for (int k = 0; k <= across; k++) Set(Vector3.Lerp(left, right, k / (float)across), i == steps ? Tip : Leaf);
+        }
+    }
+
+    /// <summary>Blocks of the surface in another colour. They can't merge with it, so only a few.</summary>
+    private void FillSpots(Cup cup)
+    {
+        if (_cell > cup.Radius * 0.34f) return;
+        foreach (var (t, angle, _) in cup.Spots(Math.Min((int)(_r.SpotCount * cup.Size), 9)))
+        {
+            // The outermost block there: from outside straight in.
+            var normal = cup.OutsideNormal(t, angle);
+            var from = cup.Outside(t, angle);
+            for (float d = 1.5f; d > -2; d -= 0.5f)
+            {
+                var (x, y, z) = Index(from + normal * (d * _cell));
+                if (Get(x, y, z) is not (>= Leaf and < Leaf + Bands)) continue;
+                Set(x, y, z, Spot);
+                break;
+            }
+        }
     }
 
     private void FillFruit()
@@ -315,22 +411,22 @@ internal sealed class Voxelizer
         Vector3 a = default, du = default, dv = default, normal = default;
         a[axis] = slice + (side > 0 ? 1 : 0); a[u] = i; a[v] = j;
         du[u] = w; dv[v] = h; normal[axis] = side;
-        AddQuad(mesh, (origin + a) * _cell, du * _cell, dv * _cell, normal, ColorOf(material));
+        AddQuad(mesh, (origin + a) * _cell, du * _cell, dv * _cell, normal, ColorOf(material), UvOf(material));
     }
 
     /// <summary>du × dv points along the positive axis.</summary>
-    private static void AddQuad(MeshBuilder mesh, Vector3 a, Vector3 du, Vector3 dv, Vector3 normal, Vector3 color)
+    private static void AddQuad(MeshBuilder mesh, Vector3 a, Vector3 du, Vector3 dv, Vector3 normal, Vector3 color, Vector2 uv = default)
     {
-        int first = mesh.Add(a, normal, color, Vector2.Zero);
-        mesh.Add(a + du, normal, color, Vector2.Zero);
-        mesh.Add(a + du + dv, normal, color, Vector2.Zero);
-        mesh.Add(a + dv, normal, color, Vector2.Zero);
+        int first = mesh.Add(a, normal, color, uv);
+        mesh.Add(a + du, normal, color, uv);
+        mesh.Add(a + du + dv, normal, color, uv);
+        mesh.Add(a + dv, normal, color, uv);
         bool positive = normal.X + normal.Y + normal.Z > 0;
         mesh.Triangle(first, first + (positive ? 1 : 2), first + (positive ? 2 : 1));
         mesh.Triangle(first, first + (positive ? 2 : 3), first + (positive ? 3 : 2));
     }
 
-    private static void Box(MeshBuilder mesh, Vector3 min, Vector3 max, Vector3 color, bool bottom = true)
+    private static void Box(MeshBuilder mesh, Vector3 min, Vector3 max, Vector3 color, bool bottom = true, Vector2 uv = default)
     {
         var size = max - min;
         for (int axis = 0; axis < 3; axis++)
@@ -341,12 +437,29 @@ internal sealed class Voxelizer
                 int u = (axis + 1) % 3, v = (axis + 2) % 3;
                 if (side > 0) a[axis] = max[axis];
                 du[u] = size[u]; dv[v] = size[v]; normal[axis] = side;
-                AddQuad(mesh, a, du, dv, normal, color);
+                AddQuad(mesh, a, du, dv, normal, color, uv);
             }
     }
 
+    /// <summary>How much this material glows.</summary>
+    private Vector2 UvOf(byte material) => _r.Glow <= 0 ? Vector2.Zero : GlowTexture.Uv(material switch
+    {
+        // A rim of larger blocks has more surface: dimmer, so it gives off as much light.
+        Inside => _r.GlowInside * (_r.Foliage == FoliageKind.Caps ? Math.Clamp(0.12f * _r.ClumpSize / _cell, 0.3f, 1) : 1),
+        Spot => _r.GlowSpots,
+        Tip => _r.GlowTips * (PlantParameters.HasCurls(_r) ? Dim(_r.StemRadius * 2) : 1),
+        Fruit => _r.GlowFruit * Dim(_r.FruitSize),
+        _ => 0,
+    });
+
+    /// <summary>The same for parts that become larger when they turn into blocks.</summary>
+    private float Dim(float size) => Math.Clamp(0.6f * size / _cell, 0.25f, 0.6f);
+
     private Vector3 ColorOf(byte material) => material switch
     {
+        Inside => Vector3.Lerp(Geo.Color(_r.HeartColor), Geo.Color(_r.GlowColor), _r.Glow > 0 ? 0.35f * _r.GlowInside : 0),
+        Spot => Geo.Color(_r.FlowerColor),
+        Tip => Vector3.Lerp(Geo.Color(_r.FoliageTopColor), Geo.Color(_r.GlowColor), _r.Glow > 0 ? 0.5f * _r.GlowTips : 0),
         Wood => Geo.Color(_r.StemColor),
         WoodTop => Geo.Color(_r.StemTopColor),
         Petal => Geo.Color(_r.FlowerColor),

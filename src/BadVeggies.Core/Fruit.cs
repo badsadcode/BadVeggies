@@ -2,8 +2,8 @@ using System.Numerics;
 
 namespace BadVeggies.Core;
 
-/// <summary>Outline from the stalk to the far end. Cluster: many small round ones packed into a cone.</summary>
-public enum FruitShape { Round, Drop, Cone, Long, Cluster }
+/// <summary>Outline from the stalk to the far end. Cluster: many small round ones packed into a cone. Crystal: a sharp-edged shard that points outwards.</summary>
+public enum FruitShape { Round, Drop, Cone, Long, Cluster, Crystal }
 /// <summary>
 /// Crown: scattered over the foliage. Stem: along every stem. Tip: one on every stem's end, like an ear of wheat.
 /// Ground: lying around the plant. Root: one under every stem, partly out of the soil.
@@ -37,10 +37,18 @@ internal static class FruitPlacement
                     ulong key = Rng.Key(r.Seed, 910_000 + i);
                     var rng = new Rng(key);
                     var clump = crown[i % crown.Count];
-                    float y = rng.Range(-0.75f, 0.6f), ring = MathF.Sqrt(1 - y * y), a = i * 2.39996323f;
+                    bool shard = r.FruitShape == FruitShape.Crystal;
+                    float y = shard ? rng.Range(-0.15f, 0.97f) : rng.Range(-0.75f, 0.6f), ring = MathF.Sqrt(1 - y * y), a = i * 2.39996323f;
                     var outward = new Vector3(ring * MathF.Cos(a), y, ring * MathF.Sin(a));
                     var at = clump.Center + outward * new Vector3(1, clump.Flatten * (y < 0 ? 0.75f : 1), 1) * clump.Radius * (r.Style == PlantStyle.Realistic ? 0.84f : 0.98f); // its leaves are looser
                     if (at.Y < r.FruitSize || crown.Any(c => c.Key != clump.Key && c.Depth(at) < 0.95f)) continue;
+                    if (shard)
+                    {
+                        // Straight out, with its foot well inside: the body's surface is uneven.
+                        var axis = Vector3.Normalize(outward + Vector3.UnitY * 0.25f + new Vector3(rng.Signed(), rng.Signed(), rng.Signed()) * 0.2f);
+                        Add(at - axis * (r.FruitSize * 0.7f), axis, key, 1);
+                        continue;
+                    }
                     Add(at, Hang(outward, rng), key, 1);
                 }
                 break;
@@ -58,7 +66,7 @@ internal static class FruitPlacement
                         var (n, b) = Geo.Frame(stem.DirectionAt(t));
                         var outward = n * MathF.Cos(a) + b * MathF.Sin(a);
                         if (r.Vine != VineForm.None) outward = Vine.Outward(r, stem.PointAt(t), key);
-                        Add(stem.PointAt(t) + outward * (stem.RadiusAt(t) + (r.Vine == VineForm.None ? 0 : r.LeafSize * (r.Vine == VineForm.Water ? 0.12f : 0.42f))), Hang(outward, rng), key, 1);
+                        Add(stem.PointAt(t) + outward * (stem.RadiusAt(t) + (r.Vine == VineForm.None ? 0 : r.LeafSize * (r.Vine is VineForm.Water or VineForm.Ground ? 0.12f : 0.42f))), Hang(outward, rng), key, 1);
                     }
                 break;
             case FruitPlace.Tip:
@@ -118,6 +126,7 @@ internal static class FruitPlacement
     {
         FruitShape.Round => MathF.Sqrt(MathF.Max(1 - (2 * t - 1) * (2 * t - 1), 0)),
         FruitShape.Drop => MathF.Pow(MathF.Max(MathF.Sin(MathF.PI * MathF.Pow(t, 1.7f)), 0), 0.75f),
+        FruitShape.Crystal => t < 0.62f ? 0.72f + 0.28f * t / 0.62f : MathF.Max((1 - t) / 0.38f, 0),
         FruitShape.Long => MathF.Sqrt(MathF.Max(1 - MathF.Pow(MathF.Abs(2 * t - 1), 3.5f), 0)) * (1 - 0.15f * t),
         _ => t < 0.12f ? MathF.Sqrt(MathF.Max(1 - (1 - t / 0.12f) * (1 - t / 0.12f), 0)) : MathF.Pow(MathF.Max((1 - t) / 0.88f, 0), 0.75f),
     };

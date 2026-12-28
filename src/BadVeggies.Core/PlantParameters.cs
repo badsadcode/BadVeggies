@@ -23,10 +23,19 @@ public static class PlantParameters
     public static bool HasFruit(PlantRecipe r) => r.FruitSize > 0 && !IsBare(r);
     public static bool HasFlowers(PlantRecipe r) => r.FlowerSize > 0 && CanFlower(r);
     private static bool CanFlower(PlantRecipe r) => r.Foliage is FoliageKind.Leaves or FoliageKind.None or FoliageKind.Pads;
+    /// <summary>Mushroom caps or pitchers.</summary>
+    public static bool HasCups(PlantRecipe r) => r.Foliage is FoliageKind.Caps or FoliageKind.Pitchers;
+    /// <summary>Whether <see cref="PlantRecipe.GlowTips"/> has anything to light up.</summary>
+    private static bool HasTips(PlantRecipe r) => r.Vine == VineForm.None && (r.StemForm == StemForm.Ribbon || r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds || HasCurls(r)) || HasCups(r);
+    /// <summary>Whether the ends of bare stems roll up, and can glow.</summary>
+    public static bool HasCurls(PlantRecipe r) => r.TipCurl > 0 && IsBare(r) && r.Snap == 0;
+    public static bool Glows(PlantRecipe r) => r.Glow > 0 && (r.GlowTips > 0 && HasTips(r) || r.GlowInside > 0 && HasCups(r) || r.GlowSpots > 0 && HasSpots(r)
+        || r.GlowFruit > 0 && HasFruit(r) || r.GlowVeins > 0 && r.Bark == BarkKind.Veined && r.StemForm == StemForm.Tube);
+    private static bool HasSpots(PlantRecipe r) => HasCups(r) && r.SpotCount > 0;
     private static bool Stilts(PlantRecipe r) => r.StemForm == StemForm.Tube && r.StiltRoots > 0;
     private static bool Branches(PlantRecipe r) => r.BranchLevels > 0;
     private static bool Clumps(PlantRecipe r) => r.Foliage is FoliageKind.Clumps or FoliageKind.Tiers;
-    private static bool Leaves(PlantRecipe r) => r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine or FoliageKind.Pads;
+    private static bool Leaves(PlantRecipe r) => r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine or FoliageKind.Pads or FoliageKind.Pitchers;
     private static bool Cards(PlantRecipe r) => Clumps(r) && r.Style is (PlantStyle.Stylized or PlantStyle.Realistic)
         || r.Foliage == FoliageKind.Tiers && r.Style == PlantStyle.Retro;
 
@@ -58,7 +67,7 @@ public static class PlantParameters
         new("branchLength", "Crown width", "Branches", 0.05f, 1, 0.01f, r => r.BranchLength, (r, v) => r.BranchLength = v, r => Branches(r) || r.Foliage == FoliageKind.Tiers),
 
         new("clumps", "Clumps", "Foliage", 1, 40, 1, r => r.ClumpCount, (r, v) => r.ClumpCount = (int)v, Clumps),
-        new("clumpSize", "Clump size", "Foliage", 0.05f, 8, 0.01f, r => r.ClumpSize, (r, v) => r.ClumpSize = v, r => r.Foliage is FoliageKind.Clumps or FoliageKind.Bodies),
+        new("clumpSize", "Clump size", "Foliage", 0.05f, 8, 0.01f, r => r.ClumpSize, (r, v) => r.ClumpSize = v, r => r.Foliage is FoliageKind.Clumps or FoliageKind.Bodies || HasCups(r)),
         new("flatten", "Clump height", "Foliage", 0.05f, 1.5f, 0.01f, r => r.ClumpFlatten, (r, v) => r.ClumpFlatten = v, r => Clumps(r) || r.Foliage == FoliageKind.Bodies),
         new("density", "Leaf density", "Foliage", 0.05f, 1, 0.01f, r => r.Density, (r, v) => r.Density = v, Cards),
         new("leafSize", "Leaf size", "Foliage", 0.01f, 6, 0.01f, r => r.LeafSize, (r, v) => r.LeafSize = v, r => Cards(r) || Leaves(r)),
@@ -77,8 +86,8 @@ public static class PlantParameters
         new("stiltHeight", "Root height", "Roots", 0.02f, 0.6f, 0.01f, r => r.StiltHeight, (r, v) => r.StiltHeight = v, Stilts),
         new("stiltSpread", "Root spread", "Roots", 0.02f, 0.6f, 0.01f, r => r.StiltSpread, (r, v) => r.StiltSpread = v, Stilts),
         new("weep", "Weep", "Foliage", 0, 3, 0.01f, r => r.Weep, (r, v) => r.Weep = v, r => r.Foliage == FoliageKind.Clumps),
-        new("frondWidth", "Frond width", "Foliage", 0.02f, 0.8f, 0.01f, r => r.FrondWidth, (r, v) => r.FrondWidth = v, r => r.Foliage == FoliageKind.Fronds || r.Vine == VineForm.Water),
-        new("frondDroop", "Frond droop", "Foliage", 0, 2, 0.01f, r => r.FrondDroop, (r, v) => r.FrondDroop = v, r => r.Foliage == FoliageKind.Fronds),
+        new("frondWidth", "Frond width", "Foliage", 0.02f, 0.8f, 0.01f, r => r.FrondWidth, (r, v) => r.FrondWidth = v, r => r.Foliage is FoliageKind.Fronds or FoliageKind.Pitchers || r.Vine == VineForm.Water),
+        new("frondDroop", "Frond droop", "Foliage", 0, 2, 0.01f, r => r.FrondDroop, (r, v) => r.FrondDroop = v, r => r.Foliage is FoliageKind.Fronds or FoliageKind.Pitchers),
         new("vineRadius", "Pillar radius", "Shape", 0.03f, 3, 0.01f, r => r.VineRadius, (r, v) => r.VineRadius = v, r => r.Vine == VineForm.Pole),
         new("heart", "Flower heart", "Flowers", 0.1f, 0.8f, 0.01f, r => r.HeartSize, (r, v) => r.HeartSize = v, HasFlowers),
         new("flowerTilt", "Flower tilt", "Flowers", 0, 1, 0.01f, r => r.FlowerTilt, (r, v) => r.FlowerTilt = v, HasFlowers),
@@ -95,6 +104,21 @@ public static class PlantParameters
         new("planar", "Flat fan", "Branches", 0, 1, 0.01f, r => r.Planar, (r, v) => r.Planar = v, Branches),
         new("flowerCup", "Flower cup", "Flowers", 0, 1, 0.01f, r => r.FlowerCup, (r, v) => r.FlowerCup = v, HasFlowers),
         new("blooms", "Blooming stems", "Flowers", 0, 80, 1, r => r.BloomCount, (r, v) => r.BloomCount = (int)v, r => r.StemCount > 1 && (HasFlowers(r) || HasFruit(r) && r.FruitPlace == FruitPlace.Tip)),
+        new("cupHeight", "Cup height", "Cups", 0.1f, 6, 0.05f, r => r.CupHeight, (r, v) => r.CupHeight = v, HasCups),
+        new("rimCurl", "Rim curl", "Cups", -1, 1, 0.01f, r => r.RimCurl, (r, v) => r.RimCurl = v, HasCups),
+        new("spots", "Spots", "Cups", 0, 60, 1, r => r.SpotCount, (r, v) => r.SpotCount = (int)v, HasCups),
+        new("strands", "Strands", "Cups", 0, 60, 1, r => r.StrandCount, (r, v) => r.StrandCount = (int)v, r => r.Foliage == FoliageKind.Caps),
+        new("strandLength", "Strand length", "Cups", 0.05f, 3, 0.01f, r => r.StrandLength, (r, v) => r.StrandLength = v, r => r.Foliage == FoliageKind.Caps && r.StrandCount > 0),
+        new("teeth", "Teeth", "Cups", 0, 40, 1, r => r.ToothCount, (r, v) => r.ToothCount = (int)v, r => r.Foliage == FoliageKind.Pitchers),
+        new("glow", "Strength", "Glow", 0, 4, 0.05f, r => r.Glow, (r, v) => r.Glow = v, r => !IsBare(r) || r.Bark == BarkKind.Veined),
+        new("glowTips", "Tips", "Glow", 0, 1, 0.01f, r => r.GlowTips, (r, v) => r.GlowTips = v, r => r.Glow > 0 && HasTips(r)),
+        new("glowInside", "Inside", "Glow", 0, 1, 0.01f, r => r.GlowInside, (r, v) => r.GlowInside = v, r => r.Glow > 0 && HasCups(r)),
+        new("glowSpots", "Spots", "Glow", 0, 1, 0.01f, r => r.GlowSpots, (r, v) => r.GlowSpots = v, r => r.Glow > 0 && HasSpots(r)),
+        new("glowFruit", "Fruit", "Glow", 0, 1, 0.01f, r => r.GlowFruit, (r, v) => r.GlowFruit = v, r => r.Glow > 0 && HasFruit(r)),
+        new("glowVeins", "Veins", "Glow", 0, 1, 0.01f, r => r.GlowVeins, (r, v) => r.GlowVeins = v, r => r.Glow > 0 && r.Bark == BarkKind.Veined && r.StemForm == StemForm.Tube),
+        new("coil", "Corkscrew", "Shape", 0, 0.4f, 0.01f, r => r.Coil, (r, v) => r.Coil = v, OwnStem),
+        new("coilTurns", "Corkscrew turns", "Shape", 0.25f, 5, 0.05f, r => r.CoilTurns, (r, v) => r.CoilTurns = v, r => OwnStem(r) && r.Coil > 0),
+        new("tipCurl", "Curled tips", "Shape", 0, 2.5f, 0.05f, r => r.TipCurl, (r, v) => r.TipCurl = v, OwnStem),
     ];
 
     /// <summary>

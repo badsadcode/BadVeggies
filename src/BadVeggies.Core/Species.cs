@@ -23,6 +23,7 @@ public static partial class Species
         ("Australia", Australia()),
         ("Swamps and coasts", Wetlands()),
         ("Dead wood", DeadWood()),
+        ("Alien", Alien()),
     ];
 
     public static IReadOnlyList<PlantRecipe> All { get; } = Regions.SelectMany(r => r.Plants).ToList();

@@ -15,7 +15,7 @@ public static class LeafTexture
     private static readonly ConcurrentDictionary<(Motif, bool), Image> Cache = new();
 
     /// <summary>What the left half shows.</summary>
-    public enum Motif { Round, Pointed, Needle, Blades, Frond, Bough, Lobed, Palmate, Compound, Mat, Pad }
+    public enum Motif { Round, Pointed, Needle, Blades, Frond, Bough, Lobed, Palmate, Compound, Mat, Pad, Gills }
 
     /// <summary>Only the realistic style tells all leaf shapes apart; the others use the nearest simple one.</summary>
     public static Motif Of(LeafShape shape, bool realistic) => shape switch

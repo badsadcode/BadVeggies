@@ -39,21 +39,28 @@ public static class GlbReader
         var indices = new int[indexCount];
         for (int i = 0; i < indexCount; i++) indices[i] = wide ? BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(index + i * 4)) : U16(index + i * 2);
 
-        Image? texture = null, relief = null;
+        Image? texture = null, relief = null, light = null;
+        float glow = 1;
+        var material = root.GetProperty("materials")[0];
         if (root.TryGetProperty("images", out var images))
         {
             bool pixelated = root.GetProperty("samplers")[0].GetProperty("magFilter").GetInt32() == 9728;
-            texture = Picture(0);
-            if (images.GetArrayLength() > 1) relief = Picture(1);
+            texture = Picture(material.GetProperty("pbrMetallicRoughness"), "baseColorTexture");
+            relief = Picture(material, "normalTexture");
+            light = Picture(material, "emissiveTexture");
+            if (light != null) glow = material.GetProperty("emissiveFactor")[0].GetSingle();
+            if (material.TryGetProperty("extensions", out var more)) glow *= more.GetProperty("KHR_materials_emissive_strength").GetProperty("emissiveStrength").GetSingle();
 
-            Image Picture(int i)
+            Image? Picture(JsonElement owner, string name)
             {
+                if (!owner.TryGetProperty(name, out var used)) return null;
+                int i = used.GetProperty("index").GetInt32();
                 var view = root.GetProperty("bufferViews")[images[i].GetProperty("bufferView").GetInt32()];
                 return DecodePng(glb.AsSpan(bin + view.GetProperty("byteOffset").GetInt32(), view.GetProperty("byteLength").GetInt32()), pixelated);
             }
         }
         float? distance = root.GetProperty("nodes")[0].TryGetProperty("extras", out var extras) && extras.TryGetProperty("maxDistance", out var d) ? d.GetSingle() : null;
-        return (new PlantMesh(vertices, indices, texture, root.GetProperty("materials")[0].GetProperty("doubleSided").GetBoolean(), relief), distance);
+        return (new PlantMesh(vertices, indices, texture, material.GetProperty("doubleSided").GetBoolean(), relief, light, glow), distance);
 
         (int Offset, int Count) Accessor(int i)
         {

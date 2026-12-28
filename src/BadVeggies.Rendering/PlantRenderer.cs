@@ -12,9 +12,10 @@ public readonly record struct FrameStats(long Triangles, int DrawCalls, int Visi
 /// <param name="Lod">Level to show for a single plant, or <see cref="NoPlants"/>.</param>
 /// <param name="Forest">Number of copies; 0 shows one plant.</param>
 /// <param name="Clearing">Leaves out plants closer to the camera than this, in metres.</param>
+/// <param name="Night">Moonlight, to see what glows.</param>
 /// <param name="Spacing">Metres between copies; 0 derives it from the plant's width.</param>
 public readonly record struct Scene(int Framebuffer, int Width, int Height, Vector3 Eye, Vector3 Target, float Distance,
-    ViewMode Mode, int Lod, int Forest, float Time, bool Wind, float Spacing = 0, float Clearing = 0)
+    ViewMode Mode, int Lod, int Forest, float Time, bool Wind, float Spacing = 0, float Clearing = 0, bool Night = false)
 {
     public const int NoPlants = -1;
 }
@@ -27,7 +28,7 @@ public sealed unsafe class PlantRenderer : IDisposable
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Instance(Vector3 Position, float Scale, float Yaw);
 
-    private sealed record GpuLod(uint Vao, uint LineVao, uint Vertices, uint Indices, uint Lines, uint Texture, uint NormalMap, int Count, int LineCount, bool DoubleSided, float MaxDistance);
+    private sealed record GpuLod(uint Vao, uint LineVao, uint Vertices, uint Indices, uint Lines, uint Texture, uint NormalMap, uint GlowMap, float Glow, int Count, int LineCount, bool DoubleSided, float MaxDistance);
 
     private readonly GL _gl;
     private readonly uint _plantProgram, _groundProgram, _skyProgram, _resolveProgram, _emptyVao, _instances;
@@ -73,7 +74,8 @@ public sealed unsafe class PlantRenderer : IDisposable
         uint indices = Buffer<int>(BufferTargetARB.ArrayBuffer, mesh.Indices);
         uint lineIndices = Buffer<int>(BufferTargetARB.ArrayBuffer, lines);
         return new GpuLod(Vao(vertices, indices), Vao(vertices, lineIndices), vertices, indices, lineIndices,
-            mesh.Texture is { } t ? Texture(t) : 0, mesh.NormalMap is { } m ? Texture(m, InternalFormat.Rgba8) : 0, mesh.Indices.Length, lines.Length, mesh.DoubleSided, lod.MaxDistance);
+            mesh.Texture is { } t ? Texture(t) : 0, mesh.NormalMap is { } m ? Texture(m, InternalFormat.Rgba8) : 0,
+            mesh.GlowMap is { } g ? Texture(g) : 0, mesh.GlowMap is null ? 0 : mesh.Glow, mesh.Indices.Length, lines.Length, mesh.DoubleSided, lod.MaxDistance);
     }
 
     private uint Vao(uint vertices, uint indices)
@@ -141,11 +143,13 @@ public sealed unsafe class PlantRenderer : IDisposable
             _gl.Disable(EnableCap.CullFace);
             _gl.Disable(EnableCap.DepthTest);
             _gl.UseProgram(_skyProgram);
+            _gl.Uniform1(At(_skyProgram, "uNight"), s.Night ? 1 : 0);
             _gl.BindVertexArray(_emptyVao);
             _gl.DrawArrays(PrimitiveType.Triangles, 0, 3);
             _gl.Enable(EnableCap.DepthTest);
             _gl.DepthFunc(DepthFunction.Lequal);
             _gl.UseProgram(_groundProgram);
+            _gl.Uniform1(At(_groundProgram, "uNight"), s.Night ? 1 : 0);
             Set(_groundProgram, "uViewProjection", viewProjection);
             Set(_groundProgram, "uEye", s.Eye);
             _gl.Uniform1(At(_groundProgram, "uSize"), s.Distance * 25 + 20);
@@ -164,6 +168,8 @@ public sealed unsafe class PlantRenderer : IDisposable
         _gl.Uniform1(At(_plantProgram, "uMode"), (int)s.Mode);
         _gl.Uniform1(At(_plantProgram, "uTexture"), 0);
         _gl.Uniform1(At(_plantProgram, "uNormalMap"), 1);
+        _gl.Uniform1(At(_plantProgram, "uGlowMap"), 2);
+        _gl.Uniform1(At(_plantProgram, "uNight"), s.Night ? 1 : 0);
         _gl.ActiveTexture(TextureUnit.Texture0);
         if (overdraw)
         {
@@ -223,6 +229,9 @@ public sealed unsafe class PlantRenderer : IDisposable
             _gl.Uniform1(At(_plantProgram, "uRelief"), lod.NormalMap != 0 ? 1 : 0);
             _gl.ActiveTexture(TextureUnit.Texture1);
             _gl.BindTexture(TextureTarget.Texture2D, lod.NormalMap);
+            _gl.Uniform1(At(_plantProgram, "uGlow"), lod.Glow);
+            _gl.ActiveTexture(TextureUnit.Texture2);
+            _gl.BindTexture(TextureTarget.Texture2D, lod.GlowMap);
             _gl.ActiveTexture(TextureUnit.Texture0);
             _gl.BindTexture(TextureTarget.Texture2D, lod.Texture);
             bool wire = mode == ViewMode.Wireframe;
@@ -339,6 +348,7 @@ public sealed unsafe class PlantRenderer : IDisposable
             _gl.DeleteBuffer(l.Vertices); _gl.DeleteBuffer(l.Indices); _gl.DeleteBuffer(l.Lines);
             if (l.Texture != 0) _gl.DeleteTexture(l.Texture);
             if (l.NormalMap != 0) _gl.DeleteTexture(l.NormalMap);
+            if (l.GlowMap != 0) _gl.DeleteTexture(l.GlowMap);
         }
         _lods.Clear();
     }

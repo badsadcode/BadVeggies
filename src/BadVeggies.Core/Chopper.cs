@@ -19,9 +19,9 @@ public static class Chopper
 {
     private const float ThinnestLog = 0.4f; // share of the trunk's radius above the root flare; the rest is firewood
 
-    /// <summary>Only upright trunks thick enough for an axe. Not grass, bushes, stumps or logs.</summary>
+    /// <summary>Only upright trunks thick enough for an axe. Not grass, bushes, tentacles, stumps or logs.</summary>
     public static bool CanChop(PlantRecipe r) => r.StemForm == StemForm.Tube && r.Height >= 1.8f && r.StemRadius >= 0.04f
-        && !(PlantParameters.IsBare(r) && (r.Fallen > 0 || r.Snap > 0.8f));
+        && !(PlantParameters.IsBare(r) && (r.Fallen > 0 || r.Snap > 0.8f || PlantParameters.HasCurls(r)));
 
     /// <summary>A comfortable height for an axe, higher on thick trunks.</summary>
     public static float CutHeight(PlantRecipe r) => MathF.Min(0.3f + 0.45f * r.StemRadius, r.Height * 0.15f);
@@ -53,7 +53,7 @@ public static class Chopper
             new("Top", top, Vector3.Zero, Quaternion.Identity, full.Bounds().Max.Y - cut, radius),
         };
         var trunks = skeleton.Stems.Where(s => s.Level == 0).ToList();
-        foreach (var trunk in trunks) AddLogs(pieces, r, trunk, cut, trunks.Count, full.Texture);
+        foreach (var trunk in trunks) AddLogs(pieces, r, trunk, cut, trunks.Count, full);
         return new ChoppedPlant(center, radius, pieces);
 
         bool IsWood(Vertex v)
@@ -72,7 +72,7 @@ public static class Chopper
     }
 
     /// <summary>The trunk is built again without its crown, because LOD0 leaves out whatever its leaves hide.</summary>
-    private static void AddLogs(List<PlantPiece> pieces, PlantRecipe r, Stem trunk, float cut, int trunks, Image? texture)
+    private static void AddLogs(List<PlantPiece> pieces, PlantRecipe r, Stem trunk, float cut, int trunks, PlantMesh full)
     {
         float from = Crossing(trunk, cut);
         if (from is <= 0 or >= 0.8f) return;
@@ -89,14 +89,15 @@ public static class Chopper
         alone.Stems.Add(trunk);
         bool blocks = r.Style == PlantStyle.Voxel;
         var rest = Mesher.Build(bare, alone, blocks ? 600 : 160);
-        rest = Slice(rest with { Texture = texture }, new Vector3(0, cut, 0), Vector3.UnitY, r, (_, _, _) => true).Above;
+        rest = Slice(rest with { Texture = full.Texture, GlowMap = full.GlowMap, Glow = full.Glow }, new Vector3(0, cut, 0), Vector3.UnitY, r, (_, _, _) => true).Above;
+        // Any other plane would go through the next turn of a corkscrew as well.
         var start = trunk.PointAt(from);
         for (int i = 1; i <= count; i++)
         {
             float t = float.Lerp(from, to, i / (float)count);
             var end = trunk.PointAt(t);
             var axis = Geo.SafeNormalize(end - start, Vector3.UnitY);
-            var (log, above) = Slice(rest, end, blocks ? Vector3.UnitY : axis, r, (_, _, _) => true);
+            var (log, above) = Slice(rest, end, blocks || r.Coil > 0 ? Vector3.UnitY : axis, r, (_, _, _) => true);
             rest = above;
             if (log.TriangleCount > 0)
             {

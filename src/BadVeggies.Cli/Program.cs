@@ -3,7 +3,7 @@ using BadVeggies.Core;
 
 // badveggies export --species oak [--style lowpoly] [--budget 1200] [--seed 7] [--variants 5] [--name oak] [--chopped yes] [--pickable yes] [--out folder]
 // badveggies export --recipe oak.veggie.json [...]
-// badveggies sheet  [--out sheet.png] [--region asia] [--species oak,wheat] [--style realistic] [--size 190]   contact sheet
+// badveggies sheet  [--out sheet.png] [--region asia] [--species oak,wheat] [--style realistic] [--size 190] [--night yes] [--levels all]   contact sheet
 try
 {
     var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -18,7 +18,7 @@ try
         case "sheet": Sheet(options); return 0;
         default:
             Console.WriteLine("Usage: badveggies export --species <name> | --recipe <file> [--style " + string.Join("|", Enum.GetNames<PlantStyle>()).ToLowerInvariant() + "] [--budget n] [--seed n] [--variants n] [--name x] [--chopped yes|no] [--pickable yes|no] [--out folder]");
-            Console.WriteLine("       badveggies sheet [--out file.png] [--region name] [--species name,name] [--style name] [--size pixels]");
+            Console.WriteLine("       badveggies sheet [--out file.png] [--region name] [--species name,name] [--style name] [--size pixels] [--night yes|no] [--levels ends|all]");
             foreach (var (region, plants) in Species.Regions) Console.WriteLine($"{region}: {string.Join(", ", plants.Select(s => s.Species))}");
             return args.Length == 0 ? 0 : 1;
     }
@@ -57,9 +57,10 @@ static void Sheet(Dictionary<string, string> o)
     if (o.TryGetValue("species", out var names)) shown = names.Split(',').Select(Species.Get).ToList();
     if (shown.Count == 0) throw new ArgumentException($"Unknown region '{region}'. Known: {string.Join(", ", Species.Regions.Select(r => r.Region))}");
     int cell = int.Parse(o.GetValueOrDefault("size", "190"));
-    int columns = styles.Length * 2; // per style: nearest and last solid level
+    bool night = o.GetValueOrDefault("night", "no") == "yes", all = o.GetValueOrDefault("levels", "ends") == "all";
+    int columns = styles.Length * (all ? 4 : 2); // per style: nearest and last solid level, or every one
     var pixels = new byte[cell * columns * cell * shown.Count * 4];
-    for (int i = 0; i < pixels.Length; i += 4) { pixels[i] = 176; pixels[i + 1] = 190; pixels[i + 2] = 196; pixels[i + 3] = 255; }
+    for (int i = 0; i < pixels.Length; i += 4) { (pixels[i], pixels[i + 1], pixels[i + 2]) = night ? ((byte)17, (byte)21, (byte)32) : ((byte)176, (byte)190, (byte)196); pixels[i + 3] = 255; }
     int row = 0;
     foreach (var species in shown)
     {
@@ -72,7 +73,8 @@ static void Sheet(Dictionary<string, string> o)
             double ms = clock.Elapsed.TotalMilliseconds;
             var shade = Rasterizer.MeasureOverdraw(plant.Lods[0].Mesh);
             Console.WriteLine($"{species.Species,-16}{style,-9} budget {recipe.TriangleBudget,5}  tris {string.Join(" / ", plant.Lods.Select(l => l.Mesh.TriangleCount)),-26} overdraw {shade.Tested:0.0}x (worst {shade.Overdraw:0.0}x)  wasted {shade.Wasted:P0}  covers {shade.Covered:P0}  {ms:0} ms");
-            foreach (var lod in new[] { plant.Lods[0], plant.Lods[Math.Max(plant.Lods.Count - 2, 0)] }) Blit(Rasterizer.Thumbnail(lod.Mesh, cell), column++ * cell, row * cell);
+            if (all) column = Array.IndexOf(styles, style) * 4;
+            foreach (var lod in all ? plant.Lods.Take(4) : [plant.Lods[0], plant.Lods[Math.Max(plant.Lods.Count - 2, 0)]]) Blit(Rasterizer.Thumbnail(lod.Mesh, cell, night: night), column++ * cell, row * cell);
         }
         row++;
     }

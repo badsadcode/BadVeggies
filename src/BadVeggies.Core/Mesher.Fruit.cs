@@ -8,6 +8,8 @@ public sealed partial class Mesher
     private int FruitBudget()
     {
         if (_r.FruitSize <= 0) return 0;
+        // Shards make the outline, the body between them can be crude.
+        if (_r.FruitShape == FruitShape.Crystal) return (int)(_budget * 0.45f);
         float share = _r.FruitPlace switch
         {
             FruitPlace.Crown => _budget < 400 ? 0.13f : 0.2f,
@@ -26,6 +28,13 @@ public sealed partial class Mesher
         // A blueberry on a bush is a few pixels wide: more than 8 triangles are never seen.
         float share = _r.FruitSize * MathF.Max(_r.FruitLength, 1) / Plant.Extent(_skeleton.Bounds(_r));
         bool cluster = _r.FruitShape == FruitShape.Cluster;
+        if (_r.FruitShape == FruitShape.Crystal)
+        {
+            int edges = Math.Clamp(budget / (3 * spots.Count), 3, _style.Chunky || _style.Pixelated ? 5 : 6), many = Math.Min(budget / (3 * edges), spots.Count);
+            float swell = MathF.Min(MathF.Sqrt(spots.Count / (float)Math.Max(many, 1)), 1.8f);
+            Each(spots.OrderByDescending(s => s.Width).Take(many), s => AddCrystal(s with { Width = s.Width * swell }, edges));
+            return;
+        }
         (int Sides, int Rings)[] shapes = [(14, 6), (12, 5), (10, 4), (8, 4), (8, 3), (6, 3), (6, 2), (5, 2), (4, 1), (3, 1)];
         int finest = share > 0.2f ? 0 : share > 0.1f ? 2 : share > 0.05f ? 4 : share > 0.025f ? 6 : 8;
         int balls = cluster ? BallCount(share) : 0;
@@ -71,9 +80,10 @@ public sealed partial class Mesher
         float length = r.FruitSize * r.FruitLength;
         var spot = new FruitSpot(Vector3.UnitY * (length / 2), -Vector3.UnitY, r.FruitSize, length, 1, 1);
         if (r.FruitShape == FruitShape.Cluster) m.AddCluster(spot, 16);
+        else if (r.FruitShape == FruitShape.Crystal) m.AddCrystal(spot, 6);
         else m.AddFruit(spot, m._style.Flat ? 6 : Math.Min(10, m._style.MaxSides + 4), r.FruitLength > 2 ? 5 : 4);
         m.AddCap(spot, r.FruitCap != 0 ? 4 : 0);
-        return Chopper.Still(m._mesh.Build(null, m._doubleSided, m._style.Flat));
+        return Chopper.Still(m._mesh.Build(null, m._doubleSided, m._style.Flat)) with { GlowMap = r.GlowFruit > 0 ? GlowTexture.Draw(r) : null, Glow = r.Glow };
     }
 
     private void AddFruit(FruitSpot spot, int sides, int rings)
@@ -87,7 +97,7 @@ public sealed partial class Mesher
         // Apples and pumpkins sink in at the stalk.
         float dimple = _r.FruitShape == FruitShape.Round && rings > 2 ? 0.1f * length : 0;
         var shape = _r.FruitShape == FruitShape.Cluster ? FruitShape.Cone : _r.FruitShape;
-        int top = _mesh.Add(start + axis * dimple, -axis, Tint(0) * (dimple > 0 ? 0.6f : 0.9f), SolidAt, 0.1f);
+        int top = _mesh.Add(start + axis * dimple, -axis, Tint(0) * (dimple > 0 ? 0.6f : 0.9f), Light(0), 0.1f);
         int previous = -1;
         for (int k = 1; k <= rings; k++)
         {
@@ -101,7 +111,7 @@ public sealed partial class Mesher
                 bool groove = _r.FruitRibs > 0 && s % 2 == 1;
                 var o = n * MathF.Cos(a) + b * MathF.Sin(a);
                 int v = _mesh.Add(start + axis * (t * length) + o * (r * (groove ? 1 - 0.14f * _r.FruitRibs : 1)), Geo.SafeNormalize(o - axis * slope, o),
-                    Tint(t) * (groove ? 1 - 0.55f * _r.FruitRibs : 1), SolidAt, 0.1f);
+                    Tint(t) * (groove ? 1 - 0.55f * _r.FruitRibs : 1), Light(t), 0.1f);
                 if (s == 0) ring = v;
             }
             for (int s = 0; s < sides; s++)
@@ -113,10 +123,50 @@ public sealed partial class Mesher
             }
             previous = ring;
         }
-        int bottom = _mesh.Add(start + axis * (length * end), axis, Tint(1) * 0.85f, SolidAt, 0.1f);
+        int bottom = _mesh.Add(start + axis * (length * end), axis, Tint(1) * 0.85f, Light(1), 0.1f);
         for (int s = 0; s < sides; s++) _mesh.Triangle(previous + s, previous + (s + 1) % sides, bottom);
 
+        // Thin skin with a light inside: brightest away from the stalk.
+        Vector2 Light(float t) => Lit(_r.GlowFruit * (0.08f + 0.92f * t * t));
         Vector3 Tint(float t) => Vector3.Lerp(_fruitColor, _fruitTip, t * t * (3 - 2 * t)) * brightness;
+    }
+
+    /// <summary>Flat faces in every style, or it would look like a carrot. Open at the foot, which is inside something.</summary>
+    private void AddCrystal(FruitSpot spot, int edges)
+    {
+        const float shoulder = 0.62f;
+        var (n, b) = Geo.Frame(spot.Axis);
+        var rng = new Rng(spot.Key ^ 0xC2);
+        float turn = rng.Range(0, MathF.Tau), brightness = Vary(spot.Key);
+        // The point is off centre, like in real ones.
+        var tip = spot.Start + spot.Axis * spot.Length + (n * rng.Signed() + b * rng.Signed()) * (spot.Width * 0.18f);
+        for (int s = 0; s < edges; s++)
+        {
+            Vector3 foot = Corner(s, 0), nextFoot = Corner(s + 1, 0), top = Corner(s, shoulder), nextTop = Corner(s + 1, shoulder);
+            float shade = brightness * rng.Range(0.72f, 1.12f); // facets catch light differently
+            Face(foot, nextFoot, nextTop, top, shade, 0);
+            Face(top, nextTop, tip, null, shade * 1.1f, shoulder);
+        }
+
+        Vector3 Corner(int s, float t)
+        {
+            float a = turn + MathF.Tau * (s % edges) / edges, r = spot.Width / 2 * FruitPlacement.Profile(FruitShape.Crystal, t);
+            return spot.Start + spot.Axis * (t * spot.Length) + (n * MathF.Cos(a) + b * MathF.Sin(a)) * r;
+        }
+
+        void Face(Vector3 a, Vector3 c, Vector3 d, Vector3? e, float shade, float from)
+        {
+            var normal = Geo.SafeNormalize(Vector3.Cross(c - a, d - a), spot.Axis);
+            int first = Add(a, from);
+            Add(c, from);
+            Add(d, e is null ? 1 : shoulder);
+            _mesh.Triangle(first, first + 1, first + 2);
+            if (e is not { } last) return;
+            Add(last, shoulder);
+            _mesh.Triangle(first, first + 2, first + 3);
+
+            int Add(Vector3 p, float t) => _mesh.Add(p, normal, Vector3.Lerp(_fruitColor, _fruitTip, t) * shade, Lit(_r.GlowFruit * (0.15f + 0.85f * t * t)), 0);
+        }
     }
 
     /// <summary>Grapes, currants, elderberries: small balls in a cone, widest at the stalk.</summary>
@@ -135,7 +185,7 @@ public sealed partial class Mesher
             int first = -1;
             foreach (var p in Icosphere.Crude.Points)
             {
-                int v = _mesh.Add(center + p * radius, p, color * (0.85f + 0.15f * p.Y), SolidAt, 0.1f);
+                int v = _mesh.Add(center + p * radius, p, color * (0.85f + 0.15f * p.Y), Lit(_r.GlowFruit), 0.1f);
                 if (first < 0) first = v;
             }
             for (int k = 0; k < Icosphere.Crude.Indices.Length; k += 3)

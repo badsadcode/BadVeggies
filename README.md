@@ -103,6 +103,7 @@ redwoods, cherry blossom, mangrove swamp, rainforest, savanna, outback, desert, 
 | Rivers | Water Crowfoot, River Pondweed, Milfoil, Tape Grass, Water Moss, Watercress |
 | Ocean | Giant Kelp, Bull Kelp, Seagrass, Eelgrass, Sea Lettuce, Bladderwrack, Sargassum, Red Algae, Sea Anemone, Staghorn, Fire, Pillar, Brain and Table Coral, Sea Fan, Tube Sponge, Barrel Sponge |
 | Dead wood | Dead Oak, Dead Pine, Dried Tree, Snag, Stump, Fallen Trunk, Log, Birch Log, Dead Palm, Dry Bush |
+| Alien | Lantern Cap, Maw Pitcher, Starmoss, Corkscrew Tree, Bladder Tree, Grasping Bush, Shardback, Spore Puffer, Curlgrass, Snare Vine |
 
 Every one is a preset for the same growth system: open it, move any slider, and it is a new species.
 
@@ -143,6 +144,16 @@ a billboard, whose crossed pictures would stick out of the wall. Only hanging vi
 comes from the same vertex data as wind. Corals and sponges have none, so they stand still. Duckweed is a six-triangle
 sheet in the styles with leaf textures. Low plants on the water get a light LOD3 instead of a billboard.
 
+### Alien plants, and glow
+
+![An alien grove at night, rendered in Godot](docs/images/alien-night.jpg)
+
+Any plant can glow: set the strength under "Glow" and choose what lights up (tips, the inside of caps and pitchers, spots,
+fruit, veins). "Night" above the 3D view shows it. Mushroom caps and pitchers are one shape in `Cup.cs`, drawn by every style.
+"Corkscrew" winds a trunk, "Curled tips" rolls up stems and blades, and "Crystal" is a fruit shape: all of them work on any plant that stands by itself.
+
+![The alien plants in all six styles](docs/images/alien.png)
+
 ## Styles
 
 ![Oak, pine, bush and grass in all six styles](docs/images/styles.png)
@@ -162,18 +173,20 @@ sheet in the styles with leaf textures. Low plants on the water get a light LOD3
 |---|---|
 | Add a slider | a row in `PlantParameters.All`; the UI, randomizer and locks pick it up |
 | Switch conifers between branches and layers | `ConiferForm` in the recipe, "Conifer shape" in the app |
-| Add a species | a preset in a region in `Species.cs`, `Species.World.cs`, `Species.Crops.cs` or `Species.Water.cs`; no code |
+| Add a species | a preset in a region in `Species.cs`, `Species.World.cs`, `Species.Crops.cs`, `Species.Water.cs` or `Species.Alien.cs`; no code |
 | Add an art style | `PlantStyle` and a row in `StyleTraits`; voxels have their own `Voxelizer` |
 | Change export | `GlbWriter`, `PlantExporter` |
 | Change the 3D view | `BadVeggies.Rendering` (GL calls, shared with the benchmark), `PlantViewport` (camera, input) |
 
 `BadVeggies.Core` has no dependencies. The CLI's `sheet` command renders every species, style and level to one PNG;
-`--species "Oak,English Ivy"`, `--style realistic` and `--size 400` narrow it down.
+`--species "Oak,English Ivy"`, `--style realistic` and `--size 400` narrow it down; `--night yes` and `--levels all` show glow and every level.
 
 ## Exported files
 
 `<name>_LOD0.glb`, `_LOD1`, `_LOD2`, `_Billboard`, a thumbnail and `<name>.veggie.json` (the recipe).
 Each level's suggested switch distance is the custom property `maxDistance` (metres) on its node.
 Realistic plants carry a 1024x512 texture and normal map on LOD0, which makes that file up to about 2 MB, and half-size textures without a normal map after that.
+Plants that glow have an emissive texture on the same coordinates, still in one material. Strengths above 1 use the optional
+`KHR_materials_emissive_strength`; for a halo around them, switch on bloom in your engine.
 Units are metres, +Y up, origin at the base. Vertex colour is `COLOR_0` (linear).
 Wind weights are in `TEXCOORD_1`: x = bend (0 at the ground, 1 at the top), y = leaf flutter.

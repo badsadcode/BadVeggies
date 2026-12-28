@@ -15,7 +15,9 @@ public sealed record Image(int Width, int Height, byte[] Pixels, bool Pixelated 
 
 /// <summary>A finished plant level. Always one mesh, one material, one draw call.</summary>
 /// <param name="NormalMap">Same layout as the texture, green up as in glTF. Only near levels of the realistic style have one.</param>
-public sealed record PlantMesh(Vertex[] Vertices, int[] Indices, Image? Texture, bool DoubleSided, Image? NormalMap = null)
+/// <param name="GlowMap">Light the plant gives off, on the same texture coordinates, see <see cref="GlowTexture"/>. Not tinted by vertex colour.</param>
+/// <param name="Glow">Multiplies the glow map; may be above 1.</param>
+public sealed record PlantMesh(Vertex[] Vertices, int[] Indices, Image? Texture, bool DoubleSided, Image? NormalMap = null, Image? GlowMap = null, float Glow = 1)
 {
     public int TriangleCount => Indices.Length / 3;
     public bool AlphaCutout => Texture is not null;
@@ -48,6 +50,13 @@ internal sealed class MeshBuilder
 
     public Vector3 Position(int vertex) => _vertices[vertex].Position;
 
+    /// <summary>The same vertex for a face that looks the other way.</summary>
+    public int AddMirrored(int vertex)
+    {
+        _vertices.Add(_vertices[vertex] with { Normal = -_vertices[vertex].Normal });
+        return _vertices.Count - 1;
+    }
+
     public void Triangle(int a, int b, int c) { _indices.Add(a); _indices.Add(b); _indices.Add(c); }
 
     /// <summary>Draws the first triangles last. Order costs nothing, but whatever is hidden by then is skipped by the GPU.</summary>
@@ -65,7 +74,7 @@ internal sealed class MeshBuilder
         for (int i = 0; i < vertices; i++)
         {
             var v = _vertices[i];
-            _vertices.Add(v with { Position = v.Position + v.Normal * width, Color = v.Color * 0.03f });
+            _vertices.Add(v with { Position = v.Position + v.Normal * width, Color = v.Color * 0.03f, Uv = GlowTexture.Unlit(v.Uv) });
         }
         for (int i = 0; i < indices; i += 3)
             Triangle(_indices[i] + vertices, _indices[i + 2] + vertices, _indices[i + 1] + vertices);
@@ -89,9 +98,12 @@ internal sealed class MeshBuilder
             Vertex a = vertices[indices[i]], b = vertices[indices[i + 1]], c = vertices[indices[i + 2]];
             var normal = Geo.SafeNormalize(Vector3.Cross(b.Position - a.Position, c.Position - a.Position), Vector3.UnitY);
             var color = (a.Color + b.Color + c.Color) / 3;
-            flat[i] = a with { Normal = normal, Color = color };
-            flat[i + 1] = b with { Normal = normal, Color = color };
-            flat[i + 2] = c with { Normal = normal, Color = color };
+            // Without a texture, these only say how much the face glows.
+            Vector2 ua = a.Uv, ub = b.Uv, uc = c.Uv;
+            if (texture is null) ua = ub = uc = (a.Uv + b.Uv + c.Uv) / 3;
+            flat[i] = a with { Normal = normal, Color = color, Uv = ua };
+            flat[i + 1] = b with { Normal = normal, Color = color, Uv = ub };
+            flat[i + 2] = c with { Normal = normal, Color = color, Uv = uc };
         }
         return new PlantMesh(flat, Enumerable.Range(0, flat.Length).ToArray(), texture, doubleSided);
     }

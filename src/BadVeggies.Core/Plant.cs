@@ -60,17 +60,30 @@ internal static class Billboard
         var center = (min + max) / 2;
         int columns = top ? 4 : 2, width = columns * size; // the picture from above is two wide: engines like powers of two
         var pixels = new byte[width * size * 4];
+        var glow = source.GlowMap is null ? null : new byte[pixels.Length];
         var vertices = new List<Vertex>();
         var indices = new List<int>();
         Parallel.For(0, top ? 3 : 2, view =>
         {
             var (left, far) = Span(view);
             // Seen from above, right is +X and up is -Z.
-            var image = view == 2
-                ? Rasterizer.Albedo(source, size * 2, size, 0, MathF.PI / 2, new Vector2(min.X, -max.Z), new Vector2(max.X, -min.Z))
-                : Rasterizer.Albedo(source, size, size, view * MathF.PI / 2, 0, new Vector2(left, min.Y), new Vector2(far, max.Y));
+            Image Picture(bool light) => view == 2
+                ? Rasterizer.Albedo(source, size * 2, size, 0, MathF.PI / 2, new Vector2(min.X, -max.Z), new Vector2(max.X, -min.Z), light)
+                : Rasterizer.Albedo(source, size, size, view * MathF.PI / 2, 0, new Vector2(left, min.Y), new Vector2(far, max.Y), light);
+            var image = Picture(false);
             Bleed(image);
-            for (int y = 0; y < size; y++) Array.Copy(image.Pixels, y * image.Width * 4, pixels, (y * width + view * size) * 4, image.Width * 4);
+            Place(image, pixels);
+            if (glow != null)
+            {
+                var light = Picture(true);
+                for (int i = 3; i < light.Pixels.Length; i += 4) light.Pixels[i] = 255;
+                Place(light, glow);
+            }
+
+            void Place(Image from, byte[] onto)
+            {
+                for (int y = 0; y < size; y++) Array.Copy(from.Pixels, y * from.Width * 4, onto, (y * width + view * size) * 4, from.Width * 4);
+            }
         });
         for (int view = 0; view < 2; view++)
         {
@@ -88,7 +101,8 @@ internal static class Billboard
             float height = WidestHeight(source, center), share = (height - min.Y) / MathF.Max(max.Y - min.Y, 1e-4f);
             Quad(2, 2, true, Vector3.UnitY, (u, v) => new Vector3(float.Lerp(min.X, max.X, u), height, -float.Lerp(-max.Z, -min.Z, v)), _ => share);
         }
-        var mesh = new PlantMesh(vertices.ToArray(), indices.ToArray(), new Image(width, size, pixels, pixelated), false);
+        var mesh = new PlantMesh(vertices.ToArray(), indices.ToArray(), new Image(width, size, pixels, pixelated), false,
+            GlowMap: glow is null ? null : new Image(width, size, glow, pixelated), Glow: source.Glow);
 
         // Flat pictures catch light differently from a real crown, by an amount that depends on the plant.
         // The correction goes into the texture: exported vertex colours can't be brighter than 1.
@@ -106,7 +120,36 @@ internal static class Billboard
             Tint(2, 4, Math.Clamp((Rasterizer.Brightness(replaces, Rasterizer.FromAbove) - without) / MathF.Max(adds, 1e-4f), 0.4f, 2));
             Colour(sideVertices, vertices.Count, 1);
         }
-        return mesh;
+        return glow is null ? mesh : MatchGlow();
+
+        // The same two steps for the plant's own light. Bright parts clip to white, so there is no formula: search.
+        PlantMesh MatchGlow()
+        {
+            var upright = mesh with { Indices = mesh.Indices[..sides] };
+            float strength = source.Glow * Search(3, Rasterizer.EyeLevel, f => upright with { Glow = source.Glow * f });
+            if (!top) return mesh with { Glow = strength };
+            var untinted = (byte[])glow.Clone();
+            float share = Search(2, Rasterizer.FromAbove, f => { Above(f); return mesh with { Glow = strength }; });
+            Above(share);
+            return mesh with { Glow = strength };
+
+            void Above(float factor)
+            {
+                untinted.CopyTo(glow, 0);
+                Tint(2, 4, factor, glow);
+            }
+
+            float Search(float most, (float, float) pitch, Func<float, PlantMesh> attempt)
+            {
+                float goal = Rasterizer.Brightness(replaces, pitch, true), low = 0, high = most;
+                for (int i = 0; i < 7; i++)
+                {
+                    float middle = (low + high) / 2;
+                    if (Rasterizer.Brightness(attempt(middle), pitch, true) < goal) low = middle; else high = middle;
+                }
+                return (low + high) / 2;
+            }
+        }
 
         // View 0 looks along Z (right = +X), view 1 along X (right = -Z).
         (float Left, float Far) Span(int view) => view == 1 ? (-max.Z, -min.Z) : (min.X, max.X);
@@ -125,13 +168,14 @@ internal static class Billboard
             for (int i = from; i < to; i++) mesh.Vertices[i] = mesh.Vertices[i] with { Color = new Vector3(grey) };
         }
 
-        void Tint(int from, int to, float factor)
+        void Tint(int from, int to, float factor, byte[]? onto = null)
         {
+            onto ??= pixels;
             var tinted = new byte[256];
             for (int i = 0; i < 256; i++) tinted[i] = (byte)(Geo.LinearToSrgb(Geo.SrgbToLinear(i / 255f) * factor) * 255 + 0.5f);
             for (int y = 0; y < size; y++)
                 for (int i = (y * width + from * size) * 4; i < (y * width + to * size) * 4; i++)
-                    if (i % 4 != 3) pixels[i] = tinted[pixels[i]];
+                    if (i % 4 != 3) onto[i] = tinted[onto[i]];
         }
     }
 

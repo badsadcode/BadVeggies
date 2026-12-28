@@ -63,6 +63,8 @@ public sealed class Skeleton
 
     public List<Stem> Stems { get; } = [];
     public List<Clump> Clumps { get; } = [];
+    /// <summary>Mushroom caps or pitchers, largest first.</summary>
+    internal List<Cup> Cups { get; private set; } = [];
 
     public static Skeleton Grow(PlantRecipe r)
     {
@@ -86,6 +88,7 @@ public sealed class Skeleton
         if (r.Foliage == FoliageKind.Bodies)
             foreach (var stem in s.Stems.Where(o => o.Level == r.BranchLevels))
                 s.Clumps.Add(new Clump(stem.Points[^1], r.ClumpSize * new Rng(stem.Key ^ 0xB0D).Range(0.75f, 1.15f), r.ClumpFlatten, stem.Key));
+        if (PlantParameters.HasCups(r)) s.Cups = Cup.Grow(r, s.Stems);
         if (r.Fallen > 0 && PlantParameters.IsBare(r)) s.Fell();
         return s;
     }
@@ -99,6 +102,7 @@ public sealed class Skeleton
         float leaves = r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds or FoliageKind.Vine ? r.LeafSize * 0.7f : r.Foliage == FoliageKind.Tiers ? r.Height * r.BranchLength : 0;
         foreach (var s in Stems) foreach (var p in s.Points) Include(p, leaves);
         foreach (var c in Clumps) Include(c.Center, c.Radius);
+        foreach (var c in Cups) Include(c.Middle, c.Reach);
         return (min with { Y = 0 }, max);
 
         void Include(Vector3 p, float radius) { min = Vector3.Min(min, p - new Vector3(radius)); max = Vector3.Max(max, p + new Vector3(radius)); }
@@ -106,11 +110,16 @@ public sealed class Skeleton
 
     private void AddStem(PlantRecipe r, Rng rng, ulong key, int level, int root, Vector3 start, Vector3 dir, float length, float radius)
     {
+        bool curls = r.TipCurl > 0 && level == r.BranchLevels, coils = r.Coil > 0 && level == 0;
         int segments = level == 0 ? 12 : 6;
+        if (coils) segments = Math.Max(segments, (int)(r.CoilTurns * 12));
+        if (curls) segments = Math.Max(segments, 12 + (int)(r.TipCurl * 6));
         float step = length / segments;
         var points = new Vector3[segments + 1];
         var radii = new float[segments + 1];
-        points[0] = start;
+        // Tentacles lean so much that their round foot would show: sink it in.
+        points[0] = level == 0 && PlantParameters.HasCurls(r) ? start - dir * radius : start;
+        var curl = Geo.SafeNormalize(dir with { Y = 0 }, new Vector3(MathF.Cos(root * GoldenAngle), 0, MathF.Sin(root * GoldenAngle)));
         for (int i = 0; i <= segments; i++)
         {
             float t = i / (float)segments;
@@ -122,7 +131,30 @@ public sealed class Skeleton
             // Positive droop bends down, more so towards the tip; branches otherwise reach for light.
             float pull = -r.Droop * t * 0.45f + (level > 0 ? 0.1f : 0);
             if (i > 0) dir = Vector3.Normalize(dir + wobble + Vector3.UnitY * pull + Vector3.UnitX * (r.Current * t * 0.6f));
+            if (curls && t > 0.4f)
+            {
+                // Tighter and tighter, always outwards: the first direction it leaned in.
+                var axis = Geo.SafeNormalize(Vector3.Cross(Vector3.UnitY, curl), Vector3.UnitX);
+                float along = (t - 0.4f) / 0.6f;
+                dir = Vector3.Transform(dir, Quaternion.CreateFromAxisAngle(axis, r.TipCurl * MathF.Tau * along * 2 / (segments * 0.6f)));
+            }
             points[i + 1] = points[i] + dir * step;
+            // What rolls up near the ground stays above it.
+            if (curls) points[i + 1].Y = MathF.Max(points[i + 1].Y, radius * 0.6f);
+        }
+        if (coils)
+        {
+            // Leaves the ground upright, and ends in the middle again.
+            float phase = rng.Range(0, MathF.Tau);
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = i / (float)segments, a = phase + t * r.CoilTurns * MathF.Tau;
+                float rise = MathF.Min(t * 3.5f, 1), wide = r.Coil * length * rise * rise * (3 - 2 * rise) * (1 - 0.55f * t);
+                points[i] += new Vector3(MathF.Cos(a), 0, MathF.Sin(a)) * wide;
+            }
+            length = Enumerable.Range(0, segments).Sum(i => Vector3.Distance(points[i], points[i + 1]));
+            step = length / segments;
+            dir = Vector3.Normalize(points[^1] - points[^2]);
         }
         bool bare = PlantParameters.IsBare(r), broken = bare && level == 0 && r.Snap > 0;
         if (broken)
@@ -136,7 +168,7 @@ public sealed class Skeleton
             radii = [.. radii[..(whole + 1)], endRadius, 0];
             if (kept - whole < 0.05f && whole > 0) { points = [.. points[..whole], .. points[(whole + 1)..]]; radii = [.. radii[..whole], .. radii[(whole + 1)..]]; }
         }
-        else if (bare || r.StemForm == StemForm.Tube && r.Foliage == FoliageKind.Fronds)
+        else if (bare || r.StemForm == StemForm.Tube && (r.Foliage == FoliageKind.Fronds || PlantParameters.HasCups(r)))
         {
             // Nothing hides these ends, so they are round instead of running out into a needle.
             float cap = MathF.Max(MathF.Min(step * 0.9f, radii[^1]), step * 0.02f); // a full taper leaves no radius
@@ -155,7 +187,8 @@ public sealed class Skeleton
             ulong childKey = Rng.Key(key, 1000 + i);
             var c = new Rng(childKey);
             float u = (i + 0.5f + c.Signed() * 0.3f) / count;
-            float t = float.Lerp(startT, 0.95f, u);
+            // Caps need room above the next one.
+            float t = float.Lerp(startT, r.Foliage == FoliageKind.Caps ? 0.62f : 0.95f, u);
             if (broken)
             {
                 if (t > 1 - r.Snap) continue;

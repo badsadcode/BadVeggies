@@ -52,7 +52,7 @@ public static class PngWriter
     }
 }
 
-/// <summary>Plain glTF 2.0 binary with no extensions. One material for the whole file, wind weights in TEXCOORD_1.
+/// <summary>Plain glTF 2.0 binary. Its only extension is an optional one, for plants that glow brighter than white. One material for the whole file, wind weights in TEXCOORD_1.
 /// Pickable plants also have TEXCOORD_2, whose X is <see cref="Vertex.Fruit"/>.</summary>
 public static class GlbWriter
 {
@@ -98,26 +98,30 @@ public static class GlbWriter
             ["meshes"] = meshes,
             ["materials"] = new[] { material },
         };
+        var images = new List<object>();
         if (first.Texture is { } texture)
         {
-            int start = Begin();
-            bin.Write(PngWriter.Encode(texture));
-            views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start });
-            pbr["baseColorTexture"] = new { index = 0 };
+            pbr["baseColorTexture"] = Picture(texture);
             material["alphaMode"] = "MASK";
             material["alphaCutoff"] = PlantMesh.AlphaCutoff;
-            root["textures"] = new[] { new { source = 0, sampler = 0 } };
-            root["samplers"] = new[] { new { magFilter = texture.Pixelated ? 9728 : 9729, minFilter = texture.Pixelated ? 9986 : 9987, wrapS = 10497, wrapT = 10497 } };
-            var images = new List<object> { new { bufferView = views.Count - 1, mimeType = "image/png" } };
-            if (first.NormalMap is { } relief)
+            if (first.NormalMap is { } relief) material["normalTexture"] = Picture(relief);
+        }
+        if (first.GlowMap is { } light)
+        {
+            material["emissiveTexture"] = Picture(light);
+            float share = MathF.Min(first.Glow, 1);
+            material["emissiveFactor"] = new[] { share, share, share };
+            if (first.Glow > 1)
             {
-                start = Begin();
-                bin.Write(PngWriter.Encode(relief));
-                views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start });
-                material["normalTexture"] = new { index = 1 };
-                root["textures"] = new[] { new { source = 0, sampler = 0 }, new { source = 1, sampler = 0 } };
-                images.Add(new { bufferView = views.Count - 1, mimeType = "image/png" });
+                material["extensions"] = new { KHR_materials_emissive_strength = new { emissiveStrength = first.Glow } };
+                root["extensionsUsed"] = new[] { "KHR_materials_emissive_strength" };
             }
+        }
+        if (images.Count > 0)
+        {
+            bool pixelated = (first.Texture ?? first.GlowMap)!.Pixelated;
+            root["textures"] = Enumerable.Range(0, images.Count).Select(i => new { source = i, sampler = 0 }).ToArray();
+            root["samplers"] = new[] { new { magFilter = pixelated ? 9728 : 9729, minFilter = pixelated ? 9986 : 9987, wrapS = 10497, wrapT = 10497 } };
             root["images"] = images;
         }
         Begin();
@@ -135,6 +139,15 @@ public static class GlbWriter
         w.Write((uint)bin.Length); w.Write(0x004E4942u); w.Write(bin.ToArray());
         w.Flush();
         return glb.ToArray();
+
+        object Picture(Image image)
+        {
+            int start = Begin();
+            bin.Write(PngWriter.Encode(image));
+            views.Add(new { buffer = 0, byteOffset = start, byteLength = (int)bin.Length - start });
+            images.Add(new { bufferView = views.Count - 1, mimeType = "image/png" });
+            return new { index = images.Count - 1 };
+        }
 
         int Begin()
         {

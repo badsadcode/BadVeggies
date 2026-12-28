@@ -56,6 +56,7 @@
         </ListBox>
         <ListBox x:Name="LodList" Classes="segments" />
         <CheckBox x:Name="WindBox" Content="Wind" IsChecked="True" />
+        <CheckBox x:Name="NightBox" Content="Night" ToolTip.Tip="Moonlight, to see what glows" />
         <CheckBox x:Name="ForestBox" Content="Forest test" ToolTip.Tip="Draws many copies, with levels of detail switching by distance" />
         <NumericUpDown x:Name="ForestCount" Value="5000" Minimum="10" Maximum="50000" Increment="1000" FormatString="0" Width="120" IsVisible="False" />
       </WrapPanel>

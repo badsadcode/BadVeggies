@@ -4,7 +4,8 @@ namespace BadVeggies.Rendering;
 internal static class Shaders
 {
     private const string Sky = """
-        const vec3 HORIZON = vec3(0.235, 0.285, 0.265);
+        uniform int uNight;
+        #define HORIZON (uNight == 1 ? vec3(0.085, 0.105, 0.15) : vec3(0.235, 0.285, 0.265))
         """;
 
     public const string PlantVertex = """
@@ -46,6 +47,8 @@ internal static class Shaders
         uniform sampler2D uTexture;
         uniform sampler2D uNormalMap;
         uniform int uRelief;
+        uniform sampler2D uGlowMap;
+        uniform float uGlow; // 0 = none
         uniform vec3 uEye;
         uniform float uFog;
         uniform int uMode;
@@ -78,7 +81,9 @@ internal static class Shaders
             if (uRelief == 1) n = relief(n);
             vec3 sun = normalize(vec3(-0.5, 0.8, 0.6));
             vec3 light = vec3(1.75, 1.6, 1.3) * max(dot(n, sun), 0.0) + vec3(0.42, 0.5, 0.6) * (0.7 + 0.3 * n.y);
+            if (uNight == 1) light *= vec3(0.035, 0.055, 0.1);
             vec3 c = vColor * texel.rgb * light;
+            if (uGlow > 0.0) c += texture(uGlowMap, vUv).rgb * uGlow;
             if (uFog > 0.0) c = mix(c, HORIZON * HORIZON, 1.0 - exp(-distance(vWorld, uEye) / uFog * 0.7));
             oColor = vec4(sqrt(c), texel.a); // stored as square root: keeps dark greens smooth in 8 bits
         }
@@ -108,6 +113,7 @@ internal static class Shaders
             float line = 1.0 - min(min(cell.x, cell.y), 1.0);
             line *= clamp(1.0 - max(fwidth(vWorld.x), fwidth(vWorld.z)) * 4.0, 0.0, 1.0);
             vec3 c = vec3(0.30, 0.345, 0.30) + line * 0.035;
+            if (uNight == 1) c *= vec3(0.24, 0.29, 0.38);
             if (uShadow > 0.0) c *= 1.0 - 0.45 * exp(-dot(vWorld.xz, vWorld.xz) / (uShadow * uShadow));
             float d = distance(vWorld, uEye) / uFade;
             oColor = vec4(mix(c, HORIZON, 1.0 - exp(-d * d)), 1.0);
@@ -126,7 +132,7 @@ internal static class Shaders
 
         in vec2 vUv;
         out vec4 oColor;
-        void main() { oColor = vec4(mix(HORIZON, vec3(0.12, 0.15, 0.145), clamp(vUv.y * 1.5 - 0.5, 0.0, 1.0)), 1.0); }
+        void main() { oColor = vec4(mix(HORIZON, uNight == 1 ? vec3(0.03, 0.04, 0.075) : vec3(0.12, 0.15, 0.145), clamp(vUv.y * 1.5 - 0.5, 0.0, 1.0)), 1.0); }
         """;
 
     public const string ResolveFragment = """

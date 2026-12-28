@@ -39,6 +39,63 @@ public class PlantTests
         Assert.InRange(flipped, 0, mesh.TriangleCount / 20);
     }
 
+    /// <summary>Caps and pitchers are wound on a lathe. Inside out, they were black in the toon style and too dark in the others.</summary>
+    [Theory]
+    [InlineData("Lantern Cap")]
+    [InlineData("Maw Pitcher")]
+    public void CupFacesPointOutwards(string species)
+    {
+        foreach (var style in new[] { PlantStyle.Stylized, PlantStyle.Realistic })
+            foreach (int budget in new[] { 300, 800, 3000 })
+            {
+                var r = Recipe(species, style);
+                (r.LeafCount, r.StrandCount, r.ToothCount) = (0, 0, 0); // flat, so they have no outside
+                var mesh = Mesh(r, budget);
+                int flipped = 0;
+                for (int i = 0; i < mesh.Indices.Length; i += 3)
+                {
+                    Vertex a = mesh.Vertices[mesh.Indices[i]], b = mesh.Vertices[mesh.Indices[i + 1]], c = mesh.Vertices[mesh.Indices[i + 2]];
+                    if (Vector3.Dot(Vector3.Cross(b.Position - a.Position, c.Position - a.Position), a.Normal + b.Normal + c.Normal) < 0) flipped++;
+                }
+                Assert.InRange(flipped, 0, mesh.TriangleCount / 10); // lids are flat too
+            }
+    }
+
+    [Fact]
+    public void CrystalsPointAwayFromTheirBody()
+    {
+        var r = Recipe("Shardback", PlantStyle.Stylized);
+        r.StemCount = 1;
+        var mesh = Mesh(r, 2000);
+        var center = Skeleton.Grow(r).Clumps[0].Center;
+        int crystals = 0;
+        foreach (var one in mesh.Vertices.Where(v => v.Fruit > 0).GroupBy(v => v.Fruit))
+        {
+            // The foot is inside the body, the point well outside of it.
+            var distances = one.Select(v => Vector3.Distance(v.Position, center)).ToList();
+            Assert.InRange(distances.Min(), 0, r.ClumpSize * 1.1f);
+            Assert.True(distances.Max() > distances.Min() + r.FruitSize * 2);
+            crystals++;
+        }
+        Assert.True(crystals > 10);
+    }
+
+    [Fact]
+    public void OnlyPlantsThatGlowCarryAGlowMap()
+    {
+        foreach (var style in Enum.GetValues<PlantStyle>())
+        {
+            Assert.Null(Mesh(Recipe("Oak", style), 1000).GlowMap);
+            foreach (string species in new[] { "Lantern Cap", "Maw Pitcher", "Starmoss", "Corkscrew Tree", "Bladder Tree", "Grasping Bush", "Shardback", "Spore Puffer", "Curlgrass", "Snare Vine" })
+            {
+                var r = Recipe(species, style);
+                Assert.All(Plant.Generate(r).Lods, l => Assert.Contains(l.Mesh.GlowMap!.Pixels.Where((_, i) => i % 4 == 1), g => g > 100));
+                r.Glow = 0;
+                Assert.All(Plant.Generate(r).Lods, l => Assert.Null(l.Mesh.GlowMap));
+            }
+        }
+    }
+
     [Fact]
     public void VoxelFacesAreAxisAlignedAndPointOutwards()
     {
@@ -382,6 +439,7 @@ public abstract class EverySpecies(PlantStyle style)
         var recipe = Recipe(species, style);
         if (!PlantParameters.HasFruit(recipe)) return;
         recipe.FruitColor = recipe.FruitTipColor = "#0000FF"; // the same shape in a colour no plant has
+        recipe.GlowFruit = 0;
         int seen = 0;
         for (int view = 0; view < 4; view++)
         {
@@ -450,6 +508,8 @@ public abstract class EverySpecies(PlantStyle style)
             Assert.Equal(lod.Mesh.DoubleSided, mesh.DoubleSided);
             Assert.Equal(lod.Mesh.Texture?.Pixels, mesh.Texture?.Pixels);
             Assert.Equal(lod.Mesh.NormalMap?.Pixels, mesh.NormalMap?.Pixels);
+            Assert.Equal(lod.Mesh.GlowMap?.Pixels, mesh.GlowMap?.Pixels);
+            if (lod.Mesh.GlowMap != null) Assert.Equal(lod.Mesh.Glow, mesh.Glow, 1e-4f);
             Assert.Equal(lod.Mesh.Texture?.Pixelated, mesh.Texture?.Pixelated);
             Assert.Equal(float.IsFinite(lod.MaxDistance) ? lod.MaxDistance : null, distance);
             for (int i = 0; i < mesh.Vertices.Length; i++)

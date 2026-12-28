@@ -8,9 +8,9 @@ public sealed partial class Mesher
     /// Palm crowns, yucca heads, aloes: each frond is an arching strip, folded along its middle while the budget allows.
     /// Needle-leaved fronds are feathers with a cutout texture. The others are solid blades, which waste no pixels at all.
     /// </summary>
-    private void AddRosettes(int budget)
+    private void AddRosettes(int budget, List<Stem> kept)
     {
-        var crowns = _skeleton.Stems.Where(s => s.Level == _r.BranchLevels).ToList();
+        var crowns = (TipsBearFruit ? kept : _skeleton.Stems).Where(s => s.Level == _r.BranchLevels).ToList();
         if (crowns.Count == 0 || budget < 2) return;
         bool feather = _r.LeafShape == LeafShape.Needle && !_style.Solid;
         if (!_style.Solid) UseTexture(feather ? LeafTexture.Motif.Frond : LeafMotif);
@@ -56,14 +56,14 @@ public sealed partial class Mesher
             if (previous >= 0)
                 for (int k = 0; k < (folded ? 2 : 1); k++)
                 {
-                    _mesh.Triangle(previous + k, previous + k + 1, left + k + 1);
-                    if (feather || s < segments) _mesh.Triangle(previous + k, left + k + 1, left + k); // blades end in a point
+                    Flat(previous + k, previous + k + 1, left + k + 1);
+                    if (feather || s < segments) Flat(previous + k, left + k + 1, left + k); // blades end in a point
                 }
             previous = left;
 
             int Corner(int side)
             {
-                var uv = feather ? new Vector2(0.25f + 0.246f * side, 0.992f - 0.984f * t) : SolidAt;
+                var uv = feather ? new Vector2(0.25f + 0.246f * side, 0.992f - 0.984f * t) : Lit(_r.GlowTips * t * t * t);
                 return _mesh.Add(p + across * (side * width) + normal * (folded && side != 0 ? width * fold : 0),
                     Vector3.Normalize(normal + across * (folded ? -side * MathF.Sign(fold) * 0.35f : 0) + Vector3.UnitY * 0.2f), color * (side == 0 && !feather ? 1.12f : 1), uv, 0.55f * t);
             }

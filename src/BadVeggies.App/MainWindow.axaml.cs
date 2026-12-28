@@ -60,6 +60,7 @@ public sealed partial class MainWindow : Window
         ModeList.SelectionChanged += (_, _) => Viewport.Mode = (ViewMode)Math.Max(ModeList.SelectedIndex, 0);
         LodList.SelectionChanged += (_, _) => { if (LodList.SelectedIndex >= 0) { Viewport.Lod = LodList.SelectedIndex; ShowStats(); } };
         WindBox.IsCheckedChanged += (_, _) => Viewport.Wind = WindBox.IsChecked == true;
+        NightBox.IsCheckedChanged += (_, _) => Viewport.Night = NightBox.IsChecked == true;
         ForestBox.IsCheckedChanged += (_, _) => UpdateForest();
         ForestCount.ValueChanged += (_, _) => UpdateForest();
         BudgetSlider.ValueChanged += (_, e) =>
