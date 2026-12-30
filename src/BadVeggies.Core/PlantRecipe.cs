@@ -156,7 +156,7 @@ public sealed class PlantRecipe
     /// <summary>Strength of all light the plant gives off. 0: none. Above 1 only shows in engines with HDR.</summary>
     public float Glow { get; set; }
     // What glows, from 0 to 1.
-    /// <summary>Tips of blades, leaves, fronds and strands, and the rim of caps.</summary>
+    /// <summary>Tips of blades, leaves, fronds and strands, and the rim of caps and floating leaves.</summary>
     public float GlowTips { get; set; }
     /// <summary>The underside of caps, the inside of pitchers.</summary>
     public float GlowInside { get; set; }
@@ -164,6 +164,8 @@ public sealed class PlantRecipe
     public float GlowFruit { get; set; }
     /// <summary>Only for <see cref="BarkKind.Veined"/>.</summary>
     public float GlowVeins { get; set; }
+    /// <summary>The hearts of flowers, and a little of their petals.</summary>
+    public float GlowFlowers { get; set; }
 
     // Style specific
     /// <summary>Voxel: finest allowed resolution, in blocks along the plant's longest side.</summary>

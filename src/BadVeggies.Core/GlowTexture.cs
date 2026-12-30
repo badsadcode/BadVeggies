@@ -21,9 +21,9 @@ internal static class GlowTexture
     public static Image? Draw(PlantRecipe r)
     {
         if (!PlantParameters.Glows(r)) return null;
-        bool patterns = r.Style == PlantStyle.Realistic && PlantParameters.HasCups(r) || r.Style == PlantStyle.Realistic && r.Bark == BarkKind.Veined;
+        bool patterns = r.Style == PlantStyle.Realistic && (PlantParameters.HasCups(r) || PlantParameters.HasPads(r) && r.GlowTips > 0) || r.Style == PlantStyle.Realistic && r.Bark == BarkKind.Veined;
         // Without a texture to share the layout with, all of it is ramp: nothing dark to blend in from afar.
-        bool blades = r.Style == PlantStyle.Retro && r.StemForm == StemForm.Ribbon && r.Foliage == FoliageKind.None;
+        bool blades = r.Style == PlantStyle.Retro && r.StemForm == StemForm.Ribbon && r.Foliage is FoliageKind.None or FoliageKind.Leaves;
         bool ramp = StyleTraits.Of(r.Style).Solid;
         int width = patterns ? 512 : blades ? 64 : 32, height = patterns ? 256 : blades ? 32 : 64;
         var color = Geo.Color(r.GlowColor);
@@ -35,11 +35,12 @@ internal static class GlowTexture
                 float u = (x + 0.5f) / width, v = (y + 0.5f) / height, light = 0;
                 // The last rows are dark again: the picture repeats, and most of the plant is at its top edge.
                 if (u > 0.94f || ramp) light = v < 0.95f ? MathF.Pow(Math.Clamp((v - Dark) / Ramp, 0, 1), 1.4f) : 0;
-                else if (blades && u < 0.5f) light = r.GlowTips * (1 - v) * (1 - v); // whole tufts on one card, tips up
+                else if (blades && u < 0.5f) light = r.GlowTips * (1 - v) * (1 - v); // whole tufts or fronds on one card, tips up
                 else if (patterns && u >= RealisticTexture.BarkLeft)
                     light = r.Bark == BarkKind.Veined ? r.GlowVeins * RealisticTexture.Vein((u - RealisticTexture.BarkLeft) / RealisticTexture.BarkWidth, v) : 0;
                 else if (patterns && r.Foliage == FoliageKind.Caps)
                     light = r.GlowInside * RealisticTexture.Gill(new Vector2(u * 4 - 1, v * 2 - 1), out _);
+                else if (patterns && PlantParameters.HasPads(r)) light = r.GlowTips * Pad(new Vector2((u - 0.25f) / 0.24f, (v - 0.5f) / 0.48f));
                 // Strong light looks paler than its colour.
                 var c = Vector3.Lerp(color, Vector3.One, 0.22f * light * light) * light;
                 int o = (y * width + x) * 4;
@@ -48,5 +49,13 @@ internal static class GlowTexture
             }
         });
         return new Image(width, height, pixels, r.Style == PlantStyle.Retro);
+    }
+
+    /// <summary>A floating leaf: veins that run outwards and get brighter, up to a lit rim.</summary>
+    private static float Pad(Vector2 p)
+    {
+        float away = p.Length(), turn = MathF.Atan2(p.Y, p.X) / MathF.Tau * 15, off = MathF.Abs(turn - MathF.Round(turn)) * away;
+        float vein = MathF.Exp(-off * off * 900) * away * away, rim = Math.Clamp((away - 0.86f) / 0.12f, 0, 1);
+        return MathF.Max(0.7f * vein, rim * rim);
     }
 }

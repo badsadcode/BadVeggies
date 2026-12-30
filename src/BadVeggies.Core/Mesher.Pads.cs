@@ -92,7 +92,7 @@ public sealed partial class Mesher
             var o = n * MathF.Cos(a) + b * MathF.Sin(a);
             float r = pad.Radius * (lip ? 1 : rng.Range(0.94f, 1.03f));
             // A little darker towards the outline, or leaves that overlap would melt together.
-            int v = _mesh.Add(pad.Center + o * r, Geo.SafeNormalize(pad.Facing - o * (dish + 0.12f), pad.Facing), Vector3.Lerp(low, high, 0.45f), Uv(MathF.Cos(a - turn), MathF.Sin(a - turn)), flutter);
+            int v = _mesh.Add(pad.Center + o * r, Geo.SafeNormalize(pad.Facing - o * (dish + 0.12f), pad.Facing), Vector3.Lerp(low, high, 0.45f), _style.Realistic ? Uv(MathF.Cos(a - turn), MathF.Sin(a - turn)) : Lit(0.6f * _r.GlowTips), flutter);
             if (s == 0) rim = v;
         }
         for (int s = 0; s < sides - 1; s++) _mesh.Triangle(middle, rim + s, rim + s + 1);
@@ -103,7 +103,7 @@ public sealed partial class Mesher
             var o = n * MathF.Cos(a) + b * MathF.Sin(a);
             foreach (float up in new[] { 0f, 1f })
             {
-                int v = _mesh.Add(pad.Center + o * (pad.Radius * (1 + 0.04f * up)) + pad.Facing * (pad.Radius * _r.PadRim * up), o, up > 0 ? _stemColor * tint : low, SolidAt);
+                int v = _mesh.Add(pad.Center + o * (pad.Radius * (1 + 0.04f * up)) + pad.Facing * (pad.Radius * _r.PadRim * up), o, up > 0 ? _stemColor * tint : low, Lit(_r.GlowTips * (0.4f + 0.6f * up)));
                 if (edge < 0) edge = v;
             }
         }

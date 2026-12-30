@@ -80,16 +80,48 @@ public class PlantTests
         Assert.True(crystals > 10);
     }
 
+    /// <summary>The ball glows, the pupil doesn't, and it looks away from the stalk.</summary>
+    [Fact]
+    public void EyesHaveADarkPupilAtTheFarEnd()
+    {
+        var eye = Mesher.BuildFruit(Recipe("Watching Stalks", PlantStyle.Stylized))!;
+        float Light(Vertex v) => v.Uv.Y;
+        var far = eye.Vertices.MinBy(v => v.Position.Y); // whole fruit hang by their stalk
+        Assert.Equal(eye.Vertices.Min(Light), Light(far));
+        Assert.True(far.Color.Length() < eye.Vertices.Max(v => v.Color.Length()) * 0.1f);
+        Assert.True(eye.Vertices.Max(Light) > Light(far) + 0.1f);
+    }
+
+    /// <summary>Flowers and floating leaves have their own light: with only that one on, something has to be lit.</summary>
+    [Theory]
+    [InlineData("Moonbell", true)]
+    [InlineData("Lure Blossom", true)]
+    [InlineData("Ghost Lily", true)]
+    [InlineData("Ghost Lily", false)]
+    public void FlowersAndPadsGlow(string species, bool flowers)
+    {
+        foreach (var style in new[] { PlantStyle.Stylized, PlantStyle.LowPoly, PlantStyle.Voxel, PlantStyle.Toon, PlantStyle.Realistic })
+        {
+            var r = Recipe(species, style);
+            if (flowers) r.GlowTips = 0; else r.GlowFlowers = 0;
+            var mesh = Plant.Generate(r).Lods[0].Mesh;
+            var map = mesh.GlowMap!;
+            Assert.Contains(mesh.Vertices, v => map.Pixels[((int)(Math.Clamp(v.Uv.Y, 0, 0.999f) * map.Height) * map.Width + (int)(Math.Clamp(v.Uv.X, 0, 0.999f) * map.Width)) * 4 + 1] > 60);
+        }
+    }
+
     [Fact]
     public void OnlyPlantsThatGlowCarryAGlowMap()
     {
         foreach (var style in Enum.GetValues<PlantStyle>())
         {
             Assert.Null(Mesh(Recipe("Oak", style), 1000).GlowMap);
-            foreach (string species in new[] { "Lantern Cap", "Maw Pitcher", "Starmoss", "Corkscrew Tree", "Bladder Tree", "Grasping Bush", "Shardback", "Spore Puffer", "Curlgrass", "Snare Vine" })
+            var aliens = Species.Regions.Where(g => g.Region.StartsWith("Alien")).SelectMany(g => g.Plants).ToList();
+            Assert.True(aliens.Count >= 36);
+            foreach (string species in aliens.Select(a => a.Species))
             {
                 var r = Recipe(species, style);
-                Assert.All(Plant.Generate(r).Lods, l => Assert.Contains(l.Mesh.GlowMap!.Pixels.Where((_, i) => i % 4 == 1), g => g > 100));
+                Assert.All(Plant.Generate(r).Lods, l => Assert.Contains(l.Mesh.GlowMap!.Pixels.Where((_, i) => i % 4 != 3), c => c > 60)); // any channel: amber has little green
                 r.Glow = 0;
                 Assert.All(Plant.Generate(r).Lods, l => Assert.Null(l.Mesh.GlowMap));
             }

@@ -26,11 +26,13 @@ public static class PlantParameters
     /// <summary>Mushroom caps or pitchers.</summary>
     public static bool HasCups(PlantRecipe r) => r.Foliage is FoliageKind.Caps or FoliageKind.Pitchers;
     /// <summary>Whether <see cref="PlantRecipe.GlowTips"/> has anything to light up.</summary>
-    private static bool HasTips(PlantRecipe r) => r.Vine == VineForm.None && (r.StemForm == StemForm.Ribbon || r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds || HasCurls(r)) || HasCups(r);
+    private static bool HasTips(PlantRecipe r) => r.Vine == VineForm.None && (r.StemForm == StemForm.Ribbon || r.Foliage is FoliageKind.Leaves or FoliageKind.Fronds || HasCurls(r)) || HasCups(r) || HasPads(r);
+    /// <summary>Leaves on the water that are shapes of their own, not one painted sheet.</summary>
+    internal static bool HasPads(PlantRecipe r) => r.Foliage == FoliageKind.Pads && !PadPlacement.IsMat(r);
     /// <summary>Whether the ends of bare stems roll up, and can glow.</summary>
     public static bool HasCurls(PlantRecipe r) => r.TipCurl > 0 && IsBare(r) && r.Snap == 0;
     public static bool Glows(PlantRecipe r) => r.Glow > 0 && (r.GlowTips > 0 && HasTips(r) || r.GlowInside > 0 && HasCups(r) || r.GlowSpots > 0 && HasSpots(r)
-        || r.GlowFruit > 0 && HasFruit(r) || r.GlowVeins > 0 && r.Bark == BarkKind.Veined && r.StemForm == StemForm.Tube);
+        || r.GlowFlowers > 0 && HasFlowers(r) || r.GlowFruit > 0 && HasFruit(r) || r.GlowVeins > 0 && r.Bark == BarkKind.Veined && r.StemForm == StemForm.Tube);
     private static bool HasSpots(PlantRecipe r) => HasCups(r) && r.SpotCount > 0;
     private static bool Stilts(PlantRecipe r) => r.StemForm == StemForm.Tube && r.StiltRoots > 0;
     private static bool Branches(PlantRecipe r) => r.BranchLevels > 0;
@@ -119,6 +121,7 @@ public static class PlantParameters
         new("coil", "Corkscrew", "Shape", 0, 0.4f, 0.01f, r => r.Coil, (r, v) => r.Coil = v, OwnStem),
         new("coilTurns", "Corkscrew turns", "Shape", 0.25f, 5, 0.05f, r => r.CoilTurns, (r, v) => r.CoilTurns = v, r => OwnStem(r) && r.Coil > 0),
         new("tipCurl", "Curled tips", "Shape", 0, 2.5f, 0.05f, r => r.TipCurl, (r, v) => r.TipCurl = v, OwnStem),
+        new("glowFlowers", "Flowers", "Glow", 0, 1, 0.01f, r => r.GlowFlowers, (r, v) => r.GlowFlowers = v, r => r.Glow > 0 && HasFlowers(r)),
     ];
 
     /// <summary>

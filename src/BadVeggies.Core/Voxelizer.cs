@@ -8,7 +8,7 @@ namespace BadVeggies.Core;
 /// </summary>
 internal sealed class Voxelizer
 {
-    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, WoodTop = 4, Leaf = 5, Fruit = 20, Inside = 30, Spot = 31, Tip = 32; // Leaf + band, darkest first
+    private const byte Empty = 0, Wood = 1, Petal = 2, Heart = 3, WoodTop = 4, Leaf = 5, Fruit = 20, Inside = 30, Spot = 31, Tip = 32, Pupil = 33; // Leaf + band, darkest first
     private const int Bands = 5;
 
     private readonly PlantRecipe _r;
@@ -107,7 +107,7 @@ internal sealed class Voxelizer
             }
             if (n++ >= withTop) continue;
             float wide = MathF.Max((ears ? r.FruitSize : r.FlowerSize * 0.7f) / 2, half * 1.5f), tall = ears ? r.FruitSize * r.FruitLength : r.FlowerSize * 0.45f;
-            Box(mesh, new Vector3(at.X - wide, height, at.Z - wide), new Vector3(at.X + wide, height + tall, at.Z + wide), Geo.Color(ears ? r.FruitColor : r.FlowerColor) * shade, uv: Glow(ears ? r.GlowFruit : 0));
+            Box(mesh, new Vector3(at.X - wide, height, at.Z - wide), new Vector3(at.X + wide, height + tall, at.Z + wide), Geo.Color(ears ? r.FruitColor : r.FlowerColor) * shade, uv: Glow(ears ? r.GlowFruit : 0.6f * r.GlowFlowers));
         }
         return mesh.Build(null, false, false, linearWind: true);
 
@@ -147,7 +147,12 @@ internal sealed class Voxelizer
             int count = PadPlacement.IsMat(_r) ? Math.Min(pads.Count, 24) : pads.Count;
             float least = PadPlacement.IsMat(_r) ? _r.BaseSpread * 0.16f : 0;
             foreach (var pad in pads.Take(count).Concat(PadPlacement.IsMat(_r) ? [] : PadPlacement.Raised(_r, _skeleton.Stems)))
-                Ball(pad.Center, new Vector3(MathF.Max(pad.Radius, least), 0, MathF.Max(pad.Radius, least)), Leaf);
+            {
+                float radius = MathF.Max(pad.Radius, least);
+                bool lit = _r.Glow > 0 && _r.GlowTips > 0 && PlantParameters.HasPads(_r) && radius > _cell * 2;
+                Ball(pad.Center, new Vector3(radius, 0, radius), lit ? Tip : Leaf);
+                if (lit) Ball(pad.Center, new Vector3(radius - _cell, 0, radius - _cell), Leaf);
+            }
             if (PadPlacement.IsMat(_r)) return;
         }
         foreach (var clump in _skeleton.Clumps)
@@ -157,6 +162,7 @@ internal sealed class Voxelizer
         {
             if (!Placement.Keep(stem.Root, _kept, _r.StemCount)) continue;
             bool ribbon = _r.StemForm == StemForm.Ribbon;
+            bool curls = _r.Glow > 0 && _r.GlowTips > 0 && PlantParameters.HasCurls(_r);
             // Twigs far thinner than a block would look like beams.
             if (stem.Level != 0 && stem.Radii[0] * 2 < _cell * 0.2f) continue;
             int steps = Math.Max(1, (int)(stem.Length / _cell * 2));
@@ -168,7 +174,7 @@ internal sealed class Voxelizer
                 if (_r.Foliage == FoliageKind.Clumps && radius * 4 < _cell && stem.PointAt(t).Y > _foliageBottom + _cell) break;
                 Ball(stem.PointAt(t), new Vector3(radius), ribbon ? Leaf : _r.StemTopColor != "" && (stem.Level > 0 || stem.Level == 0 && t > 0.42f) ? WoodTop : Wood);
             }
-            if (_r.Glow > 0 && _r.GlowTips > 0 && PlantParameters.HasCurls(_r) && stem.Level == _r.BranchLevels)
+            if (curls && (stem.Level > 0 || _r.BranchLevels == 0)) // the last level may be too thin to be there
                 for (float t = 0.75f; t <= 1; t += 0.05f) Set(stem.PointAt(t), Tip);
             if (stem.Level != _r.BranchLevels) continue;
             if (_r.Foliage == FoliageKind.Fronds)
@@ -183,6 +189,8 @@ internal sealed class Voxelizer
                     int cells = (int)(leaf.Length / _cell);
                     for (int i = 1; i <= cells; i++) Set(leaf.Start + leaf.Direction * (i * _cell), Leaf);
                 }
+            if (_r.Foliage == FoliageKind.Leaves && ribbon && _r.Glow > 0 && _r.GlowTips > 0)
+                for (float t = 0.85f; t <= 1; t += 0.05f) Set(stem.PointAt(t), Tip);
             if (_r.FlowerSize > 0 && _r.Foliage is (FoliageKind.Leaves or FoliageKind.None or FoliageKind.Pads) && PadPlacement.Blooms(_r, stem)
                 && (_r.Foliage != FoliageKind.Pads || _r.FlowerSize > _cell * 0.6f)) // one far flower would cover the whole patch
             {
@@ -291,6 +299,12 @@ internal sealed class Voxelizer
         for (int f = 0; f < count; f++)
         {
             var spot = spots[f * spots.Count / count];
+            if (_r.FruitShape == FruitShape.Crystal && _r.FruitPlace == FruitPlace.Stem)
+            {
+                // Long and thin: a row of blocks that starts at the stem.
+                for (float at = 0; at <= spot.Length; at += _cell * 0.5f) Set(spot.Start + spot.Axis * at, Fruit);
+                continue;
+            }
             if (_r.FruitSize < _cell) { Set(spot.Middle, Fruit); continue; }
             int steps = Math.Max((int)(spot.Length / _cell * 2), 1);
             for (int i = 0; i <= steps; i++)
@@ -298,6 +312,8 @@ internal sealed class Voxelizer
                 float t = i / (float)steps, radius = spot.Width / 2 * FruitPlacement.Profile(_r.FruitShape, t);
                 Ball(spot.Start + spot.Axis * (t * spot.Length), new Vector3(radius, 0, radius), Fruit);
             }
+            if (_r.FruitShape == FruitShape.Eye && _r.FruitSize > _cell * 2)
+                for (float at = 0.7f; at <= 1; at += 0.1f) Set(spot.Start + spot.Axis * (at * spot.Length), Pupil);
         }
     }
 
@@ -447,8 +463,12 @@ internal sealed class Voxelizer
         // A rim of larger blocks has more surface: dimmer, so it gives off as much light.
         Inside => _r.GlowInside * (_r.Foliage == FoliageKind.Caps ? Math.Clamp(0.12f * _r.ClumpSize / _cell, 0.3f, 1) : 1),
         Spot => _r.GlowSpots,
-        Tip => _r.GlowTips * (PlantParameters.HasCurls(_r) ? Dim(_r.StemRadius * 2) : 1),
+        Tip => _r.GlowTips * (PlantParameters.HasCurls(_r) ? Dim(_r.StemRadius * 2) : PlantParameters.HasPads(_r) ? 0.5f : 1),
+        // Open pipes have nothing else that could glow.
+        WoodTop => PlantParameters.IsBare(_r) && _r.Snap > 0 && _r.Bark == BarkKind.Veined ? 0.3f * _r.GlowVeins : 0,
         Fruit => _r.GlowFruit * Dim(_r.FruitSize),
+        Heart => _r.GlowFlowers * MathF.Max(Dim(_r.FlowerSize * _r.HeartSize), 0.45f),
+        Petal => PlantParameters.HasFlowers(_r) ? 0.25f * _r.GlowFlowers : 0,
         _ => 0,
     });
 
@@ -459,6 +479,7 @@ internal sealed class Voxelizer
     {
         Inside => Vector3.Lerp(Geo.Color(_r.HeartColor), Geo.Color(_r.GlowColor), _r.Glow > 0 ? 0.35f * _r.GlowInside : 0),
         Spot => Geo.Color(_r.FlowerColor),
+        Pupil => Geo.Color(_r.FruitTipColor == "" ? _r.FruitColor : _r.FruitTipColor),
         Tip => Vector3.Lerp(Geo.Color(_r.FoliageTopColor), Geo.Color(_r.GlowColor), _r.Glow > 0 ? 0.5f * _r.GlowTips : 0),
         Wood => Geo.Color(_r.StemColor),
         WoodTop => Geo.Color(_r.StemTopColor),

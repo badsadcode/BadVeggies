@@ -123,12 +123,23 @@ public sealed partial class Mesher
             }
             previous = ring;
         }
-        int bottom = _mesh.Add(start + axis * (length * end), axis, Tint(1) * 0.85f, Light(1), 0.1f);
+        if (_r.FruitShape == FruitShape.Eye && rings > 1)
+        {
+            // The same ring once more in the pupil's colour: a sharp edge for no more triangles.
+            int pupil = -1;
+            for (int s = 0; s < sides; s++)
+            {
+                int v = _mesh.Add(_mesh.Position(previous + s), axis, _fruitTip * brightness, Lit(0), 0.1f);
+                if (s == 0) pupil = v;
+            }
+            previous = pupil;
+        }
+        int bottom = _mesh.Add(start + axis * (length * end), axis, Tint(1) * 0.85f, _r.FruitShape == FruitShape.Eye && rings > 1 ? Lit(0) : Light(1), 0.1f);
         for (int s = 0; s < sides; s++) _mesh.Triangle(previous + s, previous + (s + 1) % sides, bottom);
 
         // Thin skin with a light inside: brightest away from the stalk.
         Vector2 Light(float t) => Lit(_r.GlowFruit * (0.08f + 0.92f * t * t));
-        Vector3 Tint(float t) => Vector3.Lerp(_fruitColor, _fruitTip, t * t * (3 - 2 * t)) * brightness;
+        Vector3 Tint(float t) => _r.FruitShape == FruitShape.Eye ? (t >= 1 && rings > 1 ? _fruitTip : _fruitColor) * brightness : Vector3.Lerp(_fruitColor, _fruitTip, t * t * (3 - 2 * t)) * brightness;
     }
 
     /// <summary>Flat faces in every style, or it would look like a carrot. Open at the foot, which is inside something.</summary>

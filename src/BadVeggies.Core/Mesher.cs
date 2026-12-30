@@ -1067,23 +1067,23 @@ public sealed partial class Mesher
             if (petals < 3)
             {
                 if (each < 2) continue;
-                AddLeaf(at - n * radius, n, radius * 2, radius, color, color, 0, 0);
+                AddLeaf(at - n * radius, n, radius * 2, radius, color, color, 0, 0, glow: 0.6f * _r.GlowFlowers);
                 continue;
             }
             for (int i = 0; i < petals; i++)
             {
                 float a = MathF.Tau * i / petals;
                 var o = Vector3.Normalize(n * MathF.Cos(a) + b * MathF.Sin(a) + facing * (0.25f + _r.FlowerCup * (i % 2 == 0 ? 0.5f : 1.7f)));
-                AddLeaf(at, o, radius * (i % 2 == 0 ? 1 : 1 - 0.2f * _r.FlowerCup), radius * MathF.Min((2.2f + 1.6f * _r.FlowerCup) / petals, 0.6f), heartless ? _heartColor : color * 0.8f, color, 0.1f, 0.1f, 0.85f * _r.FlowerCup);
+                AddLeaf(at, o, radius * (i % 2 == 0 ? 1 : 1 - 0.2f * _r.FlowerCup), radius * MathF.Min((2.2f + 1.6f * _r.FlowerCup) / petals, 0.6f), heartless ? _heartColor : color * 0.8f, color, 0.1f, 0.1f, 0.85f * _r.FlowerCup, 0.55f * _r.GlowFlowers);
             }
             if (heartless) continue;
-            int top = _mesh.Add(at + facing * radius * 0.3f, facing, _heartColor, SolidAt, 0.5f);
+            int top = _mesh.Add(at + facing * radius * 0.3f, facing, _heartColor, Lit(_r.GlowFlowers), 0.5f);
             int first = -1;
             for (int i = 0; i < center; i++)
             {
                 float a = MathF.Tau * i / center;
                 var o = n * MathF.Cos(a) + b * MathF.Sin(a);
-                int v = _mesh.Add(at + o * radius * _r.HeartSize + facing * radius * 0.1f, Vector3.Normalize(o + facing), _heartColor * 0.7f, SolidAt, 0.5f);
+                int v = _mesh.Add(at + o * radius * _r.HeartSize + facing * radius * 0.1f, Vector3.Normalize(o + facing), _heartColor * 0.7f, Lit(0.6f * _r.GlowFlowers), 0.5f);
                 if (i == 0) first = v;
             }
             for (int i = 0; i < center; i++) _mesh.Triangle(first + i, first + (i + 1) % center, top);

@@ -2,8 +2,9 @@ using System.Numerics;
 
 namespace BadVeggies.Core;
 
-/// <summary>Outline from the stalk to the far end. Cluster: many small round ones packed into a cone. Crystal: a sharp-edged shard that points outwards.</summary>
-public enum FruitShape { Round, Drop, Cone, Long, Cluster, Crystal }
+/// <summary>Outline from the stalk to the far end. Cluster: many small round ones packed into a cone. Crystal: a sharp-edged shard that points outwards.
+/// Eye: a ball with a dark pupil at the far end, in the colour of the tip.</summary>
+public enum FruitShape { Round, Drop, Cone, Long, Cluster, Crystal, Eye }
 /// <summary>
 /// Crown: scattered over the foliage. Stem: along every stem. Tip: one on every stem's end, like an ear of wheat.
 /// Ground: lying around the plant. Root: one under every stem, partly out of the soil.
@@ -40,7 +41,7 @@ internal static class FruitPlacement
                     bool shard = r.FruitShape == FruitShape.Crystal;
                     float y = shard ? rng.Range(-0.15f, 0.97f) : rng.Range(-0.75f, 0.6f), ring = MathF.Sqrt(1 - y * y), a = i * 2.39996323f;
                     var outward = new Vector3(ring * MathF.Cos(a), y, ring * MathF.Sin(a));
-                    var at = clump.Center + outward * new Vector3(1, clump.Flatten * (y < 0 ? 0.75f : 1), 1) * clump.Radius * (r.Style == PlantStyle.Realistic ? 0.84f : 0.98f); // its leaves are looser
+                    var at = clump.Center + outward * new Vector3(1, clump.Flatten * (y < 0 ? 0.75f : 1), 1) * clump.Radius * (r.Style == PlantStyle.Realistic && (shard || r.Foliage != FoliageKind.Bodies) ? 0.84f : 0.98f); // its leaves are looser
                     if (at.Y < r.FruitSize || crown.Any(c => c.Key != clump.Key && c.Depth(at) < 0.95f)) continue;
                     if (shard)
                     {
@@ -50,6 +51,19 @@ internal static class FruitPlacement
                         continue;
                     }
                     Add(at, Hang(outward, rng), key, 1);
+                }
+                break;
+            case FruitPlace.Crown when r.Foliage == FoliageKind.Tiers:
+                // Under the rim of each tier, or a cone would hide them.
+                var tiers = Placement.Tiers(r, skeleton, r.ClumpCount);
+                for (int i = 0; i < r.FruitCount; i++)
+                {
+                    ulong key = Rng.Key(r.Seed, 910_000 + i);
+                    var rng = new Rng(key);
+                    var tier = tiers[i % tiers.Count];
+                    float a = i * 2.39996323f;
+                    var outward = new Vector3(MathF.Cos(a), 0, MathF.Sin(a));
+                    Add(tier.Base + outward * (tier.Radius * rng.Range(0.82f, 0.94f)), Hang(outward, rng), key, 1);
                 }
                 break;
             case FruitPlace.Crown: // nothing to hang in: along the branches instead
@@ -124,7 +138,7 @@ internal static class FruitPlacement
     /// <summary>Half the width at <paramref name="t"/> (0 at the stalk, 1 at the far end), where 1 is the widest.</summary>
     public static float Profile(FruitShape shape, float t) => shape switch
     {
-        FruitShape.Round => MathF.Sqrt(MathF.Max(1 - (2 * t - 1) * (2 * t - 1), 0)),
+        FruitShape.Round or FruitShape.Eye => MathF.Sqrt(MathF.Max(1 - (2 * t - 1) * (2 * t - 1), 0)),
         FruitShape.Drop => MathF.Pow(MathF.Max(MathF.Sin(MathF.PI * MathF.Pow(t, 1.7f)), 0), 0.75f),
         FruitShape.Crystal => t < 0.62f ? 0.72f + 0.28f * t / 0.62f : MathF.Max((1 - t) / 0.38f, 0),
         FruitShape.Long => MathF.Sqrt(MathF.Max(1 - MathF.Pow(MathF.Abs(2 * t - 1), 3.5f), 0)) * (1 - 0.15f * t),

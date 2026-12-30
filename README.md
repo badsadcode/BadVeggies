@@ -103,7 +103,9 @@ redwoods, cherry blossom, mangrove swamp, rainforest, savanna, outback, desert, 
 | Rivers | Water Crowfoot, River Pondweed, Milfoil, Tape Grass, Water Moss, Watercress |
 | Ocean | Giant Kelp, Bull Kelp, Seagrass, Eelgrass, Sea Lettuce, Bladderwrack, Sargassum, Red Algae, Sea Anemone, Staghorn, Fire, Pillar, Brain and Table Coral, Sea Fan, Tube Sponge, Barrel Sponge |
 | Dead wood | Dead Oak, Dead Pine, Dried Tree, Snag, Stump, Fallen Trunk, Log, Birch Log, Dead Palm, Dry Bush |
-| Alien | Lantern Cap, Maw Pitcher, Starmoss, Corkscrew Tree, Bladder Tree, Grasping Bush, Shardback, Spore Puffer, Curlgrass, Snare Vine |
+| Alien trees | Lantern Cap, Corkscrew Tree, Bladder Tree, Strider Tree, Terrace Tree, Veil Willow, Shard Spire, Parasol Tree, Reservoir Tree, Cinder Spruce, Braidwood |
+| Alien plants | Maw Pitcher, Starmoss, Grasping Bush, Shardback, Spore Puffer, Curlgrass, Watching Stalks, Lure Blossom, Moonbell, Cortex Mound, Razor Rosette, Lolling Tongue, Wire Fern, Clutch Pods, Vent Pipes, Ember Grass, Lamp Reed, Pin Carpet |
+| Alien vines and water | Snare Vine, Veil Vine, Choker Vine, Ghost Lily, Abyss Fan, Tide Lantern, Siren Anemone |
 
 Every one is a preset for the same growth system: open it, move any slider, and it is a new species.
 
@@ -149,10 +151,12 @@ sheet in the styles with leaf textures. Low plants on the water get a light LOD3
 ![An alien grove at night, rendered in Godot](docs/images/alien-night.jpg)
 
 Any plant can glow: set the strength under "Glow" and choose what lights up (tips, the inside of caps and pitchers, spots,
-fruit, veins). "Night" above the 3D view shows it. Mushroom caps and pitchers are one shape in `Cup.cs`, drawn by every style.
-"Corkscrew" winds a trunk, "Curled tips" rolls up stems and blades, and "Crystal" is a fruit shape: all of them work on any plant that stands by itself.
+fruit, flowers, veins). "Night" above the 3D view shows it. Mushroom caps and pitchers are one shape in `Cup.cs`, drawn by every style.
+"Corkscrew" winds a trunk, "Curled tips" rolls up stems and blades, and "Crystal" and "Eye" are fruit shapes: all of them work on any plant that stands by itself.
 
-![The alien plants in all six styles](docs/images/alien.png)
+![All 36 alien plants by day and by night](docs/images/alien-all.png)
+
+![Ten of them in all six styles](docs/images/alien.png)
 
 ## Styles
 
